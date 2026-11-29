@@ -302,7 +302,19 @@ begin
   assert r->>'stav' = 'zmluvy', 'zrušený vklad → späť na Kúpnu zmluvu: ' || (r->>'stav');
   perform obchod_krok(v, 'kupna_cena', false); perform obchod_krok(v, 'odovzdanie', false);
   r := obchod_krok(v, 'podpis_kz', false);
-  assert r->>'stav' = 'financovanie' and r->'kroky' = '{}'::jsonb, 'bez krokov zmluvy → Financovanie: ' || r::text;
+  assert r->>'stav' = 'dohoda' and r->'kroky' = '{}'::jsonb, 'bez krokov → späť na Dohodu: ' || (r->>'stav');
+  -- kroky pred AML (migrácia 162): rezervačná dohoda a financovanie posúvajú fázu, dohoda o sprostredkovaní nie
+  r := obchod_krok(v, 'rezervacna', true);
+  assert (r->>'rezervacna')::boolean and r->>'rezervacna_datum' is not null and r->>'stav' = 'rezervacia', 'rezervačná dohoda → Rezervácia: ' || (r->>'stav');
+  r := obchod_krok(v, 'fin_hotove', true);
+  assert r->'kroky' ? 'fin_hotove' and r->>'stav' = 'financovanie', 'financovanie vyriešené → Financovanie';
+  r := obchod_krok(v, 'sprostredkovanie', false);
+  assert not (r->>'sprostredkovanie')::boolean and r->>'stav' = 'financovanie', 'dohoda o sprostredkovaní fázu nemení';
+  r := obchod_krok(v, 'sprostredkovanie', true);
+  r := obchod_krok(v, 'fin_hotove', false);
+  assert r->>'stav' = 'rezervacia', 'zrušené financovanie → späť na Rezerváciu';
+  r := obchod_krok(v, 'rezervacna', false);
+  assert not (r->>'rezervacna')::boolean and r->>'stav' = 'dohoda', 'zrušená rezervačná → späť na Dohodu';
   perform obchod_krok(v, 'podpis_kz', true); perform obchod_krok(v, 'kupna_cena', true); perform obchod_krok(v, 'vklad', true); perform obchod_krok(v, 'odovzdanie', true);
   r := obchod_krok(v, 'kataster', true);
   assert r->>'stav' = 'odovzdanie', 'znova odkliknuté → Odovzdanie';
