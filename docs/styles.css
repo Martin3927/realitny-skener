@@ -1902,6 +1902,10 @@ button.obch-krok-btn:focus-visible { outline: 2px solid var(--gold-strong); outl
 .obch-uzavriet { grid-column: 1 / -1; justify-self: start; margin-top: 2px }
 .obch-uzavrety { grid-column: 1 / -1; font-weight: 700; color: var(--good) }
 .obch-termin-cip { font-weight: 600 }
+.obch-rez-do { display: inline-flex; align-items: center; gap: 6px }
+.obch-rez-do input { min-height: 34px; padding: 4px 8px; font-size: 13.5px }
+.obch-rez-do.pozor input { border-color: var(--gold-strong) }
+.obch-rez-do.zle input { border-color: var(--bad); color: var(--bad) }
 .obch-detail { display: grid; gap: 10px; margin-bottom: 14px }
 .pf-povinne { color: var(--bad); font-weight: 700 }
 .pf-chyba { border-color: var(--bad) !important; box-shadow: 0 0 0 3px var(--bad-soft) }

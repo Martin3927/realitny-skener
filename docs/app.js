@@ -4877,7 +4877,7 @@
       var kto = admin() && x.makler_id && x.makler_id !== S.me.id ? " · " + meno(x.makler_id) : "";
       Object.keys(x.terminy || {}).forEach(function (k) {
         var tm = x.terminy[k], c = tm && tm.cas ? new Date(tm.cas).getTime() : 0;
-        if (c && c > t - 3600e3 && c < t + 7 * 864e5) R.push({ p: 1, c: c, x: x, t: "📅 " + (k === "podpis_kz" ? "Podpis zmluvy" : "Odovzdanie") + " " + datum(tm.cas, true) + (tm.miesto ? " · " + tm.miesto : "") + " – " + x.nazov + kto });
+        if (c && c > t - 3600e3 && c < t + 7 * 864e5) R.push({ p: 1, c: c, x: x, t: "📅 " + (k === "podpis_kz" ? "Podpis zmluvy" : k === "rezervacna" ? "Podpis rezervačnej dohody" : "Odovzdanie") + " " + datum(tm.cas, true) + (tm.miesto ? " · " + tm.miesto : "") + " – " + x.nazov + kto });
       });
       var L = obchLehota(x);
       if (L && !(x.kroky || {}).kataster) { var n = obchDniDo(L); if (n <= 3) R.push({ p: n < 0 ? 0 : 2, c: n, x: x, t: "⏳ " + (n < 0 ? "Lehota katastra uplynula " + datum(L) : n === 0 ? "Dnes uplýva lehota katastra" : "Kataster rozhodne do " + datum(L)) + " – " + x.nazov + kto }); }
@@ -10888,7 +10888,7 @@
   }
   function obchDniText(n) { n = Math.abs(n); return n + (n === 1 ? " deň" : n >= 2 && n <= 4 ? " dni" : " dní"); }
   function obchLokalnyCas(iso) { var d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
-  var OBCH_TERMIN = { podpis_kz: "Podpis zmluvy", odovzdanie: "Odovzdanie nehnuteľnosti" };
+  var OBCH_TERMIN = { rezervacna: "Podpis rezervačnej dohody", podpis_kz: "Podpis zmluvy", odovzdanie: "Odovzdanie nehnuteľnosti" };
   function obchKontaktHtml(n, m, t, e) {
     if (!m && !t && !e) return '<div><span class="meta">' + n + '</span><span class="meta">nezadaný</span></div>';
     return '<div><span class="meta">' + n + "</span><b>" + esc(m || "—") + "</b>" + (t ? telOdkaz(t) : "") + (e ? '<a href="mailto:' + esc(e) + '">' + esc(e) + "</a>" : "") + "</div>";
@@ -10999,6 +10999,14 @@
         catch (err) { toast(chybaText(err), true); }
       };
     }
+    el.querySelectorAll("[data-obch-rez-do]").forEach(function (i) {
+      i.onchange = function () {
+        var x = obchNajdi(i.closest("[data-obch-kroky]").dataset.obchKroky), v = i.value || null;
+        rpc("ulozit_obchod", { p: { id: x.id, rezervacna_do: v || "" } }).then(function () {
+          x.rezervacna_do = v; toast(v ? "Rezervačná dohoda platí do " + datum(v) + " – pred koncom ti ju pripomeniem." : "Dátum platnosti rezervačnej dohody je zrušený."); prekresli();
+        }, function (err) { toast(chybaText(err), true); prekresli(); });
+      };
+    });
     // lehota katastra: dátum podania a 20 / 30 dní
     function ulozVklad(box) {
       var x = obchNajdi(box.closest("[data-obch-kroky]").dataset.obchKroky), d = box.querySelector("[data-obch-vklad-datum]"), rch = box.querySelector("[data-obch-vklad-rychly]");
@@ -11044,7 +11052,7 @@
     var tm = (x.terminy || {})[T.krok] || {};
     return '<div class="obch-termin-form" data-obch-termin-form><b>📅 ' + esc(T.krok === "podpis_kz" ? "Podpis " + (x.transakcia === "prenajom" ? "nájomnej" : "kúpnej") + " zmluvy" : OBCH_TERMIN[T.krok]) + '</b>' +
       '<label class="field"><span>Dátum a čas</span><input type="datetime-local" data-ot-cas value="' + esc(tm.cas ? obchLokalnyCas(tm.cas) : "") + '"></label>' +
-      '<label class="field"><span>Miesto</span><input type="text" data-ot-miesto maxlength="200" value="' + esc(tm.miesto || "") + '" placeholder="' + (T.krok === "podpis_kz" ? "napr. notár, advokát, banka" : "napr. adresa nehnuteľnosti") + '"></label>' +
+      '<label class="field"><span>Miesto</span><input type="text" data-ot-miesto maxlength="200" value="' + esc(tm.miesto || "") + '" placeholder="' + (T.krok === "podpis_kz" ? "napr. notár, advokát, banka" : T.krok === "rezervacna" ? "napr. kancelária" : "napr. adresa nehnuteľnosti") + '"></label>' +
       '<div class="obch-termin-akcie"><button type="button" class="btn primary" data-ot-ulozit>Uložiť do kalendára</button>' +
       (tm.cas ? '<button type="button" class="btn ghost zle-text" data-ot-zrusit>Zrušiť termín</button>' : "") + '<button type="button" class="btn ghost" data-ot-zavri>Zavrieť</button></div>' +
       '<small class="meta">Termín sa zapíše do kalendára makléra obchodu a pripomenie sa deň vopred o 18:00 a ráno.</small></div>';
@@ -11065,6 +11073,12 @@
           if (tm && tm.cas) ext = (aktivne ? '<button type="button" class="linka obch-krok-ext obch-termin-cip" data-obch-termin="' + q[0] + '">' : '<span class="obch-krok-ext obch-termin-cip">') +
             "📅 " + esc(datum(tm.cas, true)) + (tm.miesto ? " · " + esc(tm.miesto) : "") + (aktivne ? "</button>" : "</span>") + ext;
           else if (aktivne && !d) ext = '<button type="button" class="linka obch-krok-ext" data-obch-termin="' + q[0] + '">📅 termín</button>' + ext;
+        }
+        // rezervačná dohoda: do kedy platí (ukladá sa hneď; stráži ju pripomienka 7, 3, 1 deň vopred a v deň konca)
+        if (q[0] === "rezervacna") {
+          var rd = x.rezervacna_do ? obchDniDo(x.rezervacna_do) : null;
+          ext += aktivne ? '<label class="obch-krok-ext obch-rez-do' + (rd !== null && rd < 0 ? " zle" : rd !== null && rd <= 7 ? " pozor" : "") + '"><span class="meta">platí do</span><input type="date" data-obch-rez-do value="' + esc(x.rezervacna_do || "") + '"></label>' :
+            x.rezervacna_do ? '<span class="obch-krok-ext meta">platí do ' + esc(datum(x.rezervacna_do)) + "</span>" : "";
         }
         var pred = OBCH_PRED[q[0]], zamok = bezi && !d && pred && !k[pred] ? nazovKroku(pred) : "";
         var obsah = '<span class="obch-krok-box" aria-hidden="true">' + (d ? "✓" : zamok ? "🔒" : "") + '</span><span class="obch-krok-t">' + q[1] +
@@ -11542,6 +11556,7 @@
       // dohody odkliknuté na karte sa prenesú aj do formulára, aby ich uloženie nevrátilo späť
       if (x.sprostredkovanie !== o.sprostredkovanie) { x.sprostredkovanie = o.sprostredkovanie; f.sprostredkovanie.checked = !!o.sprostredkovanie; }
       if (x.rezervacna !== o.rezervacna) { x.rezervacna = o.rezervacna; f.rezervacna.checked = !!o.rezervacna; if (o.rezervacna_datum && !f.rezervacna_datum.value) f.rezervacna_datum.value = o.rezervacna_datum; }
+      if ((x.rezervacna_do || null) !== (o.rezervacna_do || null)) { x.rezervacna_do = o.rezervacna_do; f.rezervacna_do.value = o.rezervacna_do || ""; }
       if (f.stav.value !== o.stav && f.stav.value !== "zruseny") f.stav.value = o.stav;
       var fo = panel.querySelector("[data-obch-termin-form] [data-ot-cas]"); if (fo) fo.focus({ preventScroll: true });
     }
