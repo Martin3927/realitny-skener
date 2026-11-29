@@ -54,9 +54,17 @@ with sync_playwright() as p:
     pj.evaluate("id => { location.hash = '#nehnutelnosti/' + id; }", BYT); pj.wait_for_selector('[data-pdn="obchod"]', timeout=10000)
     pj.click('[data-pdn="obchod"]'); pj.wait_for_selector("#f-obch", timeout=10000)
     check("z ponuky sa otvorí existujúci obchod", pj.input_value('#f-obch [name="kupujuci_meno"]') == "Eva Kupujúca" and "Upraviť obchod" in pj.inner_text("#f-obch h3"))
+    # dokumenty: priloženie rezervačnej dohody sa uloží hneď, na karte je odkaz
+    check("pri uloženom obchode sa dá priložiť dokument ku každej dohode", pj.locator("#f-obch [data-obch-dok-subor]").count() == 3)
+    pj.set_input_files('#f-obch [data-obch-dok-subor="rezervacna"]', {"name": "Rezervačná dohoda.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 test"})
+    pj.wait_for_selector('#f-obch [data-obch-dok="rezervacna"] .chip-obec', timeout=8000)
+    check("dokument zapísaný pri obchode", sql("select dokumenty->0->>'druh' || '|' || (dokumenty->0->>'nazov') || '|' || ((dokumenty->0->>'cesta') like '1/' || id || '/%') from obchody where nazov = 'Byt Obchodný'") == "rezervacna|Rezervačná dohoda.pdf|true")
+    check("priloženie neprepísalo ostatné údaje", sql("select kupujuci_meno || '|' || stav from obchody where nazov = 'Byt Obchodný'") == "Eva Kupujúca|financovanie")
     pj.click('#f-obch [data-of="spat"]'); pj.wait_for_selector(".obch-box")
+    check("dokument je na karte obchodu", "Rezervačná dohoda.pdf" in pj.inner_text(".obch-r .obch-dok-zoz"))
     # obchod mimo ponuky
     pj.click('[data-obch="novy"]'); pj.wait_for_selector("#f-obch")
+    check("nový obchod: dokumenty až po uložení", pj.locator("#f-obch [data-obch-dok-subor]").count() == 0 and "po prvom uložení" in pj.inner_text('#f-obch [data-obch-dok="rezervacna"]'))
     pj.fill('#f-obch [name="nazov"]', "Pozemok mimo ponuky"); pj.fill('#f-obch [name="kupujuci_meno"]', "Adam"); pj.click("#f-obch [data-ulozit]"); pj.wait_for_timeout(1200)
     check("obchod mimo ponuky", sql("select count(*) from obchody where nehnutelnost_id is null and makler_id = '%s'" % JANA) == "1" and pj.locator(".obch-r").count() == 2)
     # Peter nevidí nič
@@ -75,6 +83,7 @@ with sync_playwright() as p:
     pp.reload(); pp.wait_for_selector(".obch-r", timeout=15000)
     t=pp.inner_text(".obch-r")
     check("Peter vidí sprístupnený obchod", pp.locator(".obch-r").count() == 1 and "Byt Obchodný" in t and "Eva Kupujúca" in t and "Jana Nováková" in t)
+    check("Peter vidí priložený dokument", pp.locator(".obch-r [data-obch-dok-otvor]").count() == 1)
     check("Peter ho len číta", pp.locator(".obch-r [data-obch-upr]").count() == 0 and pp.locator(".obch-r [data-obch-stav]").count() == 0 and "len čítať" in t)
     # dokončenie → medzi dokončené, administrátor má zapísanie provízie
     pa.locator(".obch-r", has_text="Byt Obchodný").locator("[data-obch-stav]").select_option("dokonceny"); pa.wait_for_timeout(1500)

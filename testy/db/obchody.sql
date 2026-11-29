@@ -94,3 +94,35 @@ do $$ begin
   assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('nehnutelnost_id', current_setting('typek.byt')))), 'iná kancelária nezaloží obchod k cudzej ponuke';
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------- dokumenty (migrácia 153)
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ declare v bigint := current_setting('typek.o1')::bigint; d jsonb;
+begin
+  d := obchod_dokumenty(v, jsonb_build_array(
+    jsonb_build_object('cesta', '1/' || v || '/a-rezervacna.pdf', 'nazov', 'Rezervačná dohoda.pdf', 'druh', 'rezervacna'),
+    jsonb_build_object('cesta', '1/' || v || '/b.pdf', 'nazov', '', 'druh', 'nezmysel'),
+    jsonb_build_object('cesta', '1/999/cudzi.pdf', 'nazov', 'cudzí', 'druh', 'ine'),
+    jsonb_build_object('cesta', '1/' || v || '/../x.pdf', 'nazov', 'von', 'druh', 'ine')));
+  assert jsonb_array_length(d) = 2, 'ostanú len súbory z priečinka obchodu: ' || d::text;
+  assert d->0->>'druh' = 'rezervacna' and d->1->>'druh' = 'ine' and d->1->>'nazov' = 'dokument', 'druh a názov ošetrené';
+  assert _obchod_subor('1/' || v || '/a.pdf', true), 'maklér obchodu nahráva';
+  assert not _obchod_subor('1/' || v || '/pod/a.pdf', true) and not _obchod_subor('2/' || v || '/a.pdf', true), 'len priečinok obchodu';
+  -- úprava obchodu dokumenty nezmaže
+  perform ulozit_obchod(jsonb_build_object('id', v, 'poznamka', 'x'));
+  assert jsonb_array_length((select dokumenty from obchody o where o.id = v)) = 2, 'úprava obchodu dokumenty nezmaže';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', false);
+do $$ declare v bigint := current_setting('typek.o1')::bigint;
+begin
+  assert _obchod_subor('1/' || v || '/a.pdf', false), 'kolega so sprístupneným obchodom súbor otvorí';
+  assert not _obchod_subor('1/' || v || '/a.pdf', true), 'ale nenahrá ani nezmaže';
+  assert not pg_temp.pokus_prejde(format('select obchod_dokumenty(%s, %L)', v, '[]')), 'kolega zoznam dokumentov nezmení';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-0000-0000-0000000000b1","role":"authenticated"}', false);
+do $$ declare v bigint := current_setting('typek.o1')::bigint;
+begin
+  assert not _obchod_subor('1/' || v || '/a.pdf', false), 'iná kancelária súbor neotvorí';
+end $$;
+reset role;

@@ -1728,6 +1728,13 @@ header.top { background: linear-gradient(100deg, var(--graphite) 0%, var(--graph
 .obch-form h4 { margin: 18px 0 8px; font-size: 15px }
 .obch-form h4 small { font-weight: 400; margin-left: 6px }
 .obch-prep { align-self: end; min-height: 40px }
+.obch-dok { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px }
+.obch-dok p { margin: 0 }
+.obch-dok .obch-dok-nazov { color: var(--ink); font: inherit; font-weight: 600; font-size: 13px; padding: 3px 0; text-align: left; overflow-wrap: anywhere }
+.obch-dok-pridat { cursor: pointer }
+.obch-dok-pridat.caka { opacity: .6; pointer-events: none }
+.obch-dok-zoz { display: flex; flex-wrap: wrap; gap: 6px }
+.obch-dok-zoz .cip { max-width: 100%; overflow-wrap: anywhere; text-align: left }
 
 /* ---------- história zmien */
 .hist-sekcia { margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface) }
