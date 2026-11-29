@@ -70,6 +70,13 @@
     return "pred " + d + (d === 1 ? " dňom" : " dňami");
   }
   function meno(id) { var m = S.mById[id]; return m ? (m.meno || m.email) : "iný maklér"; }
+  // poradie maklérov v zoznamoch: najprv podľa poradia, ktoré nastavil administrátor (Makléri → Poradie), potom podľa mena
+  function poradieM(a, b) {
+    var x = a && a.id && S.mById && S.mById[a.id] || a || {}, y = b && b.id && S.mById && S.mById[b.id] || b || {};
+    var pa = x.poradie == null ? 1e6 : Number(x.poradie), pb = y.poradie == null ? 1e6 : Number(y.poradie);
+    return pa - pb || String((a && a.meno) || x.meno || x.email || "").localeCompare(String((b && b.meno) || y.meno || y.email || ""), "sk");
+  }
+  function maPoradieMaklerov() { return (S.makleri || []).some(function (m) { return m.poradie != null; }); }
   var SVG_MUZ = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#ece3cc"/><circle cx="32" cy="25" r="12" fill="#a8862f"/><path d="M9 64c2-14 11-22 23-22s21 8 23 22z" fill="#a8862f"/></svg>';
   var SVG_ZENA = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#ece3cc"/><path d="M16 33c0-13 7-21 16-21s16 8 16 21c0 7-2 12-4 15H20c-2-3-4-8-4-15z" fill="#7d6222"/><circle cx="32" cy="27" r="11" fill="#c9a24a"/><path d="M10 64c2-13 11-20 22-20s20 7 22 20z" fill="#c9a24a"/></svg>';
   function avatar(id, vel) {
@@ -1701,6 +1708,7 @@
     if (r.error) throw r.error;
     S.makleri = r.data; S.mById = {};
     r.data.forEach(function (m) { S.mById[m.id] = m; });
+    S.makleri.sort(poradieM);
     if (S.mById[S.me.id]) S.me = S.mById[S.me.id];
     obnovMojeFarby();
   }
@@ -3957,7 +3965,7 @@
   }
   function cipyNovinkyMaklerov() {
     return S.makleri.filter(function (m) { return m.aktivny; })
-      .sort(function (a, b) { return String(a.meno).localeCompare(String(b.meno), "sk"); })
+      .sort(poradieM)
       .map(function (m) { return '<button type="button" class="cip" data-nov-cip="' + m.id + '" aria-pressed="' + chceUpoz("novinky", m) + '">' + esc(m.meno || m.email) + "</button>"; }).join("");
   }
   async function prepniNovinkyMaklera(id, zap) {
@@ -3980,8 +3988,9 @@
     var box = $("#mk-riadky"); if (!box) return;
     var q = normLok(S.mkHladat || "");
     var zoz = S.makleri.filter(function (m) { return !q || normLok((m.meno || "") + " " + (m.email || "")).indexOf(q) >= 0; })
-      .sort(function (a, b) { return (b.aktivny - a.aktivny) || (a.rola === "admin" ? -1 : 0) - (b.rola === "admin" ? -1 : 0) || String(a.meno).localeCompare(String(b.meno), "sk"); });
+      .sort(function (a, b) { return (b.aktivny - a.aktivny) || (maPoradieMaklerov() ? 0 : (a.rola === "admin" ? -1 : 0) - (b.rola === "admin" ? -1 : 0)) || poradieM(a, b); });
     var vsetky = SEKCIE.length;
+    if (S.mkPoradie) return vykresliPoradieMaklerov(box, prevzate);
     box.innerHTML = zoz.length ? zoz.map(function (m) {
       var o = onlineStav(m.id), sek = m.rola === "admin" ? vsetky : (m.pristup || []).filter(function (x) { return SEKCIE.some(function (y) { return y[0] === x; }); }).length;
       return '<button type="button" class="mk-riadok' + (m.aktivny ? "" : " neaktivny") + '" data-mk-otvor="' + m.id + '">' + avatar(m.id, 42) +
@@ -3994,6 +4003,32 @@
         '<span class="mk-r-upravit">Upraviť ›</span></button>';
     }).join("") : '<p class="meta">Nikoho som nenašiel.</p>';
     box.querySelectorAll("[data-mk-otvor]").forEach(function (b) { b.onclick = function () { otvorMaklera(b.dataset.mkOtvor); }; });
+  }
+  // poradie maklérov: administrátor ich šípkami poukladá, uloží sa hneď a platí v zoznamoch v Týpkovi aj na webe kancelárie
+  function vykresliPoradieMaklerov(box, prevzate) {
+    var akt = S.makleri.filter(function (m) { return m.aktivny; }).sort(function (a, b) { return (maPoradieMaklerov() ? 0 : (a.rola === "admin" ? -1 : 0) - (b.rola === "admin" ? -1 : 0)) || poradieM(a, b); });
+    box.innerHTML = '<p class="meta mk-por-info">Šípkami poukladaj maklérov tak, ako majú ísť za sebou. Ukladá sa hneď. Poradie platí vo všetkých zoznamoch a výberoch maklérov v Týpkovi aj v tíme na webe kancelárie.' +
+      (maPoradieMaklerov() ? ' <button class="btn-link" type="button" data-mk-por="zrus">Zrušiť vlastné poradie (podľa mena)</button>' : "") + "</p>" +
+      akt.map(function (m, i) {
+        return '<div class="mk-riadok mk-por" data-mk-por-id="' + m.id + '"><span class="mk-por-c">' + (i + 1) + ".</span>" + avatar(m.id, 42) +
+          '<span class="mk-r-meno"><b>' + esc(m.meno || m.email) + '</b><small class="meta">' + (m.rola === "admin" ? "Administrátor" : rodMaklera(m) === "zena" ? "Maklérka" : "Maklér") + "</small></span>" +
+          '<span class="mk-por-sipky"><button class="btn" type="button" data-mk-por="hore"' + (i === 0 ? " disabled" : "") + ' aria-label="Posunúť vyššie: ' + esc(m.meno || m.email) + '">▲</button>' +
+          '<button class="btn" type="button" data-mk-por="dole"' + (i === akt.length - 1 ? " disabled" : "") + ' aria-label="Posunúť nižšie: ' + esc(m.meno || m.email) + '">▼</button></span></div>';
+      }).join("") + (S.makleri.length > akt.length ? '<p class="meta">Deaktivovaní makléri sa neukladajú – v zoznamoch nie sú.</p>' : "");
+    async function uloz(ids) {
+      S.makleri.forEach(function (m) { var i = ids.indexOf(m.id); m.poradie = i < 0 ? null : i + 1; });
+      S.makleri.sort(poradieM); vykresliRiadkyMaklerov(prevzate);
+      try { await rpc("ulozit_poradie_maklerov", { p_ids: ids }); }
+      catch (e) { toast(chybaText(e), true); await nacitajMaklerov(); vykresliRiadkyMaklerov(prevzate); }
+    }
+    box.querySelectorAll("[data-mk-por]").forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.mkPor === "zrus") return uloz([]);
+        var ids = akt.map(function (m) { return m.id; }), i = ids.indexOf(b.closest("[data-mk-por-id]").dataset.mkPorId), j = i + (b.dataset.mkPor === "hore" ? -1 : 1);
+        if (i < 0 || j < 0 || j >= ids.length) return;
+        var t = ids[i]; ids[i] = ids[j]; ids[j] = t; uloz(ids);
+      };
+    });
   }
   function vykresliMaklerov() {
     var el = $("#obsah"); if (!el || !admin()) return;
@@ -4011,6 +4046,7 @@
     var aktivni = S.makleri.filter(function (m) { return m.aktivny; }).length;
     var hz = '<div class="box mk-zoznam-box"><div class="vykon-hlava"><h3>👥 Makléri <span class="meta">' + aktivni + " aktívnych" + (S.makleri.length > aktivni ? " · " + (S.makleri.length - aktivni) + " deaktivovaných" : "") + "</span></h3>" +
       '<div class="nehn-akcie"><input type="search" id="mk-hladat" placeholder="Hľadať meno alebo email…" value="' + esc(S.mkHladat || "") + '" aria-label="Hľadať makléra">' +
+      '<button class="btn' + (S.mkPoradie ? " aktivne" : "") + '" type="button" id="mk-poradie" aria-pressed="' + !!S.mkPoradie + '">' + (S.mkPoradie ? "✓ Hotovo" : "↕️ Poradie") + "</button>" +
       '<button class="btn primary" type="button" data-mk-otvor="novy">+ Pridať makléra</button></div></div><div class="mk-riadky" id="mk-riadky"></div></div>';
     var h = '<details class="box mk-tim-nast"' + (S.mkNastOtv ? " open" : "") + '><summary><b>⚙️ Nastavenia tímu</b><span class="meta">automatické odhlásenie, odkaz na hlavnej obrazovke, správa a pochvala pre všetkých, novinky v aplikácii</span></summary>' +
       '<div class="box odhl-nast"><div><h3>⏱ Automatické odhlásenie</h3><p class="meta">Maklér, ktorý nič nerobí, sa po nastavenom čase odhlási. Minútu pred odhlásením ho upozorníme. Platí pre všetkých vrátane vás. ' +
@@ -4116,6 +4152,7 @@
     napojHistoriu(el);
     if ($("#hm-box")) vykresliHistoriuMaklera();
     var hl = $("#mk-hladat"); if (hl) hl.oninput = function () { S.mkHladat = this.value; vykresliRiadkyMaklerov(prevzate); };
+    var bp = $("#mk-poradie"); if (bp) bp.onclick = function () { S.mkPoradie = !S.mkPoradie; vykresliMaklerov(); };
     var tn = el.querySelector(".mk-tim-nast"); if (tn) tn.ontoggle = function () { S.mkNastOtv = tn.open; if (tn.open) vykresliNovinkyAdm(); };
     if (tn && tn.open) vykresliNovinkyAdm();
     el.querySelectorAll("[data-mk-otvor]").forEach(function (b) { b.onclick = function () { otvorMaklera(b.dataset.mkOtvor || null); }; });
@@ -4771,7 +4808,7 @@
   function pozJeZdielana(x) { return !pozMoja(x) || (x.zdielane || []).length > 0; }
   function todoKolegovia() {
     return (S.makleri || []).filter(function (m) { return m.aktivny !== false && m.id !== S.me.id && (m.rola === "admin" || (m.pristup || []).indexOf("todo") >= 0); })
-      .sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
+      .sort(poradieM);
   }
   function pozMena(ids) { return (ids || []).filter(function (i) { return i !== S.me.id; }).map(function (i) { return meno(i); }).join(", "); }
   function pozZdielHtml(vybrane) {
@@ -8348,7 +8385,7 @@
     if (!S.kalKolegovia) return "";
     var autor = f.makler_id || S.me.id, vyb = f.ucastnici || [];
     var zoz = (S.makleri || []).filter(function (m) { return m.aktivny && m.id !== autor; })
-      .sort(function (a, b) { return (b.rola === "admin") - (a.rola === "admin") || String(a.meno).localeCompare(String(b.meno), "sk"); });
+      .sort(function (a, b) { return (maPoradieMaklerov() ? 0 : (b.rola === "admin") - (a.rola === "admin")) || poradieM(a, b); });
     if (!zoz.length) return "";
     return '<fieldset class="kal-kolegovia"><legend>👥 Kolegovia na udalosti</legend><div class="cipy">' + zoz.map(function (m) {
       return '<label class="kal-kolega' + (m.rola === "admin" ? " admin" : "") + '"><input type="checkbox" name="ucastnik" value="' + esc(m.id) + '"' + (vyb.indexOf(m.id) >= 0 ? " checked" : "") + "> " +
@@ -11229,7 +11266,7 @@
   // nastavenie cieľov maklérov na rok (administrátor)
   function vykresliCiele() {
     var el = $("#obsah"), F = S.obchStat, rok = F.rok || String(new Date().getFullYear());
-    var K = (S.makleri || []).filter(maObchody).sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
+    var K = (S.makleri || []).filter(maObchody).sort(poradieM);
     var C = {}; (S.obchCiele || []).forEach(function (c) { if (String(c.rok) === rok) C[c.makler_id] = c; });
     el.innerHTML = '<form class="box obch-box obch-ciele" id="f-ciele" data-strazit><div class="pd-hlava"><button class="btn ghost" type="button" data-oc="spat">← Štatistiky</button></div>' +
       "<h3>🎯 Ciele maklérov na rok " + esc(rok) + "</h3>" +
@@ -11311,8 +11348,8 @@
       return p.stav !== "koncept" && (A || p.makler_id === S.me.id) && !S.obchody.some(function (o) { return o.nehnutelnost_id === p.id && obchBezi(o) && o.id !== x.id; });
     }).sort(function (a, b) { return String(b.upravene).localeCompare(String(a.upravene)); });
     var K = Object.keys(S.dopytyK || {}).map(function (id) { return S.dopytyK[id]; }).filter(function (k) { return k.meno || k.telefon; })
-      .sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
-    var kolegovia = (S.makleri || []).filter(function (m) { return maObchody(m) || m.id === x.makler_id || (x.zdielane || []).indexOf(m.id) >= 0; }).sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
+      .sort(poradieM);
+    var kolegovia = (S.makleri || []).filter(function (m) { return maObchody(m) || m.id === x.makler_id || (x.zdielane || []).indexOf(m.id) >= 0; }).sort(poradieM);
     function pole(k, n, typ, attr) { return '<label class="field"><span>' + n + '</span><input name="' + k + '" type="' + (typ || "text") + '" value="' + esc(x[k] == null ? "" : x[k]) + '"' + (attr || "") + "></label>"; }
     function vyber(k, n, moznosti) { return '<label class="field"><span>' + n + '</span><select name="' + k + '">' + moznosti.map(function (m) { return '<option value="' + esc(m[0]) + '"' + ((x[k] || "") === m[0] ? " selected" : "") + ">" + esc(m[1]) + "</option>"; }).join("") + "</select></label>"; }
     var CISLO = ' min="0" step="any" inputmode="decimal"';
@@ -13036,7 +13073,7 @@
       var pa = posl[a.id], pb = posl[b.id];
       if (pa && pb) return pb.id - pa.id;
       if (pa || pb) return pa ? -1 : 1;
-      return String(a.meno || a.email).localeCompare(String(b.meno || b.email), "sk");
+      return poradieM(a, b);
     });
     var tPosl = S.chat[S.chat.length - 1], nT = neprecTim();
     function pol(id, av, cele, krstne, nahlad, cas, n, on) {
@@ -13312,11 +13349,11 @@
     var v = S.vykon;
     if (!v) { el.innerHTML = h + '<div class="meta">Načítavam…</div></div>'; return napojVykon(); }
     if (v.chyba) { el.innerHTML = h + '<div class="error">' + esc(v.chyba) + "</div></div>"; return napojVykon(); }
-    var riadky = v.makleri.filter(function (m) { return m.aktivny || m.hovory || m.prevzate || m.sms || m.emaily; });
+    var riadky = v.makleri.filter(function (m) { return m.aktivny || m.hovory || m.prevzate || m.sms || m.emaily; }).sort(poradieM);
     function sucet(k) { return riadky.reduce(function (a, m) { return a + Number(m[k] || 0); }, 0); }
     function hodn(m, k) { return k === "stretnutia" ? vykonStretnutia(m) : k === "ziskane" ? vykonZiskane(m) : Number(m[k] || 0); }
     function sucetH(k) { return riadky.reduce(function (a, m) { return a + hodn(m, k); }, 0); }
-    var stlpce = [["prevzate", "Prevzal"], ["hovory", "Hovory"], ["sms", "SMS"], ["emaily", "Email"], ["stretnutia", "Stretnutia"], ["ziskane", "Získané do ponuky"], ["uvolnene", "Uvoľnil sám"], ["auto_uvolnene", "Uvoľnené automaticky"], ["predlzene", "Ešte riešim"], ["schrankovanie", "Schránkovanie"], ["drzi", "Drží teraz"]];
+    var stlpce = [["prevzate", "Prevzal"], ["hovory", "Hovory"], ["sms", "SMS"], ["emaily", "Email"], ["stretnutia", "Stretnutia"], ["ziskane", "Získané do ponuky"], ["uspesnost", "Úspešnosť"], ["uvolnene", "Uvoľnil sám"], ["auto_uvolnene", "Uvoľnené autom."], ["predlzene", "Ešte riešim"], ["schrankovanie", "Schránkovanie"], ["drzi", "Drží teraz"]];
     h += '<div class="vykon-sum"><div><b>' + nf.format(v.nove_sukromne) + "</b><small>nových súkromných inzerátov</small></div>" +
       "<div><b>" + sucet("hovory") + "</b><small>hovorov spolu</small></div>" +
       "<div><b>" + sucetH("stretnutia") + "</b><small>dohodnutých stretnutí</small></div>" +
@@ -13328,11 +13365,13 @@
     h += '<h3 class="stat-nadpis">📋 Porovnanie maklérov</h3><div class="tbl-wrap"><table class="tbl vykon-tbl"><thead><tr><th>Maklér</th>' + stlpce.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
       riadky.map(function (m) {
         return '<tr><td><span class="h-row">' + avatar(m.id, 24) + "<b>" + esc(m.meno) + "</b></span></td>" + stlpce.map(function (c) {
+          if (c[0] === "uspesnost") { var u = vykonUspesnost(m); return '<td class="num' + (u.pct ? " dobre" : "") + '">' + vykonUspText(u) + "</td>"; }
           var x = hodn(m, c[0]);
           return '<td class="num' + (c[0] === "auto_uvolnene" && x ? " zle" : (c[0] === "ziskane" || c[0] === "stretnutia") && x ? " dobre" : "") + '">' + x + "</td>";
         }).join("") + "</tr>";
       }).join("") +
       '<tr class="spolu"><td><b>Spolu</b></td>' + stlpce.map(function (c) {
+        if (c[0] === "uspesnost") { var o = riadky.reduce(function (a, m) { return a + vykonUspesnost(m).osloveni; }, 0), zz = riadky.reduce(function (a, m) { return a + vykonUspesnost(m).ziskani; }, 0); return '<td class="num"><b>' + (o ? Math.round(zz / o * 100) + " %" : "–") + "</b></td>"; }
         return '<td class="num"><b>' + sucetH(c[0]) + "</b></td>";
       }).join("") + "</tr></tbody></table></div>" + drziaBezHovoruHtml() + statistikyPonukHtml() + statistikyOdhadovHtml(r) + "</div>";
     el.innerHTML = h;
@@ -13342,6 +13381,12 @@
   }
   function vykonZiskane(m) { return Number((m.vysledky || {})["Získaný do ponuky"] || 0); }
   function vykonStretnutia(m) { return Number((m.vysledky || {})["Záujem – stretnutie dohodnuté"] || 0); }
+  // úspešnosť makléra v skeneri: koľko z predávajúcich, ktorých v období oslovil hovorom, získal do ponuky
+  function vykonUspesnost(m) {
+    var osl = m.osloveni != null ? Number(m.osloveni) : Number(m.hovory || 0), zis = m.ziskani != null ? Number(m.ziskani) : vykonZiskane(m);
+    return { osloveni: osl, ziskani: zis, pct: osl ? Math.round(zis / osl * 100) : null };
+  }
+  function vykonUspText(u) { return u.pct == null ? "–" : u.pct + " %"; }
   // každý maklér zvlášť: jedna karta so všetkým, čo za obdobie urobil – skener, ponuky aj odhady
   function vykonMakleriHtml(riadky, r) {
     if (!riadky.length) return "";
@@ -13355,11 +13400,11 @@
       return '<div class="vm-c' + (trieda ? " " + trieda : "") + (n === 0 || n === "–" ? " nula" : "") + '"><b>' + n + "</b><small>" + popis + "</small></div>";
     }
     var zorad = riadky.slice().sort(function (a, b) {
-      return vykonZiskane(b) - vykonZiskane(a) || vykonStretnutia(b) - vykonStretnutia(a) || Number(b.hovory || 0) - Number(a.hovory || 0) || String(a.meno).localeCompare(String(b.meno), "sk");
+      return vykonZiskane(b) - vykonZiskane(a) || (vykonUspesnost(b).pct || 0) - (vykonUspesnost(a).pct || 0) || vykonStretnutia(b) - vykonStretnutia(a) || Number(b.hovory || 0) - Number(a.hovory || 0) || poradieM(a, b);
     });
     return '<h3 class="stat-nadpis">👤 Makléri – každý zvlášť</h3><p class="meta">Každá karta je jeden maklér a všetko, čo v zvolenom období urobil. Zoradené podľa získaných do ponuky.</p>' +
       '<div class="vm-mriezka">' + zorad.map(function (m) {
-        var z = vykonZiskane(m), st = vykonStretnutia(m), hv = Number(m.hovory || 0), p = pon[m.id], O = odh[m.id] || [];
+        var z = vykonZiskane(m), st = vykonStretnutia(m), hv = Number(m.hovory || 0), p = pon[m.id], O = odh[m.id] || [], us = vykonUspesnost(m);
         var chips = VYSLEDKY.filter(function (k) { return m.vysledky[k]; }).map(function (k) {
           return '<span class="chip ' + (VYSLEDOK_TRIEDA[k] || "") + '">' + esc(k) + " <b>" + m.vysledky[k] + "</b></span>";
         }).join("");
@@ -13368,6 +13413,9 @@
           '<div class="vm-hl"><div class="vm-zisk' + (z ? " ma" : "") + '"><b>' + z + "</b><small>získané do ponuky</small></div>" +
           '<div' + (st ? ' class="ma"' : "") + "><b>" + st + "</b><small>dohodnuté stretnutia</small></div>" +
           "<div><b>" + hv + "</b><small>" + (hv === 1 ? "hovor" : hv >= 2 && hv <= 4 ? "hovory" : "hovorov") + "</small></div></div>" +
+          '<div class="vm-usp' + (us.pct ? " ma" : "") + '" title="Získaní do ponuky ÷ predávajúci, ktorých v období oslovil hovorom"><div class="vm-usp-h"><span>Úspešnosť</span><b>' + vykonUspText(us) + "</b></div>" +
+          '<div class="vm-usp-pruh"><i style="width:' + Math.min(100, us.pct || 0) + '%"></i></div>' +
+          "<small>" + (us.osloveni ? "získal " + us.ziskani + " z " + us.osloveni + (us.osloveni === 1 ? " osloveného predávajúceho" : " oslovených predávajúcich") : "v období nikoho neoslovil hovorom") + "</small></div>" +
           '<h5 class="vm-nadpis">Skener</h5><div class="vm-cisla">' +
           polozka(Number(m.prevzate || 0), "prevzal") + polozka(Number(m.sms || 0), "SMS") + polozka(Number(m.emaily || 0), "e-maily") +
           polozka(Number(m.predlzene || 0), "ešte riešim") + polozka(Number(m.uvolnene || 0), "uvoľnil sám") +
@@ -13433,7 +13481,7 @@
       }).join("") + "</p>";
   }
   function statistikyPonukHtml() {
-    var R = (S.statPonuk || []).filter(function (m) { return m.aktivny || m.aktivne_predaj || m.aktivne_prenajom || m.predane || m.prenajate; });
+    var R = (S.statPonuk || []).filter(function (m) { return m.aktivny || m.aktivne_predaj || m.aktivne_prenajom || m.predane || m.prenajate; }).sort(poradieM);
     if (!R.length) return "";
     function sum(k) { return R.reduce(function (a, m) { return a + Number(m[k] || 0); }, 0); }
     var st = [["aktivne_predaj", "Ponuky – predaj"], ["aktivne_prenajom", "Ponuky – prenájom"], ["rezervovane", "Rezervované"], ["nove", "Nové v období"], ["predane", "Predané"], ["prenajate", "Prenajaté"], ["obhliadky", "Obhliadky"]];
