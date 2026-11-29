@@ -13291,34 +13291,78 @@
     if (v.chyba) { el.innerHTML = h + '<div class="error">' + esc(v.chyba) + "</div></div>"; return napojVykon(); }
     var riadky = v.makleri.filter(function (m) { return m.aktivny || m.hovory || m.prevzate || m.sms || m.emaily; });
     function sucet(k) { return riadky.reduce(function (a, m) { return a + Number(m[k] || 0); }, 0); }
-    function uspech(m) { return (m.vysledky["Záujem – stretnutie dohodnuté"] || 0) + (m.vysledky["Získaný do ponuky"] || 0); }
-    var stlpce = [["prevzate", "Prevzal"], ["hovory", "Hovory"], ["sms", "SMS"], ["emaily", "Email"], ["uspech", "Stretnutie / získaný"], ["uvolnene", "Uvoľnil sám"], ["auto_uvolnene", "Uvoľnené automaticky"], ["predlzene", "Ešte riešim"], ["schrankovanie", "Schránkovanie"], ["drzi", "Drží teraz"]];
+    function hodn(m, k) { return k === "stretnutia" ? vykonStretnutia(m) : k === "ziskane" ? vykonZiskane(m) : Number(m[k] || 0); }
+    function sucetH(k) { return riadky.reduce(function (a, m) { return a + hodn(m, k); }, 0); }
+    var stlpce = [["prevzate", "Prevzal"], ["hovory", "Hovory"], ["sms", "SMS"], ["emaily", "Email"], ["stretnutia", "Stretnutia"], ["ziskane", "Získané do ponuky"], ["uvolnene", "Uvoľnil sám"], ["auto_uvolnene", "Uvoľnené automaticky"], ["predlzene", "Ešte riešim"], ["schrankovanie", "Schránkovanie"], ["drzi", "Drží teraz"]];
     h += '<div class="vykon-sum"><div><b>' + nf.format(v.nove_sukromne) + "</b><small>nových súkromných inzerátov</small></div>" +
       "<div><b>" + sucet("hovory") + "</b><small>hovorov spolu</small></div>" +
-      "<div><b>" + riadky.reduce(function (a, m) { return a + uspech(m); }, 0) + "</b><small>stretnutí / získaných</small></div>" +
+      "<div><b>" + sucetH("stretnutia") + "</b><small>dohodnutých stretnutí</small></div>" +
+      '<div' + (sucetH("ziskane") ? ' class="dobre"' : "") + "><b>" + sucetH("ziskane") + "</b><small>získaných do ponuky</small></div>" +
       "<div><b>" + sucet("auto_uvolnene") + "</b><small>uvoľnených automaticky</small></div>" +
       (v.nevyuzite_sukromne != null ? '<div class="' + (v.nevyuzite_sukromne ? "zle" : "dobre") + '" title="Súkromné inzeráty z tohto obdobia (staršie ako 24 h), ktoré nikto neprevzal, nevolal ani im nepísal"><b>' + nf.format(v.nevyuzite_sukromne) + "</b><small>súkromných nikto neriešil</small></div>" : "") + "</div>";
-    h += grafyVykonu(v, riadky, r);
-    h += '<h4 class="graf-nadpis">Tabuľka</h4><div class="tbl-wrap"><table class="tbl vykon-tbl"><thead><tr><th>Maklér</th>' + stlpce.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    h += vykonMakleriHtml(riadky, r);
+    h += '<h3 class="stat-nadpis">📈 Grafy</h3>' + grafyVykonu(v, riadky, r);
+    h += '<h3 class="stat-nadpis">📋 Porovnanie maklérov</h3><div class="tbl-wrap"><table class="tbl vykon-tbl"><thead><tr><th>Maklér</th>' + stlpce.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
       riadky.map(function (m) {
-        var chips = VYSLEDKY.filter(function (k) { return m.vysledky[k]; }).map(function (k) {
-          return '<span class="chip ' + (VYSLEDOK_TRIEDA[k] || "") + '">' + esc(k) + " <b>" + m.vysledky[k] + "</b></span>";
-        }).join("");
-        return '<tr' + (chips ? ' class="ma-vysl"' : "") + '><td><span class="h-row">' + avatar(m.id, 24) + "<span><b>" + esc(m.meno) + "</b>" +
-          '<small class="meta d-block">' + (m.posledna ? "posledný zápis " + datum(m.posledna, true) : "bez zápisu") + "</small>" +
-          '<small class="meta d-block">' + onlineStav(m.id).html + "</small></span></span></td>" + stlpce.map(function (c) {
-          var x = c[0] === "uspech" ? uspech(m) : (m[c[0]] || 0);
-          return '<td class="num' + (c[0] === "auto_uvolnene" && x ? " zle" : c[0] === "uspech" && x ? " dobre" : "") + '">' + x + "</td>";
-        }).join("") + "</tr>" +
-          (chips ? '<tr class="vysl-riadok"><td colspan="' + (stlpce.length + 1) + '"><span class="meta">Výsledky hovorov:</span> ' + chips + "</td></tr>" : "");
+        return '<tr><td><span class="h-row">' + avatar(m.id, 24) + "<b>" + esc(m.meno) + "</b></span></td>" + stlpce.map(function (c) {
+          var x = hodn(m, c[0]);
+          return '<td class="num' + (c[0] === "auto_uvolnene" && x ? " zle" : (c[0] === "ziskane" || c[0] === "stretnutia") && x ? " dobre" : "") + '">' + x + "</td>";
+        }).join("") + "</tr>";
       }).join("") +
       '<tr class="spolu"><td><b>Spolu</b></td>' + stlpce.map(function (c) {
-        return '<td class="num"><b>' + (c[0] === "uspech" ? riadky.reduce(function (a, m) { return a + uspech(m); }, 0) : sucet(c[0])) + "</b></td>";
+        return '<td class="num"><b>' + sucetH(c[0]) + "</b></td>";
       }).join("") + "</tr></tbody></table></div>" + drziaBezHovoruHtml() + statistikyPonukHtml() + statistikyOdhadovHtml(r) + "</div>";
     el.innerHTML = h;
     tabulkyNaKarty(el);
     if (S.vykonAnim) { S.vykonAnim = false; animujCisla(el); var g = el.querySelector(".grafy"); if (g) g.classList.add("rast"); }
     napojVykon();
+  }
+  function vykonZiskane(m) { return Number((m.vysledky || {})["Získaný do ponuky"] || 0); }
+  function vykonStretnutia(m) { return Number((m.vysledky || {})["Záujem – stretnutie dohodnuté"] || 0); }
+  // každý maklér zvlášť: jedna karta so všetkým, čo za obdobie urobil – skener, ponuky aj odhady
+  function vykonMakleriHtml(riadky, r) {
+    if (!riadky.length) return "";
+    var pon = {}; (S.statPonuk || []).forEach(function (p) { pon[p.id] = p; });
+    var od = r[0].getTime(), po = r[1].getTime(), odh = {};
+    if (maSekciu("odhady") && S.odhady) S.odhady.forEach(function (o) {
+      var t = new Date(o.vytvorene).getTime();
+      if (o.makler_id && t >= od && t < po) (odh[o.makler_id] = odh[o.makler_id] || []).push(o);
+    });
+    function polozka(n, popis, trieda) {
+      return '<div class="vm-c' + (trieda ? " " + trieda : "") + (n === 0 || n === "–" ? " nula" : "") + '"><b>' + n + "</b><small>" + popis + "</small></div>";
+    }
+    var zorad = riadky.slice().sort(function (a, b) {
+      return vykonZiskane(b) - vykonZiskane(a) || vykonStretnutia(b) - vykonStretnutia(a) || Number(b.hovory || 0) - Number(a.hovory || 0) || String(a.meno).localeCompare(String(b.meno), "sk");
+    });
+    return '<h3 class="stat-nadpis">👤 Makléri – každý zvlášť</h3><p class="meta">Každá karta je jeden maklér a všetko, čo v zvolenom období urobil. Zoradené podľa získaných do ponuky.</p>' +
+      '<div class="vm-mriezka">' + zorad.map(function (m) {
+        var z = vykonZiskane(m), st = vykonStretnutia(m), hv = Number(m.hovory || 0), p = pon[m.id], O = odh[m.id] || [];
+        var chips = VYSLEDKY.filter(function (k) { return m.vysledky[k]; }).map(function (k) {
+          return '<span class="chip ' + (VYSLEDOK_TRIEDA[k] || "") + '">' + esc(k) + " <b>" + m.vysledky[k] + "</b></span>";
+        }).join("");
+        var h = '<article class="vm-karta" data-vm="' + esc(m.id) + '"><header class="vm-hlava">' + avatar(m.id, 40) + '<div class="vm-kto"><b>' + esc(m.meno) + "</b>" +
+          '<small class="meta">' + (m.posledna ? "posledný zápis " + datum(m.posledna, true) : "bez zápisu v období") + " · " + onlineStav(m.id).html + "</small></div></header>" +
+          '<div class="vm-hl"><div class="vm-zisk' + (z ? " ma" : "") + '"><b>' + z + "</b><small>získané do ponuky</small></div>" +
+          '<div' + (st ? ' class="ma"' : "") + "><b>" + st + "</b><small>dohodnuté stretnutia</small></div>" +
+          "<div><b>" + hv + "</b><small>" + (hv === 1 ? "hovor" : hv >= 2 && hv <= 4 ? "hovory" : "hovorov") + "</small></div></div>" +
+          '<h5 class="vm-nadpis">Skener</h5><div class="vm-cisla">' +
+          polozka(Number(m.prevzate || 0), "prevzal") + polozka(Number(m.sms || 0), "SMS") + polozka(Number(m.emaily || 0), "e-maily") +
+          polozka(Number(m.predlzene || 0), "ešte riešim") + polozka(Number(m.uvolnene || 0), "uvoľnil sám") +
+          polozka(Number(m.auto_uvolnene || 0), "uvoľnené automaticky", Number(m.auto_uvolnene || 0) ? "zle" : "") +
+          polozka(Number(m.schrankovanie || 0), "schránkovanie") + polozka(Number(m.drzi || 0), "drží teraz") + "</div>" +
+          (chips ? '<div class="vm-vysl"><span class="meta">Výsledky hovorov:</span> ' + chips + "</div>" : "");
+        if (p) h += '<h5 class="vm-nadpis">Ponuky</h5><div class="vm-cisla">' +
+          polozka(Number(p.nove || 0), "nové ponuky v období", Number(p.nove || 0) ? "dobre" : "") + polozka(Number(p.aktivne_predaj || 0), "na predaj") + polozka(Number(p.aktivne_prenajom || 0), "na prenájom") +
+          polozka(Number(p.rezervovane || 0), "rezervované") + polozka(Number(p.predane || 0), "predané v období", Number(p.predane || 0) ? "dobre" : "") +
+          polozka(Number(p.prenajate || 0), "prenajaté v období", Number(p.prenajate || 0) ? "dobre" : "") + polozka(Number(p.obhliadky || 0), "obhliadky") +
+          polozka(p.hodnotenie ? "★ " + String(p.hodnotenie).replace(".", ",") : "–", "hodnotenie") + "</div>" +
+          (Number(p.odmena_rk || 0) || Number(p.odmena_potencial || 0) ? '<p class="vm-odmena">Odmena RK: <b>' + eur(Number(p.odmena_rk || 0)) + "</b> z predaných v období · <b>" + eur(Number(p.odmena_potencial || 0)) + "</b> z aktívnych ponúk</p>" : "");
+        if (O.length) h += '<h5 class="vm-nadpis">Odhady hodnoty</h5><div class="vm-cisla">' + polozka(O.length, "žiadosti") +
+          polozka(O.filter(function (o) { return o.stav === "nova"; }).length, "čakajú", O.some(function (o) { return o.stav === "nova"; }) ? "zle" : "") +
+          polozka(O.filter(function (o) { return ["odoslany", "obhliadka", "zakazka", "vykup"].indexOf(o.stav) >= 0 || !!o.email_odoslany; }).length, "poslané odhady") +
+          polozka(O.filter(function (o) { return o.stav === "zakazka" || o.stav === "vykup"; }).length, "zákazky a výkupy", O.some(function (o) { return o.stav === "zakazka" || o.stav === "vykup"; }) ? "dobre" : "") + "</div>";
+        return h + "</article>";
+      }).join("") + "</div>";
   }
   // odhady hodnoty v období: žiadosti, čas do prvého kontaktu, poslané odhady, obhliadky, zákazky a výkupy, odkiaľ prišli
   // mobil: tabuľky Výkonu sa ukážu ako karty po makléroch – každá bunka si nesie názov svojho stĺpca
@@ -13389,7 +13433,7 @@
   // čísla „nabehnú“ od nuly
   function animujCisla(root) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    root.querySelectorAll(".stat b, .vykon-sum b").forEach(function (b) {
+    root.querySelectorAll(".stat b, .vykon-sum b, .vm-hl b").forEach(function (b) {
       var ciel = Number(String(b.textContent).replace(/\s/g, "").replace(/\u00a0/g, ""));
       if (!isFinite(ciel) || ciel < 2) return;
       var t0 = performance.now(), d = 700;
