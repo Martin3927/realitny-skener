@@ -5459,7 +5459,7 @@
     if (S.ponukaEdit) return vykresliFormularPonuky();
     if (S.ponukaDetail) return vykresliDetailPonuky();
     if (S.ponukaExport) return S.ponukaExport === "prenos" ? vykresliPrenos() : vykresliExport();
-    if (!S.ponuky) { el.innerHTML = '<div class="box"><div class="meta">Načítavam ponuky…</div></div>'; nacitajPonuky().then(vykresliNehnutelnosti, function (e) { toast(chybaText(e), true); S.ponuky = []; vykresliNehnutelnosti(); }); return; }
+    if (!S.ponuky) { el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam ponuky…</div></div>'; nacitajPonuky().then(vykresliNehnutelnosti, function (e) { toast(chybaText(e), true); S.ponuky = []; vykresliNehnutelnosti(); }); return; }
     var poc = { aktivne: 0, neaktivne: 0, koncepty: 0, archiv: 0 };
     S.ponuky.forEach(function (p) { poc[skupinaStavu(p.stav)]++; });
     if (!poc[S.nehnObd] && S.nehnObd === "koncepty") S.nehnObd = "aktivne";
@@ -7446,7 +7446,7 @@
       nacitajKZ().then(function () { if (S.kz && S.tab === "klienti" && !S.dopytEdit && !S.dopytDetail && !S.predDetail && !$("#klienti-q:focus")) vykresliKlientov(); });
     }
     if (!S.dopytDetail && klPohlad() === "predavajuci") return vykresliPredavajucich();
-    if (!S.dopyty) { el.innerHTML = '<div class="box"><div class="meta">Načítavam klientov…</div></div>'; nacitajDopyty().then(vykresliKlientov, function (e) { toast(chybaText(e), true); S.dopyty = []; S.dopytyK = {}; vykresliKlientov(); }); return; }
+    if (!S.dopyty) { el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam klientov…</div></div>'; nacitajDopyty().then(vykresliKlientov, function (e) { toast(chybaText(e), true); S.dopyty = []; S.dopytyK = {}; vykresliKlientov(); }); return; }
     if (S.dopytDetail) return vykresliDetailDopytu();
     if (klPohlad() === "zona") return vykresliKlientskuZonu();
     var F = S.klF = S.klF || { kto: admin() ? "vsetci" : "moji", stav: "aktivny", q: "" };
@@ -7514,7 +7514,7 @@
   function vykresliPredavajucich() {
     var el = $("#obsah"); if (!el) return;
     if (!S.pred) {
-      el.innerHTML = prepinacKlientov() + '<div class="box"><div class="meta">Načítavam predávajúcich…</div></div>'; viazPrepinacKlientov(el);
+      el.innerHTML = prepinacKlientov() + '<div class="box kostra"><div class="meta">Načítavam predávajúcich…</div></div>'; viazPrepinacKlientov(el);
       nacitajPredajcov().then(vykresliKlientov, function (e) { toast(chybaText(e), true); S.pred = []; S.predTel = {}; S.predInz = {}; vykresliKlientov(); });
       return;
     }
@@ -8023,7 +8023,7 @@
   function vykresliMatterport() {
     var el = $("#obsah"); if (!el) return;
     if (!S.mp) {
-      el.innerHTML = '<div class="box"><div class="meta">Načítavam rezervácie Matterportu…</div></div>';
+      el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam rezervácie Matterportu…</div></div>';
       nacitajMatterport().then(vykresliMatterport, function (e) { S.mp = []; toast(chybaText(e), true); vykresliMatterport(); });
       return;
     }
@@ -8256,7 +8256,7 @@
 
   function vykresliKalendar() {
     var el = $("#obsah"); if (!el) return;
-    if (!S.udalosti) { el.innerHTML = '<div class="box"><div class="meta">Načítavam kalendár…</div></div>'; nacitajUdalosti().then(vykresliKalendar); return; }
+    if (!S.udalosti) { el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam kalendár…</div></div>'; nacitajUdalosti().then(vykresliKalendar); return; }
     var dnes = new Date(); dnes.setHours(0, 0, 0, 0);
     var mes = S.kalMesiac ? new Date(S.kalMesiac) : new Date(dnes.getFullYear(), dnes.getMonth(), 1);
     var vyb = S.kalDen || denKluc(dnes);
@@ -9519,7 +9519,7 @@
   function hviezdy(n) { return '<span class="hviezdy" aria-label="' + n + ' z 5">' + "★★★★★".slice(0, n) + '<i>' + "★★★★★".slice(n) + "</i></span>"; }
   function vykresliRecenzie() {
     var el = $("#obsah"); if (!el) return;
-    if (!S.recenzie) { el.innerHTML = '<div class="box"><div class="meta">Načítavam recenzie…</div></div>'; nacitajRecenzie().then(vykresliRecenzie); return; }
+    if (!S.recenzie) { el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam recenzie…</div></div>'; nacitajRecenzie().then(vykresliRecenzie); return; }
     var F = S.recF = S.recF || { stav: "schvalena" };
     var R = S.recenzie, schv = R.filter(function (r) { return r.stav === "schvalena"; });
     var priemer = schv.length ? (schv.reduce(function (a, r) { return a + r.hodnotenie; }, 0) / schv.length) : 0;
@@ -9638,7 +9638,7 @@
   function vykresliOdhady() {
     var el = $("#obsah"); if (!el) return;
     if (!S.odhady) {
-      el.innerHTML = '<div class="box"><div class="meta">Načítavam žiadosti o odhad…</div></div>';
+      el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam žiadosti o odhad…</div></div>';
       nacitajOdhadyHodnoty().then(function () { if (S.tab === "odhady") vykresliOdhady(); });
       return;
     }
@@ -9731,7 +9731,7 @@
   function vykresliTrh() {
     var el = $("#obsah"); if (!el) return;
     if (!S.trh || Date.now() - (S.trhCas || 0) > 30000) {
-      if (!S.trh) el.innerHTML = '<div class="box"><div class="meta">Načítavam kontakty na predaj…</div></div>';
+      if (!S.trh) el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam kontakty na predaj…</div></div>';
       var bol = !!S.trh;
       nacitajTrh(bol).then(function () { if (S.tab === "odhady" && S.odhTrh && !S.odhadDetail && !el.querySelector(".trh-kupujem")) vykresliTrh(); });
       if (!bol) return;
@@ -10207,6 +10207,8 @@
   async function kresliBanner(p, fmt, canvas) {
     var F = FORMATY.find(function (x) { return x[0] === fmt; }) || FORMATY[0], W = F[2], H = F[3];
     canvas.width = W; canvas.height = H;
+    // písma grafiky si vyžiada výslovne – aplikácia sama už Montserrat ani Public Sans nepoužíva
+    try { await Promise.all([document.fonts.load("800 40px Montserrat"), document.fonts.load("600 26px 'Public Sans'")]); } catch (e) {}
     var g = canvas.getContext("2d"), mk = S.mById[p.makler_id] || S.me;
     var foto = await nacitajObr(fotkaUrl((p.fotky || [])[0])), logo = await nacitajObr(logoUrl());
     g.fillStyle = "#24282e"; g.fillRect(0, 0, W, H);
@@ -10586,7 +10588,7 @@
   function vykresliProvizie() {
     var el = $("#obsah"); if (!el) return;
     if (!S.provizie) {
-      el.innerHTML = '<div class="box"><p class="meta">Načítavam provízie…</p></div>';
+      el.innerHTML = '<div class="box kostra"><p class="meta">Načítavam provízie…</p></div>';
       nacitajProvizie().then(vykresliProvizie, function (e) { S.provizie = []; toast(chybaText(e), true); vykresliProvizie(); });
       return;
     }
@@ -10680,7 +10682,7 @@
   }
   function vykresliFormProvizie() {
     var el = $("#obsah"), x = S.provForm;
-    if (!S.ponuky) { el.innerHTML = '<div class="box"><p class="meta">Načítavam ponuky…</p></div>'; nacitajPonuky().then(vykresliFormProvizie, function () { S.ponuky = []; vykresliFormProvizie(); }); return; }
+    if (!S.ponuky) { el.innerHTML = '<div class="box kostra"><p class="meta">Načítavam ponuky…</p></div>'; nacitajPonuky().then(vykresliFormProvizie, function () { S.ponuky = []; vykresliFormProvizie(); }); return; }
     var P = S.ponuky.filter(function (p) { return p.stav !== "koncept"; }).sort(function (a, b) { return (b.stav === "predane") - (a.stav === "predane") || String(b.upravene).localeCompare(String(a.upravene)); });
     function pole(k, n, typ, attr) { return '<label class="field"><span>' + n + '</span><input name="' + k + '" type="' + (typ || "text") + '" value="' + esc(x[k] == null ? "" : x[k]) + '"' + (attr || "") + "></label>"; }
     el.innerHTML = '<form class="box prov-form" id="f-prov" data-strazit><div class="pd-hlava"><button class="btn ghost" type="button" data-pf="spat">← Provízie</button></div>' +
