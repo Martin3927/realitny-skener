@@ -284,9 +284,15 @@ begin
   assert (select stav from nehnutelnosti where id = n) = 'rezervovane', 'ponuka sa rezervovala';
   r := obchod_krok(v, 'odovzdanie', true);
   assert r->>'stav' = 'zmluvy', 'odovzdanie pred katastrom stav neposunie';
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', v, 'kupna_cena')), 'kúpna cena až po podpise zmluvy';
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', v, 'vklad')), 'vklad až po kúpnej cene';
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', v, 'kataster')), 'kataster až po vklade';
+  perform obchod_krok(v, 'podpis_kz', true); perform obchod_krok(v, 'kupna_cena', true);
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, false)', v, 'podpis_kz')), 'podpis sa nedá zrušiť, kým je vyplatená cena';
   r := obchod_krok(v, 'vklad', true);
   assert r->>'stav' = 'kataster', 'vklad → Kataster';
   r := obchod_krok(v, 'kataster', true);
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, false)', v, 'vklad')), 'vklad sa nedá zrušiť, kým je rozhodnutie katastra';
   assert r->>'stav' = 'odovzdanie', 'rozhodnutie katastra pri už odovzdanej → Odovzdanie';
   r := obchod_krok(v, 'navrh_kz', false);
   assert not (r->'kroky' ? 'navrh_kz') and r->>'stav' = 'odovzdanie', 'odkliknutie späť stav nevráti';
@@ -337,6 +343,7 @@ begin
   r := obchod_krok(v, 'aml', true);
   assert r->'kroky' ? 'aml' and r->>'stav' = 'dohoda', 'AML odkliknuté, stav sa neposunie';
   assert not pg_temp.pokus_prejde(format('select obchod_vklad(%s, current_date, false)', v)), 'lehota až po odkliknutí vkladu';
+  perform obchod_krok(v, 'podpis_kz', true); perform obchod_krok(v, 'kupna_cena', true);
   perform obchod_krok(v, 'vklad', true);
   r := obchod_vklad(v, current_date - 30, false);
   assert r->'kroky'->>'vklad' = to_char(current_date - 30, 'YYYY-MM-DD') and not (r->>'vklad_rychly')::boolean, 'dátum podania a 30 dní';
