@@ -21,8 +21,24 @@ def prihlas(b, email, w=1300, h=900):
     return pg
 with sync_playwright() as p:
     b=p.chromium.launch()
-    # Jana: z detailu ponuky
+    # predvolene vypnuté: Jana sekciu ani tlačidlo pri ponuke nemá
+    sql("update makleri set pristup = array_append(pristup, 'obchody') where id = '%s'" % PETER)
     pj=prihlas(b, "jana@test.sk")
+    check("predvolene maklér sekciu nemá", pj.locator('[data-tab="obchody"]').count() == 0)
+    pj.evaluate("id => { location.hash = '#nehnutelnosti/' + id; }", BYT); pj.wait_for_selector(".ponuka-detail", timeout=10000); pj.wait_for_timeout(500)
+    check("ani tlačidlo pri ponuke", pj.locator('[data-pdn="obchod"]').count() == 0)
+    pj.goto(URL+"#obchody"); pj.wait_for_timeout(1200)
+    check("adresa #obchody ho nepustí", pj.locator(".obch-box").count() == 0)
+    # administrátor zapne Jane obchody v Makléroch
+    pa=prihlas(b, "admin@test.sk")
+    pa.goto(URL+"#makleri"); pa.wait_for_timeout(1500); pa.click('[data-mk-otvor="%s"]' % JANA)
+    pa.wait_for_selector('[data-m="%s"] [data-pravo="obchody"]' % JANA, timeout=10000)
+    check("vypínač v Makléroch je vypnutý", not pa.is_checked('[data-m="%s"] [data-pravo="obchody"]' % JANA))
+    pa.check('[data-m="%s"] [data-pravo="obchody"]' % JANA); pa.wait_for_timeout(1200)
+    check("administrátor zapol Jane obchody", sql("select 'obchody' = any(pristup) from makleri where id = '%s'" % JANA) == "t")
+    pa.screenshot(path=SH+"obchody_makleri.png")
+    # Jana: z detailu ponuky
+    pj.goto(URL); pj.reload(); pj.wait_for_selector("#obsah", timeout=20000); pj.wait_for_timeout(1500)
     check("sekcia je v menu", pj.locator('[data-tab="obchody"]').count() >= 1)
     pj.goto(URL+"#nehnutelnosti"); pj.wait_for_selector("#obsah .box", timeout=10000); pj.wait_for_timeout(800)
     pj.evaluate("id => { location.hash = '#nehnutelnosti/' + id; }", BYT); pj.wait_for_selector('[data-pdn="obchod"]', timeout=10000)

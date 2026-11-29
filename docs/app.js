@@ -1374,12 +1374,15 @@
   // právo zverejňovať na FB a IG kancelárie – admin vždy, ostatní len ak im ho admin zapne (nikdy predvolene)
   function smieSiete() { return admin() || !!(S.me && (S.me.pristup || []).indexOf("siete") >= 0); }
   // ToDo List – administrátor vždy, maklér len keď mu ho administrátor zapne v Makléroch (predvolene vypnutý)
+  // Prebiehajúce obchody – administrátor vždy, maklér len keď mu ich administrátor zapne v Makléroch (predvolene vypnuté)
+  function smieObchody() { return maSekciu("nehnutelnosti") && (admin() || !!(S.me && (S.me.pristup || []).indexOf("obchody") >= 0)); }
+  function maObchody(m) { return m && m.aktivny !== false && (m.rola === "admin" || (m.pristup || []).indexOf("obchody") >= 0); }
   function smieTodo() { return admin() || !!(S.me && (S.me.pristup || []).indexOf("todo") >= 0); }
   function tabPovoleny(t) {
     if (TABY.indexOf(t) < 0) return false;
     if (t === "domov") return true;
     if (t === "poznamky") return smieTodo();
-    if (t === "obchody") return maSekciu("nehnutelnosti");   // Prebiehajúce obchody patria k Nehnuteľnostiam
+    if (t === "obchody") return smieObchody();
     if (t === "makleri") return admin() && !samostatny();   // samostatný maklér nemá tím
     if (t === "vykon" || t === "vzhlad" || t === "historia") return admin();
     return maSekciu(t);
@@ -1917,7 +1920,7 @@
     S.vykreslenaSekcia = S.tab;
     if (S.tab !== "vzhlad" && S.vzhladDraft) { S.vzhladDraft = null; aplikujVzhlad(vzhladPreMna()); }
     var tabs = SEKCIE.filter(function (x) { return maSekciu(x[0]); }).map(function (x) { return x[0] === "provizie" && !admin() ? ["provizie", "Moje provízie", "euro"] : x; });
-    if (maSekciu("nehnutelnosti")) tabs.push(["obchody", "Prebiehajúce obchody", "obchod"]);
+    if (smieObchody()) tabs.push(["obchody", "Prebiehajúce obchody", "obchod"]);
     if (smieTodo()) tabs.push(["poznamky", "ToDo List", "poznamky"]);
     if (admin()) tabs.push(["vykon", "Výkon", "vykon"]);
     if (admin() && !samostatny()) tabs.push(["makleri", "Makléri", "makleri"]);
@@ -4051,6 +4054,8 @@
           '<label class="toggle" data-nestrazit title="AI asistent, ✨ Doladiť s AI pri príspevkoch a ✨ Návrh hovoru v skeneri. Hodnotenie AI v skeneri vidia všetci. Ukladá sa hneď."><input type="checkbox" data-pravo="asistent"' + (m.rola === "admin" || (m.pristup || []).indexOf("asistent") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Používa AI</label>" +
           '<label class="toggle" data-nestrazit title="Súkromný zoznam úloh – aj k inzerátom, ponukám, obhliadkam a klientom. Úlohy vidí len on sám. Pri vypnutí sa nezmažú, len ich nevidí. Ukladá sa hneď."><input type="checkbox" data-pravo="todo"' +
             (m.rola === "admin" || (m.pristup || []).indexOf("todo") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Používa ToDo List</label>" +
+          (licDovoli("nehnutelnosti") ? '<label class="toggle" data-nestrazit title="Sekcia Prebiehajúce obchody a štatistiky – vidí len svoje obchody a tie, ktoré mu sprístupníš. Pri vypnutí sa obchody nezmažú. Ukladá sa hneď."><input type="checkbox" data-pravo="obchody"' +
+            (m.rola === "admin" || (m.pristup || []).indexOf("obchody") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Prebiehajúce obchody</label>" : "") +
           (licDovoli("odhady") ? '<label class="toggle" data-nestrazit title="Môže preberať platené kontakty z odhadov hodnoty (Odhady → Kontakty na predaj) – platí sa z kreditu kancelárie. Dostáva aj upozornenia na nové kontakty. Ukladá sa hneď."><input type="checkbox" data-pravo="kontakty"' +
             (m.rola === "admin" || (m.pristup || []).indexOf("kontakty") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Preberá platené kontakty</label>" : "") + "</div>" +
           '<div class="mk-pristup"><span class="meta">Vidí sekcie</span><div class="cipy">' + (m.rola === "admin" ? '<span class="meta">Administrátor vidí všetko vrátane Výkonu a Maklérov.</span>' :
@@ -4175,6 +4180,7 @@
     var PRAVA = { siete: [" teraz môže zverejňovať svoje ponuky na Facebook a Instagram kancelárie.", " už nemôže zverejňovať na Facebook a Instagram kancelárie."],
       asistent: [" teraz môže používať AI (asistent, texty, návrhy hovorov).", " už nemôže používať AI (hodnotenie AI v skeneri vidí ďalej)."],
       todo: [" teraz môže používať ToDo List.", " už nevidí ToDo List – jeho úlohy ostávajú uložené."],
+      obchody: [" teraz vidí Prebiehajúce obchody.", " už nevidí Prebiehajúce obchody – jeho obchody ostávajú uložené."],
       kontakty: [" teraz môže preberať platené kontakty z odhadov (platí sa z kreditu kancelárie) a dostáva upozornenia na nové.", " už nemôže preberať platené kontakty – vidí ich, ale prevziať ich musí administrátor."] };
     el.querySelectorAll("[data-pravo]").forEach(function (c) {
       c.onchange = async function () {
@@ -6547,7 +6553,7 @@
       ((p.fotky || []).length ? '<button class="btn" type="button" data-pdn="zip">⬇️ Fotky (ZIP)</button>' : "") +
       (mozem ? '<button class="btn ghost" type="button" data-pdn="duplikovat">⧉ Duplikovať</button>' : "") +
       (mozem && p.stav === "predane" ? '<button class="btn" type="button" data-pdn="recenzia" aria-pressed="' + (S.pdPanel === "recenzia") + '">⭐ Požiadať o recenziu</button>' : "") +
-      (mozem && p.stav !== "koncept" ? '<button class="btn" type="button" data-pdn="obchod">🤝 Prebiehajúci obchod</button>' : "") +
+      (mozem && smieObchody() && p.stav !== "koncept" ? '<button class="btn" type="button" data-pdn="obchod">🤝 Prebiehajúci obchod</button>' : "") +
       (admin() && p.stav === "predane" ? '<button class="btn" type="button" data-pdn="provizia">💶 Zapísať províziu</button>' : "") + "</div>" +
       '<div class="pd-staty"><span>👁 <b>' + nf.format(Z.spolu) + "</b> zobrazení ponuky" + (Z.d7 ? " (" + Z.d7 + " za 7 dní)" : "") + "</span>" +
       "<span>🗝️ <b>" + nO + "</b> " + (nO === 1 ? "obhliadka" : nO >= 2 && nO <= 4 ? "obhliadky" : "obhliadok") + "</span>" +
@@ -10857,7 +10863,7 @@
   // nastavenie cieľov maklérov na rok (administrátor)
   function vykresliCiele() {
     var el = $("#obsah"), F = S.obchStat, rok = F.rok || String(new Date().getFullYear());
-    var K = (S.makleri || []).filter(function (m) { return m.aktivny !== false; }).sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
+    var K = (S.makleri || []).filter(maObchody).sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
     var C = {}; (S.obchCiele || []).forEach(function (c) { if (String(c.rok) === rok) C[c.makler_id] = c; });
     el.innerHTML = '<form class="box obch-box obch-ciele" id="f-ciele" data-strazit><div class="pd-hlava"><button class="btn ghost" type="button" data-oc="spat">← Štatistiky</button></div>' +
       "<h3>🎯 Ciele maklérov na rok " + esc(rok) + "</h3>" +
@@ -10920,7 +10926,7 @@
     }).sort(function (a, b) { return String(b.upravene).localeCompare(String(a.upravene)); });
     var K = Object.keys(S.dopytyK || {}).map(function (id) { return S.dopytyK[id]; }).filter(function (k) { return k.meno || k.telefon; })
       .sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
-    var kolegovia = (S.makleri || []).filter(function (m) { return m.aktivny !== false; }).sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
+    var kolegovia = (S.makleri || []).filter(function (m) { return maObchody(m) || m.id === x.makler_id || (x.zdielane || []).indexOf(m.id) >= 0; }).sort(function (a, b) { return String(a.meno || "").localeCompare(String(b.meno || ""), "sk"); });
     function pole(k, n, typ, attr) { return '<label class="field"><span>' + n + '</span><input name="' + k + '" type="' + (typ || "text") + '" value="' + esc(x[k] == null ? "" : x[k]) + '"' + (attr || "") + "></label>"; }
     function vyber(k, n, moznosti) { return '<label class="field"><span>' + n + '</span><select name="' + k + '">' + moznosti.map(function (m) { return '<option value="' + esc(m[0]) + '"' + ((x[k] || "") === m[0] ? " selected" : "") + ">" + esc(m[1]) + "</option>"; }).join("") + "</select></label>"; }
     var CISLO = ' min="0" step="any" inputmode="decimal"';

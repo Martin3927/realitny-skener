@@ -11,6 +11,20 @@ insert into nehnutelnosti (makler_id, nazov, stav, transakcia, kategoria, typ, c
 select set_config('typek.byt', (select id::text from nehnutelnosti where nazov = 'Byt Janin'), false);
 select set_config('typek.dom', (select id::text from nehnutelnosti where nazov = 'Dom Petrov'), false);
 
+-- bez zapnutých Prebiehajúcich obchodov (predvolene vypnuté) maklér nič nevidí ani nezaloží
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ begin
+  assert not smie_obchody(), 'predvolene vypnuté';
+  begin
+    perform ulozit_obchod('{"nazov":"Bez práva"}');
+    assert false, 'bez práva sa obchod nezaloží';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select set_config('request.jwt.claims', '', false);
+update makleri set pristup = array_append(pristup, 'obchody') where id in ('22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333');
 create function pg_temp.pokus_prejde(p_sql text) returns boolean language plpgsql as $$
 begin
   execute p_sql;
@@ -219,3 +233,35 @@ end $$;
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-0000-0000-0000000000b1","role":"authenticated"}', false);
 do $$ begin assert (select count(*) from obchody_ciele) = 0, 'iná kancelária nevidí ciele'; end $$;
 reset role;
+
+-- ---------------------------------------------------------------- právo „obchody“ (migrácia 156)
+select set_config('request.jwt.claims', '', false);
+update makleri set pristup = array_remove(pristup, 'obchody') where id = '33333333-3333-3333-3333-333333333333';
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', false);
+do $$ begin
+  assert (select count(*) from obchody) = 0, 'po vypnutí Peter nevidí ani sprístupnený obchod';
+  assert not _obchod_subor('1/' || current_setting('typek.o1') || '/a.pdf', false), 'ani jeho dokumenty';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', false);
+select ulozit_obchod(jsonb_build_object('id', current_setting('typek.o1'), 'zdielane', jsonb_build_array('33333333-3333-3333-3333-333333333333')));
+do $$ begin
+  assert (select zdielane from obchody where id = current_setting('typek.o1')::bigint) = '{}', 'maklérovi bez obchodov sa sprístupniť nedá';
+  assert not pg_temp.pokus_prejde($q$select nastavit_pristup_maklera('33333333-3333-3333-3333-333333333333', array['nezmysel'])$q$), 'neznáme právo';
+end $$;
+select nastavit_pristup_maklera('33333333-3333-3333-3333-333333333333', array['nehnutelnosti', 'obchody']);
+reset role;
+do $$ begin assert (select 'obchody' = any(pristup) from makleri where id = '33333333-3333-3333-3333-333333333333'), 'administrátor obchody zapne'; end $$;
+-- pripomienka obchodu makléra bez práva príde administrátorovi
+update makleri set pristup = array_remove(pristup, 'obchody') where id = '22222222-2222-2222-2222-222222222222';
+delete from pripomienky where druh = 'obchod';
+update obchody set stav = 'rezervacia', rezervacna_do = current_date + 7, uzavrete = null where id = current_setting('typek.o5')::bigint;
+do $$ begin
+  perform upozornit_na_obchody();
+  assert (select makler_id from pripomienky where obchod_id = current_setting('typek.o5')::bigint and poznamka like 'Rezervačná%') = '11111111-1111-1111-1111-111111111111', 'pripomienku dostane administrátor';
+end $$;
+-- zmazanie ponuky s obchodom maklérom bez práva prejde (obchod ostane bez ponuky) – auth.uid() = Jana, vnorená zmena sa nestráži
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+delete from nehnutelnosti where id = current_setting('typek.dom2')::bigint;
+select set_config('request.jwt.claims', '', false);
+do $$ begin assert (select nehnutelnost_id from obchody where id = current_setting('typek.o5')::bigint) is null, 'obchod ostal bez ponuky'; end $$;
