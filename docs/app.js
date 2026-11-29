@@ -4008,10 +4008,10 @@
   // poradie maklérov: administrátor ich šípkami poukladá, uloží sa hneď a platí v zoznamoch v Týpkovi aj na webe kancelárie
   function vykresliPoradieMaklerov(box, prevzate) {
     var akt = S.makleri.filter(function (m) { return m.aktivny; }).sort(function (a, b) { return (maPoradieMaklerov() ? 0 : (a.rola === "admin" ? -1 : 0) - (b.rola === "admin" ? -1 : 0)) || poradieM(a, b); });
-    box.innerHTML = '<p class="meta mk-por-info">Šípkami poukladaj maklérov tak, ako majú ísť za sebou. Ukladá sa hneď. Poradie platí vo všetkých zoznamoch a výberoch maklérov v Týpkovi aj v tíme na webe kancelárie.' +
+    box.innerHTML = '<p class="meta mk-por-info">Chyť makléra a potiahni ho tam, kde má byť (v mobile za úchytku ⠿ vľavo). Dá sa aj šípkami. Ukladá sa hneď. Poradie platí vo všetkých zoznamoch a výberoch maklérov v Týpkovi aj v tíme na webe kancelárie.' +
       (maPoradieMaklerov() ? ' <button class="btn-link" type="button" data-mk-por="zrus">Zrušiť vlastné poradie (podľa mena)</button>' : "") + "</p>" +
       akt.map(function (m, i) {
-        return '<div class="mk-riadok mk-por" data-mk-por-id="' + m.id + '"><span class="mk-por-c">' + (i + 1) + ".</span>" + avatar(m.id, 42) +
+        return '<div class="mk-riadok mk-por" data-mk-por-id="' + m.id + '"><span class="mk-por-uchyt" aria-hidden="true" title="Chyť a potiahni">⠿</span><span class="mk-por-c">' + (i + 1) + ".</span>" + avatar(m.id, 42) +
           '<span class="mk-r-meno"><b>' + esc(m.meno || m.email) + '</b><small class="meta">' + (m.rola === "admin" ? "Administrátor" : rodMaklera(m) === "zena" ? "Maklérka" : "Maklér") + "</small></span>" +
           '<span class="mk-por-sipky"><button class="btn" type="button" data-mk-por="hore"' + (i === 0 ? " disabled" : "") + ' aria-label="Posunúť vyššie: ' + esc(m.meno || m.email) + '">▲</button>' +
           '<button class="btn" type="button" data-mk-por="dole"' + (i === akt.length - 1 ? " disabled" : "") + ' aria-label="Posunúť nižšie: ' + esc(m.meno || m.email) + '">▼</button></span></div>';
@@ -4022,6 +4022,38 @@
       try { await rpc("ulozit_poradie_maklerov", { p_ids: ids }); }
       catch (e) { toast(chybaText(e), true); await nacitajMaklerov(); vykresliRiadkyMaklerov(prevzate); }
     }
+    // ťahanie: myšou za celý riadok, prstom za úchytku (inak by sa zoznam nedal posúvať)
+    var riadky = function () { return Array.prototype.slice.call(box.querySelectorAll(".mk-por")); };
+    riadky().forEach(function (r) {
+      r.addEventListener("pointerdown", function (e) {
+        if (e.button > 0 || e.target.closest("button")) return;
+        if (e.pointerType !== "mouse" && !e.target.closest(".mk-por-uchyt")) return;
+        e.preventDefault();
+        var y0 = e.clientY, zac = riadky().indexOf(r), pohol = false;
+        try { r.setPointerCapture(e.pointerId); } catch (x) {}
+        r.classList.add("taha"); document.body.classList.add("mk-taha");
+        function pohyb(ev) {
+          var dy = ev.clientY - y0;
+          if (!pohol && Math.abs(dy) < 4) return;
+          pohol = true;
+          r.style.transform = "translateY(" + dy + "px)";
+          var ost = riadky().filter(function (x) { return x !== r; }), pred = null;
+          for (var i = 0; i < ost.length; i++) { var b = ost[i].getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { pred = ost[i]; break; } }
+          var stary = r.getBoundingClientRect().top - dy;
+          if (pred) { if (r.nextElementSibling !== pred) box.insertBefore(r, pred); }
+          else { var posl = ost[ost.length - 1]; if (posl && posl.nextElementSibling !== r) box.insertBefore(r, posl.nextElementSibling); }
+          var novy = r.getBoundingClientRect().top - dy;
+          if (novy !== stary) { y0 += novy - stary; r.style.transform = "translateY(" + (ev.clientY - y0) + "px)"; }
+          riadky().forEach(function (x, i) { var c = x.querySelector(".mk-por-c"); if (c) c.textContent = (i + 1) + "."; });
+        }
+        function koniec() {
+          r.removeEventListener("pointermove", pohyb); r.removeEventListener("pointerup", koniec); r.removeEventListener("pointercancel", koniec);
+          r.classList.remove("taha"); document.body.classList.remove("mk-taha"); r.style.transform = "";
+          if (pohol && riadky().indexOf(r) !== zac) uloz(riadky().map(function (x) { return x.dataset.mkPorId; }));
+        }
+        r.addEventListener("pointermove", pohyb); r.addEventListener("pointerup", koniec); r.addEventListener("pointercancel", koniec);
+      });
+    });
     box.querySelectorAll("[data-mk-por]").forEach(function (b) {
       b.onclick = function () {
         if (b.dataset.mkPor === "zrus") return uloz([]);

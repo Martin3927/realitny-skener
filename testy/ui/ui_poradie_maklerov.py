@@ -36,6 +36,19 @@ with sync_playwright() as p:
     r2=mena(pg, ".mk-por .mk-r-meno b")
     check("poradie: posledný je po posunoch prvý", r2[0]==posl and r2[1:]==r[:-1])
     check("poradie: uložené v databáze", sql("select string_agg(meno, '|' order by poradie) from makleri where poradie is not null")=="|".join(r2))
+    # ťahanie myšou: prvého potiahnem pod posledného
+    prvy=pg.locator(".mk-por").first; r3=mena(pg, ".mk-por .mk-r-meno b")
+    b1=prvy.bounding_box(); b2=pg.locator(".mk-por").last.bounding_box()
+    pg.mouse.move(b1["x"]+200, b1["y"]+b1["height"]/2); pg.mouse.down()
+    pg.mouse.move(b1["x"]+200, b1["y"]+b1["height"]/2+20, steps=3); pg.mouse.move(b2["x"]+200, b2["y"]+b2["height"]+10, steps=8); pg.mouse.up(); pg.wait_for_timeout(700)
+    r4=mena(pg, ".mk-por .mk-r-meno b")
+    check("poradie: potiahnutím myšou sa prvý dostane na koniec", r4==r3[1:]+r3[:1])
+    check("poradie: ťahanie sa uložilo", sql("select string_agg(meno, '|' order by poradie) from makleri where poradie is not null")=="|".join(r4))
+    # späť: posledného potiahnem nad prvého
+    b1=pg.locator(".mk-por").last.bounding_box(); b2=pg.locator(".mk-por").first.bounding_box()
+    pg.mouse.move(b1["x"]+200, b1["y"]+b1["height"]/2); pg.mouse.down()
+    pg.mouse.move(b1["x"]+200, b1["y"]+b1["height"]/2-20, steps=3); pg.mouse.move(b2["x"]+200, b2["y"]-10, steps=8); pg.mouse.up(); pg.wait_for_timeout(700)
+    check("poradie: potiahnutím späť je pôvodné poradie", mena(pg, ".mk-por .mk-r-meno b")==r3 and pg.locator(".mk-por-uchyt").count()==len(r3))
     pg.locator("#mk-poradie").click(); pg.wait_for_timeout(400)
     check("poradie: bežný zoznam maklérov ho drží", mena(pg, "#mk-riadky .mk-riadok .mk-r-meno b")[0].startswith(posl))
     pg.goto(URL+"#vykon"); pg.wait_for_timeout(1500)
@@ -49,6 +62,16 @@ with sync_playwright() as p:
     # mobil
     pg.set_viewport_size({"width":390,"height":800}); pg.wait_for_timeout(300)
     check("poradie v mobile: bez posúvania do strany", pg.evaluate("document.documentElement.scrollWidth")<=390)
+    pg.close()
+    # hovor, ktorý administrátor zapíše pri inzeráte makléra, sa vo Výkone ráta maklérovi
+    sqlas("peter@test.sk", "select prevziat('bazos:c3')")
+    v=sqlas("admin@test.sk", "select zapisat_hovor('bazos:c3', 'Získaný do ponuky', null)")
+    check("hovor za makléra: zapísaný s menom makléra", sql("select count(*) from aktivity a join makleri m on m.id=a.za_makler_id join makleri w on w.id=a.makler_id where a.inzerat_id='bazos:c3' and a.typ='hovor' and m.email='peter@test.sk' and w.email='admin@test.sk'")=="1")
+    pg=prihlas(b,"admin@test.sk",{"width":1300,"height":900})
+    pg.goto(URL+"#vykon"); pg.wait_for_timeout(1500); pg.locator('[data-obd="7_dni"]').click(); pg.wait_for_timeout(1500)
+    pk=pg.locator(".vm-karta", has_text="Peter").first.inner_text(); ak=pg.locator(".vm-karta", has_text="Martin").first.inner_text()
+    check("hovor za makléra: získaný do ponuky má maklér", "100 %" in pk and "získal 1 z 1" in pk)
+    check("hovor za makléra: administrátorovi sa neráta", "nikoho neoslovil" in ak)
     pg.close()
     # maklér poradie meniť nesmie
     v=sqlas("jana@test.sk", "select ulozit_poradie_maklerov(array(select id from makleri))")
