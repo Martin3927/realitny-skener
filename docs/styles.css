@@ -568,7 +568,7 @@ a.brand:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 4
 
 /* ---------- automatické odhlásenie */
 .odhl { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #c9d4dd; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 4px 8px; font-variant-numeric: tabular-nums; white-space: nowrap }
-.odhl b { font-weight: 600; color: #fff; min-width: 34px; text-align: right }
+.odhl b { font-weight: 600; color: #fff; display: inline-block; min-width: 4.4em; text-align: right }   /* pevná šírka – 1:00:00 aj 59:59, lišta sa nehýbe */
 .odhl.malo { border-color: var(--gold-strong); color: var(--gold-strong) }
 .odhl.malo b { color: var(--gold-strong) }
 .odhl[hidden] { display: none }
@@ -1750,6 +1750,31 @@ button.obch-krok-btn:focus-visible { outline: 2px solid var(--gold-strong); outl
 .obch-uzavriet { grid-column: 1 / -1; justify-self: start; margin-top: 2px }
 .obch-uzavrety { grid-column: 1 / -1; font-weight: 700; color: var(--good) }
 .obch-termin-cip { font-weight: 600 }
+.obch-detail { display: grid; gap: 10px; margin-bottom: 14px }
+.pf-povinne { color: var(--bad); font-weight: 700 }
+.pf-chyba { border-color: var(--bad) !important; box-shadow: 0 0 0 3px var(--bad-soft) }
+.pf-maj-vyber { position: relative; max-width: 520px }
+.pf-maj-vysl { display: grid; gap: 2px; margin-top: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgba(30,42,53,.12) }
+.pf-maj-r { display: grid; text-align: left; gap: 1px; border: 0; background: none; padding: 7px 9px; border-radius: 8px; font: inherit; color: var(--ink); cursor: pointer }
+.pf-maj-r:hover, .pf-maj-r:focus-visible { background: var(--surface-2) }
+.pf-sv { display: grid; gap: 8px; margin: 10px 0 }
+.pf-sv-hl { font-size: 14px }
+.pf-sv-r { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr .6fr auto; gap: 8px; align-items: end; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2) }
+.pf-sv-r .field { margin: 0 }
+.pf-sv-x { min-width: 40px; font-size: 18px }
+.pf-gdpr { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 6px 0 4px }
+.pf-gdpr .field { margin: 0 }
+.pf-dok-dohoda { margin-top: 8px }
+@media (max-width: 760px) { .pf-sv-r { grid-template-columns: 1fr 1fr } .pf-sv-r .pf-sv-x { justify-self: end } }
+.obch-detail .pd-hlava { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between }
+.obch-det-nazov { margin: 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere }
+#obch-det-panel { display: grid; gap: 10px }
+.obch-det-stav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.obch-r-detail { border: 0; padding: 0; background: none }
+.obch-r-detail h3 { margin: 0; font-size: 20px }
+.obch-nazov { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; font-size: 15.5px; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere }
+.obch-nazov:hover { text-decoration: underline; text-underline-offset: 3px }
+.obch-nazov:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; border-radius: 4px }
 .obch-lehota { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 14px }
 .obch-lehota.pozor { border-color: var(--gold-strong); background: var(--gold-soft) }
 .obch-lehota.zle { border-color: var(--bad); background: var(--bad-soft) }
