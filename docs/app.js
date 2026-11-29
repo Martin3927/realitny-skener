@@ -10740,6 +10740,29 @@
     ["odovzdanie", "Odovzdanie nehnuteľnosti"], ["recenzia", "Žiadosť o recenziu"]];
   // pri prenájme je AML povinné až od 10 000 € mesačného nájomného
   function obchKroky(x) { return x.transakcia === "prenajom" ? (Number(x.cena) >= 10000 ? [OBCH_KROKY[0]] : []).concat(OBCH_KROKY_NAJOM) : OBCH_KROKY; }
+  // postup obchodu v percentách = odkliknuté kroky zo všetkých; úspešne uzavretý obchod je vždy 100 %
+  function obchPostup(x) {
+    var K = obchKroky(x), k = x.kroky || {}, hotove = K.filter(function (q) { return k[q[0]]; }).length;
+    var dalsi = K.find(function (q) { return !k[q[0]]; });
+    return { hotove: hotove, spolu: K.length, pct: x.stav === "dokonceny" ? 100 : K.length ? Math.round(hotove / K.length * 100) : 0, dalsi: dalsi ? dalsi[1] : "" };
+  }
+  function obchKruhHtml(pct, velky) {
+    var o = 113.1;
+    return '<span class="obch-kruh' + (velky ? " velky" : "") + (pct >= 100 ? " plny" : "") + '" role="img" aria-label="Dokončené na ' + pct + ' %" style="--obvod:' + o + '">' +
+      '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ok-pod" cx="22" cy="22" r="18"/><circle class="ok-post" cx="22" cy="22" r="18" stroke-dasharray="' + o + '" stroke-dashoffset="' + (o * (1 - pct / 100)).toFixed(1) + '"/></svg>' +
+      "<b>" + (pct >= 100 ? "✓" : pct + "<small>%</small>") + "</b></span>";
+  }
+  // pás fáz obchodu: hotové fázy zelené s fajkou, aktuálna zlatá
+  function obchFazyHtml(x) {
+    var krok = OBCH_STAVY.findIndex(function (s) { return s[0] === x.stav; });
+    return '<div class="obch-kroky" aria-hidden="true">' + OBCH_STAVY.slice(0, 6).map(function (s, i) {
+      return '<span class="' + (i < krok ? "bol" : i === krok ? "je" : "") + '"><i>' + (i < krok ? "✓" : i + 1) + "</i><em>" + s[1] + "</em></span>"; }).join("") + "</div>";
+  }
+  function obchDalsiHtml(x) {
+    if (!obchBezi(x)) return "";
+    var P = obchPostup(x);
+    return '<div class="obch-dalsi">' + (P.dalsi ? '<span class="meta">Ďalší krok</span> <b>' + esc(P.dalsi) + "</b>" : "<b>Všetky kroky sú hotové</b> <span class=\"meta\">– obchod môžeš uzavrieť</span>") + "</div>";
+  }
   function obchDen(iso) { var d = new Date(String(iso).slice(0, 10) + "T12:00:00"); d.setHours(0, 0, 0, 0); return d; }
   function obchDniDo(iso) { var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((obchDen(iso) - t) / 864e5); }
   // dátum, do ktorého má kataster rozhodnúť: 30 dní od podania, pri autorizovanej zmluve a elektronickom návrhu 20 dní
@@ -10759,16 +10782,14 @@
   function obchKartaHtml(x, detail) {
     var A = admin(), kontakt = obchKontaktHtml;
       var smiem = obchSmiem(x), p = x.nehnutelnost_id && (S.ponuky || []).find(function (q) { return q.id === x.nehnutelnost_id; });
-      var krok = OBCH_STAVY.findIndex(function (s) { return s[0] === x.stav; });
       var fin = (OBCH_FIN.find(function (f) { return f[0] === (x.financovanie || ""); }) || ["", ""])[1];
       var kolegovia = (x.zdielane || []).map(function (i) { return meno(i); }).join(", ");
-      return '<div class="obch-r' + (detail ? " obch-r-detail" : "") + '" data-obch-id="' + x.id + '"><div class="prov-r-hl">' +
+      return '<div class="obch-r' + (detail ? " obch-r-detail" : "") + '" data-obch-id="' + x.id + '"><div class="obch-hl">' + (x.stav !== "zruseny" ? obchKruhHtml(obchPostup(x).pct) : "") + '<div class="obch-hl-t"><div class="prov-r-hl">' +
         (detail ? "<h3>" + esc(x.nazov) + "</h3>" : '<button type="button" class="obch-nazov" data-obch-upr="' + x.id + '">' + esc(x.nazov) + "</button>") +
         (x.transakcia === "prenajom" ? '<span class="chip na">prenájom</span>' : "") +
         (x.nehnutelnost_id ? '<button type="button" class="linka" data-ponuka-otvor="' + x.nehnutelnost_id + '">' + (p && p.cislo ? "č. " + esc(p.cislo) : "ponuka") + " ›</button>" : "") +
-        '<span class="chip ' + (x.stav === "dokonceny" ? "won" : x.stav === "zruseny" ? "lost" : "maybe") + '">' + esc(obchStav(x.stav)) + "</span></div>" +
-        (obchBezi(x) ? '<div class="obch-kroky" aria-hidden="true">' + OBCH_STAVY.slice(0, 6).map(function (s, i) {
-          return '<span class="' + (i < krok ? "bol" : i === krok ? "je" : "") + '"><i></i>' + s[1] + "</span>"; }).join("") + "</div>" : "") +
+        '<span class="chip ' + (x.stav === "dokonceny" ? "won" : x.stav === "zruseny" ? "lost" : "maybe") + '">' + esc(obchStav(x.stav)) + "</span></div>" + obchDalsiHtml(x) + "</div></div>" +
+        (obchBezi(x) ? obchFazyHtml(x) : "") +
         '<div class="obch-ludia">' + kontakt("Predávajúci", x.predavajuci_meno, x.predavajuci_telefon, x.predavajuci_email) +
           kontakt("Kupujúci", x.kupujuci_meno, x.kupujuci_telefon, x.kupujuci_email) + "</div>" +
         '<div class="prov-r-cisla">' + (A || !smiem ? "<span>" + (x.makler_id ? avatar(x.makler_id, 20) + " " + esc(meno(x.makler_id)) : '<span class="meta">bez makléra</span>') + "</span>" : "") +
@@ -10908,9 +10929,10 @@
   }
   function obchKrokyHtml(x, smiem) {
     var K = obchKroky(x), k = x.kroky || {}, bezi = obchBezi(x), hotove = K.filter(function (q) { return k[q[0]]; }).length;
-    var aktivne = smiem && bezi;
+    var aktivne = smiem && bezi, pct = obchPostup(x).pct, prvy = bezi && K.find(function (q) { return !k[q[0]]; });
     function datumKr(d) { var t = String(d || "").split("-"); return t.length === 3 ? Number(t[2]) + ". " + Number(t[1]) + "." : ""; }
-    return '<div class="obch-odkliky" data-obch-kroky="' + x.id + '"><div class="obch-odkliky-hl"><span class="meta">Kroky</span><b>' + hotove + " z " + K.length + "</b></div>" +
+    return '<div class="obch-odkliky" data-obch-kroky="' + x.id + '"><div class="obch-odkliky-hl"><b class="obch-pct">Kroky obchodu</b><span class="meta">hotové ' + hotove + " z " + K.length + "</span></div>" +
+      '<div class="obch-seg' + (pct >= 100 ? " plny" : "") + '" aria-hidden="true">' + K.map(function (q) { return '<i class="' + (k[q[0]] ? "on" : "") + '"></i>'; }).join("") + "</div>" +
       '<div class="obch-odkliky-zoz">' + K.map(function (q) {
         var d = k[q[0]], ext = "";
         if (aktivne && x.nehnutelnost_id && q[0] === "recenzia") ext = '<button type="button" class="linka obch-krok-ext" data-obch-recenzia="' + x.nehnutelnost_id + '">⭐ pripraviť správu</button>';
@@ -10922,7 +10944,7 @@
           else if (aktivne && !d) ext = '<button type="button" class="linka obch-krok-ext" data-obch-termin="' + q[0] + '">📅 termín</button>' + ext;
         }
         var obsah = '<span class="obch-krok-box" aria-hidden="true">' + (d ? "✓" : "") + '</span><span class="obch-krok-t">' + q[1] + (d ? ' <small class="meta">' + datumKr(d) + "</small>" : "") + "</span>";
-        return '<div class="obch-krok' + (d ? " hotovo" : "") + '">' + (aktivne ? '<button type="button" class="obch-krok-btn" data-obch-krok="' + q[0] + '" aria-pressed="' + !!d + '">' + obsah + "</button>" : '<span class="obch-krok-btn">' + obsah + "</span>") + ext + "</div>";
+        return '<div class="obch-krok' + (d ? " hotovo" : prvy && prvy[0] === q[0] ? " dalsi" : "") + '">' + (aktivne ? '<button type="button" class="obch-krok-btn" data-obch-krok="' + q[0] + '" aria-pressed="' + !!d + '">' + obsah + "</button>" : '<span class="obch-krok-btn">' + obsah + "</span>") + ext + "</div>";
       }).join("") +
       obchTerminFormHtml(x) + obchLehotaHtml(x, aktivne) +
       (bezi ? (smiem ? '<button type="button" class="btn ' + (hotove === K.length ? "primary" : "") + ' obch-uzavriet" data-obch-uzavriet="' + x.id + '">🏁 Obchod úspešne uzavretý</button>' : "") :
@@ -11221,11 +11243,9 @@
   }
   // hlavička karty obchodu: stav, predaj/prenájom, pás krokov a odkliky (ukladajú sa hneď, nezávisle od formulára)
   function obchDetailPanelHtml(x) {
-    var krok = OBCH_STAVY.findIndex(function (s) { return s[0] === x.stav; });
-    return '<div class="obch-det-stav"><span class="chip ' + (x.stav === "dokonceny" ? "won" : x.stav === "zruseny" ? "lost" : "maybe") + '">' + esc(obchStav(x.stav)) + "</span>" +
-      (x.transakcia === "prenajom" ? '<span class="chip na">prenájom</span>' : "") + (x.makler_id ? '<span class="meta">' + avatar(x.makler_id, 20) + " " + esc(meno(x.makler_id)) + "</span>" : "") + "</div>" +
-      (obchBezi(x) ? '<div class="obch-kroky" aria-hidden="true">' + OBCH_STAVY.slice(0, 6).map(function (s, i) {
-        return '<span class="' + (i < krok ? "bol" : i === krok ? "je" : "") + '"><i></i>' + s[1] + "</span>"; }).join("") + "</div>" : "") +
+    return '<div class="obch-hl obch-hl-velka">' + (x.stav !== "zruseny" ? obchKruhHtml(obchPostup(x).pct, true) : "") + '<div class="obch-hl-t"><div class="obch-det-stav"><span class="chip ' + (x.stav === "dokonceny" ? "won" : x.stav === "zruseny" ? "lost" : "maybe") + '">' + esc(obchStav(x.stav)) + "</span>" +
+      (x.transakcia === "prenajom" ? '<span class="chip na">prenájom</span>' : "") + (x.makler_id ? '<span class="meta">' + avatar(x.makler_id, 20) + " " + esc(meno(x.makler_id)) + "</span>" : "") + "</div>" + obchDalsiHtml(x) + "</div></div>" +
+      (obchBezi(x) ? obchFazyHtml(x) : "") +
       (x.stav !== "zruseny" ? obchKrokyHtml(x, true) : "");
   }
   function vykresliFormObchodu() {
