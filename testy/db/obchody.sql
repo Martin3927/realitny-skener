@@ -265,3 +265,62 @@ select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-2222222
 delete from nehnutelnosti where id = current_setting('typek.dom2')::bigint;
 select set_config('request.jwt.claims', '', false);
 do $$ begin assert (select nehnutelnost_id from obchody where id = current_setting('typek.o5')::bigint) is null, 'obchod ostal bez ponuky'; end $$;
+
+-- ---------------------------------------------------------------- odkliky krokov a oznámenie (migrácia 157)
+select set_config('request.jwt.claims', '', false);
+update makleri set pristup = array_append(pristup, 'obchody') where id = '22222222-2222-2222-2222-222222222222' and not ('obchody' = any(pristup));
+insert into nehnutelnosti (makler_id, nazov, stav, transakcia, kategoria, typ, cena, obec, okres, historia_cien) values
+  ('22222222-2222-2222-2222-222222222222', 'Byt s krokmi', 'aktivne', 'predaj', 'byty', '2-izbový byt', 99000, 'Levoča', 'Levoča', '[]');
+insert into push_odbery (makler_id, endpoint, p256dh, auth) select id, 'https://test/kroky/' || id, 'p', 'a' from makleri on conflict do nothing;
+delete from push_fronta;
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ declare v bigint; r jsonb; n bigint := (select id from nehnutelnosti where nazov = 'Byt s krokmi');
+begin
+  v := ulozit_obchod(jsonb_build_object('nehnutelnost_id', n));
+  perform set_config('typek.o7', v::text, false);
+  r := obchod_krok(v, 'navrh_kz', true);
+  assert r->'kroky' ? 'navrh_kz' and r->>'stav' = 'zmluvy', 'návrh zmluvy → stav Kúpna zmluva: ' || r::text;
+  assert (select stav from nehnutelnosti where id = n) = 'rezervovane', 'ponuka sa rezervovala';
+  r := obchod_krok(v, 'odovzdanie', true);
+  assert r->>'stav' = 'zmluvy', 'odovzdanie pred katastrom stav neposunie';
+  r := obchod_krok(v, 'vklad', true);
+  assert r->>'stav' = 'kataster', 'vklad → Kataster';
+  r := obchod_krok(v, 'kataster', true);
+  assert r->>'stav' = 'odovzdanie', 'rozhodnutie katastra pri už odovzdanej → Odovzdanie';
+  r := obchod_krok(v, 'navrh_kz', false);
+  assert not (r->'kroky' ? 'navrh_kz') and r->>'stav' = 'odovzdanie', 'odkliknutie späť stav nevráti';
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', v, 'nezmysel')), 'neznámy krok';
+end $$;
+-- Peter (bez práva k obchodu) nič neodklikne
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', false);
+do $$ begin
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', current_setting('typek.o7'), 'recenzia')), 'cudzí maklér neodklikne';
+end $$;
+-- úspešné uzavretie → chat a upozornenie kolegom (nie tomu, kto uzavrel)
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+select ulozit_obchod(jsonb_build_object('id', current_setting('typek.o7'), 'stav', 'dokonceny'));
+do $$ begin
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', current_setting('typek.o7'), 'recenzia')), 'uzavretý obchod sa neodkliká';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from spravy where kluc = 'obchod:' || current_setting('typek.o7')) = 1, 'správa v tímovom chate';
+  assert (select text from spravy where kluc = 'obchod:' || current_setting('typek.o7')) like '🎉 Jana úspešne uzavrela obchod: Byt s krokmi!%', 'text správy: ' || (select text from spravy where kluc = 'obchod:' || current_setting('typek.o7'));
+  assert (select count(*) from push_fronta where titul = '🎉 Úspešne uzavretý obchod' and makler_id = '22222222-2222-2222-2222-222222222222') = 0, 'tomu, kto uzavrel, nie';
+  assert (select count(*) from push_fronta where titul = '🎉 Úspešne uzavretý obchod' and makler_id = '11111111-1111-1111-1111-111111111111') = 1, 'kolegovi áno';
+  -- Peter má v tomto teste len Nehnuteľnosti a Obchody (bez chatu) → upozornenie z chatu nedostane
+  assert (select count(*) from push_fronta where titul = '🎉 Úspešne uzavretý obchod' and makler_id = '33333333-3333-3333-3333-333333333333') = 0, 'kolega bez chatu nie';
+  assert not exists (select 1 from push_fronta where titul = '🎉 Úspešne uzavretý obchod' and makler_id = 'bbbbbbbb-0000-0000-0000-0000000000b1'), 'inej kancelárii nie';
+end $$;
+-- prenájom: vklad a kataster sa nepoužívajú, odovzdanie hneď posunie stav
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ declare v bigint; r jsonb;
+begin
+  v := ulozit_obchod('{"nazov":"Prenájom s krokmi","transakcia":"prenajom"}');
+  assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', v, 'vklad')), 'pri prenájme bez vkladu';
+  r := obchod_krok(v, 'odovzdanie', true);
+  assert r->>'stav' = 'odovzdanie', 'prenájom: odovzdanie → Odovzdanie';
+end $$;
+reset role;

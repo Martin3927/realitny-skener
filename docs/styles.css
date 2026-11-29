@@ -1736,6 +1736,19 @@ header.top { background: linear-gradient(100deg, var(--graphite) 0%, var(--graph
 .obch-dok-zoz { display: flex; flex-wrap: wrap; gap: 6px }
 .obch-dok-zoz .cip { max-width: 100%; overflow-wrap: anywhere; text-align: left }
 .obch-zrusenie { margin-top: 10px }
+.obch-odkliky { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); display: grid; gap: 8px }
+.obch-odkliky-hl { display: flex; gap: 8px; align-items: baseline }
+.obch-odkliky-zoz { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 10px; align-items: center }
+.obch-krok { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap }
+.obch-krok-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 2px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; min-height: 36px }
+button.obch-krok-btn { cursor: pointer }
+button.obch-krok-btn:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; border-radius: 6px }
+.obch-krok-box { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line); background: var(--surface); display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff }
+.obch-krok.hotovo .obch-krok-box { background: var(--sw-on); border-color: var(--sw-on) }
+.obch-krok.hotovo .obch-krok-t { color: var(--muted) }
+.obch-krok-ext { font-size: 12.5px }
+.obch-uzavriet { grid-column: 1 / -1; justify-self: start; margin-top: 2px }
+.obch-uzavrety { grid-column: 1 / -1; font-weight: 700; color: var(--good) }
 .obch-pon-info { margin: 8px 0 0; font-size: 12.5px }
 .obch-stat .pd-hlava .btn:last-child { margin-left: auto }
 .obch-stat-dva { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 24px }

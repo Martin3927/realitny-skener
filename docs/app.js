@@ -6552,7 +6552,7 @@
       '<button class="btn" type="button" data-pdn="text">📋 Text pre portál</button>' + katasterTlacidlo(p, "btn") +
       ((p.fotky || []).length ? '<button class="btn" type="button" data-pdn="zip">⬇️ Fotky (ZIP)</button>' : "") +
       (mozem ? '<button class="btn ghost" type="button" data-pdn="duplikovat">⧉ Duplikovať</button>' : "") +
-      (mozem && p.stav === "predane" ? '<button class="btn" type="button" data-pdn="recenzia" aria-pressed="' + (S.pdPanel === "recenzia") + '">⭐ Požiadať o recenziu</button>' : "") +
+      (mozem && (p.stav === "predane" || S.recZObchodu === p.id) ? '<button class="btn" type="button" data-pdn="recenzia" aria-pressed="' + (S.pdPanel === "recenzia") + '">⭐ Požiadať o recenziu</button>' : "") +
       (mozem && smieObchody() && p.stav !== "koncept" ? '<button class="btn" type="button" data-pdn="obchod">🤝 Prebiehajúci obchod</button>' : "") +
       (admin() && p.stav === "predane" ? '<button class="btn" type="button" data-pdn="provizia">💶 Zapísať províziu</button>' : "") + "</div>" +
       '<div class="pd-staty"><span>👁 <b>' + nf.format(Z.spolu) + "</b> zobrazení ponuky" + (Z.d7 ? " (" + Z.d7 + " za 7 dní)" : "") + "</span>" +
@@ -6561,7 +6561,7 @@
     if (S.pdPanel === "zdielat") h += panelZdielat(p);
     if (S.pdPanel === "report" && mozem) h += panelReport(p);
     if (S.pdPanel === "siete") h += panelSiete(p);
-    if (S.pdPanel === "recenzia" && mozem && p.stav === "predane") h += panelRecenzia(p);
+    if (S.pdPanel === "recenzia" && mozem && (p.stav === "predane" || S.recZObchodu === p.id)) h += panelRecenzia(p);
     return h;
   }
   function panelZdielat(p) {
@@ -10596,7 +10596,28 @@
   // ------------------------------------------------------------ PREBIEHAJÚCE OBCHODY (migrácia 152)
   // obchod od dohody s kupujúcim po odovzdanie; maklér vidí svoje, administrátor všetky a môže ich sprístupniť ďalším maklérom (tí len čítajú)
   var OBCH_STAVY = [["dohoda", "Dohoda s kupujúcim"], ["rezervacia", "Rezervácia"], ["financovanie", "Financovanie"], ["zmluvy", "Kúpna zmluva"],
-    ["kataster", "Kataster"], ["odovzdanie", "Odovzdanie"], ["dokonceny", "Dokončený"], ["zruseny", "Zrušený"]];
+    ["kataster", "Kataster"], ["odovzdanie", "Odovzdanie"], ["dokonceny", "Úspešne uzavretý"], ["zruseny", "Zrušený"]];
+  // odkliky krokov (migrácia 157) – poradie nie je povinné, odovzdanie môže byť aj pred rozhodnutím katastra
+  var OBCH_KROKY = [["navrh_kz", "Návrh kúpnej zmluvy"], ["podpis_kz", "Podpísaná kúpna zmluva"], ["kupna_cena", "Vyplatená kúpna cena"], ["vklad", "Podaný návrh na vklad"],
+    ["kataster", "Rozhodnutie katastra"], ["odovzdanie", "Odovzdanie nehnuteľnosti"], ["recenzia", "Žiadosť o recenziu"]];
+  var OBCH_KROKY_NAJOM = [["navrh_kz", "Návrh nájomnej zmluvy"], ["podpis_kz", "Podpísaná nájomná zmluva"], ["kupna_cena", "Zaplatená zábezpeka a nájom"],
+    ["odovzdanie", "Odovzdanie nehnuteľnosti"], ["recenzia", "Žiadosť o recenziu"]];
+  function obchKroky(x) { return x.transakcia === "prenajom" ? OBCH_KROKY_NAJOM : OBCH_KROKY; }
+  function obchKrokyHtml(x, smiem) {
+    var K = obchKroky(x), k = x.kroky || {}, bezi = obchBezi(x), hotove = K.filter(function (q) { return k[q[0]]; }).length;
+    var aktivne = smiem && bezi;
+    function datumKr(d) { var t = String(d || "").split("-"); return t.length === 3 ? Number(t[2]) + ". " + Number(t[1]) + "." : ""; }
+    return '<div class="obch-odkliky" data-obch-kroky="' + x.id + '"><div class="obch-odkliky-hl"><span class="meta">Kroky</span><b>' + hotove + " z " + K.length + "</b></div>" +
+      '<div class="obch-odkliky-zoz">' + K.map(function (q) {
+        var d = k[q[0]], ext = "";
+        if (aktivne && x.nehnutelnost_id && q[0] === "recenzia") ext = '<button type="button" class="linka obch-krok-ext" data-obch-recenzia="' + x.nehnutelnost_id + '">⭐ pripraviť správu</button>';
+        if (aktivne && x.nehnutelnost_id && q[0] === "odovzdanie") ext = '<button type="button" class="linka obch-krok-ext" data-obch-protokol="' + x.nehnutelnost_id + '">📋 protokol</button>';
+        var obsah = '<span class="obch-krok-box" aria-hidden="true">' + (d ? "✓" : "") + '</span><span class="obch-krok-t">' + q[1] + (d ? ' <small class="meta">' + datumKr(d) + "</small>" : "") + "</span>";
+        return '<div class="obch-krok' + (d ? " hotovo" : "") + '">' + (aktivne ? '<button type="button" class="obch-krok-btn" data-obch-krok="' + q[0] + '" aria-pressed="' + !!d + '">' + obsah + "</button>" : '<span class="obch-krok-btn">' + obsah + "</span>") + ext + "</div>";
+      }).join("") +
+      (bezi ? (smiem ? '<button type="button" class="btn ' + (hotove === K.length ? "primary" : "") + ' obch-uzavriet" data-obch-uzavriet="' + x.id + '">🏁 Obchod úspešne uzavretý</button>' : "") :
+        x.stav === "dokonceny" ? '<div class="obch-uzavrety">🏁 Úspešne uzavretý' + (x.uzavrete ? " " + datum(x.uzavrete) : "") + "</div>" : "") + "</div></div>";
+  }
   var OBCH_FIN = [["", "— nevieme —"], ["hotovost", "Hotovosť"], ["hypoteka", "Hypotéka"], ["kombinacia", "Hotovosť + hypotéka"], ["ine", "Iné"]];
   var OBCH_ZDROJ = [["", "— nevieme —"], ["portaly", "Realitné portály"], ["web", "Web kancelárie / osobný web"], ["typek", "Týpkove nehnuteľnosti"], ["siete", "Facebook / Instagram"],
     ["odporucanie", "Odporúčanie"], ["klient", "Vlastný klient / databáza"], ["tabula", "Tabuľa / banner"], ["ine", "Iné"]];
@@ -10676,7 +10697,7 @@
         "Tvoje rozbehnuté obchody – od dohody s kupujúcim po odovzdanie. Obchod pridáš tu alebo priamo z detailu ponuky.") + "</p>" +
       '<div class="nehn-filtre">' +
       (A ? '<select id="obch-kto" aria-label="Maklér"><option value="">Všetci makléri</option>' + S.makleri.map(function (m) { return '<option value="' + m.id + '"' + (F.kto === m.id ? " selected" : "") + ">" + esc(m.meno || m.email) + "</option>"; }).join("") + "</select>" : "") +
-      '<div class="seg" role="group">' + [["bezi", "Prebiehajúce", poc.bezi], ["dokonceny", "Dokončené", poc.dokonceny], ["zruseny", "Zrušené", poc.zruseny]].map(function (x) {
+      '<div class="seg" role="group">' + [["bezi", "Prebiehajúce", poc.bezi], ["dokonceny", "Uzavreté", poc.dokonceny], ["zruseny", "Zrušené", poc.zruseny]].map(function (x) {
         return '<button type="button" data-obchf="' + x[0] + '" aria-pressed="' + (F.stav === x[0]) + '">' + x[1] + ' <span class="n">' + x[2] + "</span></button>"; }).join("") + "</div></div>";
     if (!zobraz.length) h += '<div class="prazdne"><span class="dl-ikona velka">' + ikona("obchod") + "</span><b>" + (F.stav === "bezi" ? "Žiadny prebiehajúci obchod" : "Nič tu nie je") + '</b><span class="meta">' +
       "Keď sa s kupujúcim dohodneš, pridaj obchod tlačidlom „Pridať obchod“ alebo v detaile ponuky tlačidlom „Prebiehajúci obchod“.</span></div>";
@@ -10706,6 +10727,7 @@
         (x.financovanie || x.financovanie_banka || x.financovanie_poznamka ? '<div class="obch-fin"><span class="meta">Financovanie</span> <b>' + esc(x.financovanie ? fin : "") +
           (x.financovanie_banka ? (x.financovanie ? " · " : "") + esc(x.financovanie_banka) : "") + "</b>" +
           (x.financovanie_poznamka ? '<div class="prov-pozn">' + esc(x.financovanie_poznamka) + "</div>" : "") + "</div>" : "") +
+        (x.stav !== "zruseny" ? obchKrokyHtml(x, smiem) : "") +
         (x.stav === "zruseny" && x.dovod_zrusenia ? '<div class="obch-fin"><span class="meta">Dôvod zrušenia</span> <b>' + esc(obchNazovZ(OBCH_DOVOD, x.dovod_zrusenia)) + "</b></div>" : "") +
         (x.poznamka ? '<div class="meta prov-pozn">' + esc(x.poznamka) + "</div>" : "") +
         ((x.dokumenty || []).length ? '<div class="obch-dok-zoz">' + x.dokumenty.map(function (d) {
@@ -10722,6 +10744,42 @@
     el.querySelectorAll("[data-obchf]").forEach(function (b) { b.onclick = function () { F.stav = b.dataset.obchf; vykresliObchody(); }; });
     el.querySelectorAll("[data-ponuka-otvor]").forEach(function (b) { b.onclick = function () { otvorPonuku(b.dataset.ponukaOtvor); }; });
     el.querySelectorAll("[data-obch-dok-otvor]").forEach(function (b) { b.onclick = function () { otvorDokumentObchodu(b.dataset.obchDokOtvor); }; });
+    el.querySelectorAll("[data-obch-krok]").forEach(function (b) {
+      b.onclick = async function () {
+        var x = najdi(b.closest("[data-obch-kroky]").dataset.obchKroky), krok = b.dataset.obchKrok, hotovo = b.getAttribute("aria-pressed") !== "true";
+        b.disabled = true;
+        try {
+          var r = await rpc("obchod_krok", { p_id: x.id, p_krok: krok, p_hotovo: hotovo }), staryStav = x.stav;
+          var i = S.obchody.indexOf(x); if (i >= 0 && r) S.obchody[i] = r;
+          if (r && r.stav !== staryStav) {
+            if (x.nehnutelnost_id) await nacitajPonuky().catch(function () {});
+            toast("✓ Odkliknuté · stav obchodu: " + obchStav(r.stav) + "." + obchPonukaText(x, r.stav));
+          } else if (hotovo && r && obchKroky(r).every(function (q) { return (r.kroky || {})[q[0]]; })) toast("✓ Všetky kroky sú hotové – môžeš obchod úspešne uzavrieť 🏁");
+          vykresliObchody();
+        } catch (err) { toast(chybaText(err), true); b.disabled = false; }
+      };
+    });
+    el.querySelectorAll("[data-obch-uzavriet]").forEach(function (b) {
+      b.onclick = async function () {
+        var x = najdi(b.dataset.obchUzavriet), chyba = obchKroky(x).filter(function (q) { return !(x.kroky || {})[q[0]]; }).map(function (q) { return q[1]; });
+        if (!confirm2(chyba.length ? "Ešte nie je odkliknuté: " + chyba.join(", ") + ".\n\nUzavrieť obchod ako úspešný aj tak?" : "Uzavrieť obchod „" + x.nazov + "“ ako úspešný? Kolegom dáme vedieť v tímovom chate.")) return;
+        b.disabled = true;
+        try {
+          (S.mojeUzavrete = S.mojeUzavrete || {})["obchod:" + x.id] = 1;
+          await rpc("ulozit_obchod", { p: { id: x.id, stav: "dokonceny" } }); await nacitajObchody();
+          if (x.nehnutelnost_id) await nacitajPonuky().catch(function () {});
+          konfety({ pocet: 120 }); toast("🎉 Obchod je úspešne uzavretý. Kolegom sme dali vedieť." + obchPonukaText(x, "dokonceny"));
+          S.obchF.stav = "dokonceny"; vykresliObchody(); window.scrollTo(0, 0);
+        } catch (err) { toast(chybaText(err), true); b.disabled = false; }
+      };
+    });
+    el.querySelectorAll("[data-obch-recenzia]").forEach(function (b) {
+      b.onclick = async function () { var id = Number(b.dataset.obchRecenzia); S.recZObchodu = id; otvorPonuku(id); S.pdPanel = "recenzia"; await nacitajOdkazyRecenzii().catch(function () {}); vykresliDetailPonuky();
+        var pr = $("#pd-recenzia"); if (pr) pr.scrollIntoView({ block: "start" }); };
+    });
+    el.querySelectorAll("[data-obch-protokol]").forEach(function (b) {
+      b.onclick = function () { otvorPonuku(b.dataset.obchProtokol); setTimeout(function () { var pp = $("#pd-protokoly"); if (pp) pp.scrollIntoView({ block: "start" }); }, 300); };
+    });
     el.querySelector('[data-obch="csv"]').onclick = function () { stiahniCsvObchodov(zobraz); };
     el.querySelector('[data-obch="stat"]').onclick = function () { S.obchStat = { rok: String(new Date().getFullYear()) }; S.obchCiele = null; vykresliObchody(); window.scrollTo(0, 0); };
     el.querySelector('[data-obch="novy"]').onclick = function () { S.obchForm = { stav: "dohoda", transakcia: "predaj", provizia_typ: "eur", zdielane: [], makler_id: S.me.id }; vykresliObchody(); window.scrollTo(0, 0); };
@@ -10731,6 +10789,7 @@
         var x = najdi(s.dataset.obchStav);
         if (s.value === "zruseny") { S.obchForm = Object.assign(JSON.parse(JSON.stringify(x)), { stav: "zruseny" }); S.obchZrusit = true; vykresliObchody(); return; }
         s.disabled = true;
+        if (s.value === "dokonceny") (S.mojeUzavrete = S.mojeUzavrete || {})["obchod:" + x.id] = 1;
         try {
           await rpc("ulozit_obchod", { p: { id: x.id, stav: s.value } }); await nacitajObchody();
           if (x.nehnutelnost_id) await nacitajPonuky().catch(function () {});
@@ -10756,7 +10815,7 @@
     var A = admin(), F = S.obchStat;
     var moje = S.obchody.filter(function (x) { return A || x.makler_id === S.me.id; });   // sprístupnené cudzie obchody sa do mojich čísel nerátajú
     function vRoku(d) { return !F.rok || String(d || "").slice(0, 4) === F.rok; }
-    function prazdny() { return { n: 0, hodnota: 0, prov: 0, ponuky: 0, dni: 0, dniN: 0, zlava: 0, zlavaN: 0, predaj: 0, predajN: 0 }; }
+    function prazdny() { return { n: 0, nP: 0, hodnota: 0, prov: 0, ponuky: 0, dni: 0, dniN: 0, zlava: 0, zlavaN: 0, predaj: 0, predajN: 0 }; }
     var M = {}, zdroje = {}, dovody = {};
     function m(id) { id = id || "-"; return M[id] = M[id] || { predaj: prazdny(), prenajom: prazdny(), bezi: 0, beziProv: 0, zrusene: 0 }; }
     moje.forEach(function (x) {
@@ -10765,7 +10824,7 @@
       if (obchBezi(x)) { r.bezi++; r.beziProv += obchProviziaEur(x); return; }
       if (!vRoku(x.uzavrete)) return;
       if (x.stav === "zruseny") { r.zrusene++; var dv = x.dovod_zrusenia || "?"; dovody[dv] = (dovody[dv] || 0) + 1; return; }
-      var s = r[t]; s.n++; s.hodnota += Number(x.cena) || 0; s.prov += obchProviziaEur(x);
+      var s = r[t]; s.n++; if (x.nehnutelnost_id) s.nP++; s.hodnota += Number(x.cena) || 0; s.prov += obchProviziaEur(x);
       var dni = (new Date(x.uzavrete) - new Date(x.vytvorene)) / 864e5; if (dni >= 0) { s.dni += dni; s.dniN++; }
       var z = obchZlava(x); if (z !== null) { s.zlava += z; s.zlavaN++; }
       var pn = x.nehnutelnost_id && (S.ponuky || []).find(function (q) { return q.id === x.nehnutelnost_id; });
@@ -10803,7 +10862,7 @@
       if (!A || F.kto || !r.length) return "";
       return '<div class="prov-tab-wrap"><table class="prov-tab"><thead><tr><th>Maklér</th><th>' + (t === "predaj" ? "Predaje" : "Prenájmy") + "</th><th>" + nadpisHodnota + "</th><th>Provízia</th><th>Ponuky</th><th>Úspešnosť</th>" + (t === "predaj" ? "<th>Zľava</th>" : "") + "</tr></thead><tbody>" +
         r.map(function (k) { var x = M[k][t];
-          return "<tr><td>" + (k !== "-" ? avatar(k, 22) + " " + esc(meno(k)) : "bez makléra") + "</td><td>" + x.n + "</td><td>" + eurS(x.hodnota) + "</td><td><b>" + eurS(x.prov) + "</b></td><td>" + x.ponuky + "</td><td>" + pct(x.n, x.ponuky) + "</td>" +
+          return "<tr><td>" + (k !== "-" ? avatar(k, 22) + " " + esc(meno(k)) : "bez makléra") + "</td><td>" + x.n + "</td><td>" + eurS(x.hodnota) + "</td><td><b>" + eurS(x.prov) + "</b></td><td>" + x.ponuky + "</td><td>" + pct(x.nP, x.ponuky) + "</td>" +
             (t === "predaj" ? "<td>" + priem(x.zlava, x.zlavaN, "%") + "</td>" : "") + "</tr>"; }).join("") + "</tbody></table></div>";
     }
     // podiely (zdroje kupujúcich, dôvody zrušenia) ako pruhy
@@ -10837,17 +10896,17 @@
     el.innerHTML = '<div class="box obch-box obch-stat"><div class="pd-hlava"><button class="btn ghost" type="button" data-os="spat">← Prebiehajúce obchody</button>' +
       '<button class="btn" type="button" data-os="csv">⬇️ Export štatistík</button></div>' +
       "<h3>📊 " + (A ? "Štatistiky maklérov" : "Moje štatistiky") + "</h3>" +
-      '<p class="meta">Počíta sa z dokončených obchodov. Úspešnosť = dokončené obchody ku všetkým ponukám makléra' + (F.rok ? ", ktoré pribudli v roku " + esc(F.rok) : "") + ". Zľava = rozdiel medzi ponukovou a dohodnutou cenou.</p>" +
+      '<p class="meta">Počíta sa z dokončených obchodov. Úspešnosť = uzavreté obchody pri ponukách ku všetkým ponukám makléra' + (F.rok ? ", ktoré pribudli v roku " + esc(F.rok) : "") + " (obchody mimo ponuky sa do nej nerátajú). Zľava = rozdiel medzi ponukovou a dohodnutou cenou.</p>" +
       '<div class="nehn-filtre"><select id="os-rok" aria-label="Rok"><option value="">Všetky roky</option>' + Object.keys(roky).sort().reverse().map(function (r) { return '<option value="' + r + '"' + (F.rok === r ? " selected" : "") + ">" + r + "</option>"; }).join("") + "</select>" +
       (A ? '<select id="os-kto" aria-label="Maklér"><option value="">Celá kancelária</option>' + S.makleri.map(function (k) { return '<option value="' + k.id + '"' + (F.kto === k.id ? " selected" : "") + ">" + esc(k.meno || k.email) + "</option>"; }).join("") + "</select>" : "") + "</div>" +
       cielHtml +
       '<h4>Predaje</h4><div class="prov-dlazdice" data-os-blok="predaj">' + dl("Provízie z predajov", eurS(P.prov), P.n ? "priemerne " + eurS(P.prov / P.n) + " na predaj" : "") +
         dl("Hodnota predaných nehnuteľností", eurS(P.hodnota), P.n ? "priemerne " + eurS(P.hodnota / P.n) : "") +
-        dl("Predaje", P.n, "z " + P.ponuky + (P.ponuky === 1 ? " ponuky" : " ponúk")) + dl("Úspešnosť predaja", pct(P.n, P.ponuky)) +
+        dl("Predaje", P.n, P.n > P.nP ? (P.n - P.nP) + " mimo ponuky" : "") + dl("Úspešnosť predaja", pct(P.nP, P.ponuky), P.nP + " z " + P.ponuky + (P.ponuky === 1 ? " ponuky" : " ponúk")) +
         dl("Priemerná zľava z ponukovej ceny", priem(P.zlava, P.zlavaN, "%"), P.zlavaN ? "z " + P.zlavaN + (P.zlavaN === 1 ? " predaja" : " predajov") : "") +
         dl("Priemerný čas predaja", priem(P.predaj, P.predajN), "od pridania ponuky po dokončenie") + dl("Priemerná dĺžka obchodu", priem(P.dni, P.dniN), "od založenia obchodu") + "</div>" + tab("predaj", "Hodnota") +
       '<h4>Prenájmy</h4><div class="prov-dlazdice" data-os-blok="prenajom">' + dl("Provízie z prenájmov", eurS(N.prov), N.n ? "priemerne " + eurS(N.prov / N.n) + " na prenájom" : "") +
-        dl("Mesačné nájomné spolu", eurS(N.hodnota)) + dl("Prenájmy", N.n, "z " + N.ponuky + (N.ponuky === 1 ? " ponuky" : " ponúk")) + dl("Úspešnosť prenájmu", pct(N.n, N.ponuky)) +
+        dl("Mesačné nájomné spolu", eurS(N.hodnota)) + dl("Prenájmy", N.n, N.n > N.nP ? (N.n - N.nP) + " mimo ponuky" : "") + dl("Úspešnosť prenájmu", pct(N.nP, N.ponuky), N.nP + " z " + N.ponuky + (N.ponuky === 1 ? " ponuky" : " ponúk")) +
         dl("Priemerný čas prenájmu", priem(N.predaj, N.predajN), "od pridania ponuky") + "</div>" + tab("prenajom", "Nájomné") +
       '<h4>Spolu a rozpracované</h4><div class="prov-dlazdice" data-os-blok="spolu">' + dl("Provízie spolu", eurS(P.prov + N.prov), (P.n + N.n) + " dokončených obchodov") +
         dl("Rozbehnuté obchody", D.bezi, "práve teraz") + dl("Očakávaná provízia", eurS(D.beziProv), "z rozbehnutých obchodov") +
@@ -10896,8 +10955,8 @@
     function pc(n, z) { return z ? csvCislo(n / z * 100) : ""; }
     var riadky = D.ids.filter(function (k) { var x = M[k]; return x.predaj.n || x.prenajom.n || x.predaj.ponuky || x.prenajom.ponuky || x.bezi || x.zrusene || D.C[k]; }).map(function (k) {
       var x = M[k], p = x.predaj, n = x.prenajom, c = D.C[k] || {};
-      return [k !== "-" ? meno(k) : "bez makléra", p.n, csvCislo(p.hodnota), csvCislo(p.prov), p.ponuky, pc(p.n, p.ponuky), p.zlavaN ? csvCislo(p.zlava / p.zlavaN) : "", p.predajN ? Math.round(p.predaj / p.predajN) : "",
-        n.n, csvCislo(n.hodnota), csvCislo(n.prov), n.ponuky, pc(n.n, n.ponuky), csvCislo(p.prov + n.prov), x.bezi, csvCislo(x.beziProv), x.zrusene,
+      return [k !== "-" ? meno(k) : "bez makléra", p.n, csvCislo(p.hodnota), csvCislo(p.prov), p.ponuky, pc(p.nP, p.ponuky), p.zlavaN ? csvCislo(p.zlava / p.zlavaN) : "", p.predajN ? Math.round(p.predaj / p.predajN) : "",
+        n.n, csvCislo(n.hodnota), csvCislo(n.prov), n.ponuky, pc(n.nP, n.ponuky), csvCislo(p.prov + n.prov), x.bezi, csvCislo(x.beziProv), x.zrusene,
         c.provizia != null ? csvCislo(c.provizia) : "", c.provizia ? pc(p.prov + n.prov, Number(c.provizia)) : "", c.obchody != null ? c.obchody : ""];
     });
     csvStiahni("statistiky-maklerov-" + (F.rok || "vsetko") + ".csv",
@@ -10908,10 +10967,11 @@
   function stiahniCsvObchodov(zoz) {
     csvStiahni("obchody-" + dnesIso() + ".csv",
       ["Obchod", "Predaj/prenájom", "Stav", "Maklér", "Predávajúci", "Kupujúci", "Odkiaľ prišiel kupujúci", "Ponuková cena €", "Dohodnutá cena €", "Zľava %", "Provízia €",
-       "Dohoda o sprostredkovaní", "Rezervačná dohoda platí do", "Rezervačný poplatok €", "Financovanie", "Banka", "Založený", "Uzavretý", "Dôvod zrušenia"],
+       "Hotové kroky", "Dohoda o sprostredkovaní", "Rezervačná dohoda platí do", "Rezervačný poplatok €", "Financovanie", "Banka", "Založený", "Uzavretý", "Dôvod zrušenia"],
       zoz.map(function (x) { var z = obchZlava(x);
         return [x.nazov, x.transakcia === "prenajom" ? "prenájom" : "predaj", obchStav(x.stav), x.makler_id ? meno(x.makler_id) : "", x.predavajuci_meno, x.kupujuci_meno, obchNazovZ(OBCH_ZDROJ, x.zdroj),
           csvCislo(x.cena_ponuky), csvCislo(x.cena), z === null ? "" : csvCislo(z), csvCislo(obchProviziaEur(x)),
+          obchKroky(x).filter(function (q) { return (x.kroky || {})[q[0]]; }).length + "/" + obchKroky(x).length,
           x.sprostredkovanie ? "áno" + (x.sprostredkovanie_typ ? " – " + x.sprostredkovanie_typ : "") : "nie", x.rezervacna_do || "", csvCislo(x.rezervacny_poplatok),
           obchNazovZ(OBCH_FIN, x.financovanie), x.financovanie_banka, String(x.vytvorene || "").slice(0, 10), String(x.uzavrete || "").slice(0, 10), obchNazovZ(OBCH_DOVOD, x.dovod_zrusenia)]; }));
   }
@@ -10940,6 +11000,7 @@
       vyber("transakcia", "Predaj / prenájom", [["predaj", "Predaj"], ["prenajom", "Prenájom"]]) +
       vyber("stav", "Stav obchodu", OBCH_STAVY) + "</div>" +
       '<div class="obch-zrusenie"' + (x.stav === "zruseny" ? "" : " hidden") + '><div class="form-grid">' + vyber("dovod_zrusenia", "Dôvod zrušenia", OBCH_DOVOD) + "</div></div>" +
+      '<p class="meta obch-pon-info">✅ Kroky (zmluva, kúpna cena, vklad, kataster, odovzdanie, recenzia) odklikáš priamo na karte obchodu – stav sa podľa nich posúva sám.</p>' +
       '<p class="meta obch-pon-info">ℹ️ Stav ponuky sa mení s obchodom: od rezervácie je ponuka rezervovaná, dokončený obchod ju označí ako predanú, zrušený ju vráti medzi aktívne.</p>' +
       '<h4>Predávajúci <small class="meta">preberá sa z ponuky, dá sa upraviť</small></h4>' +
       '<div class="form-grid">' + pole("predavajuci_meno", "Meno", "text", ' maxlength="200"') + pole("predavajuci_telefon", "Telefón", "tel", ' maxlength="60"') + pole("predavajuci_email", "E-mail", "email", ' maxlength="160"') + "</div>" +
@@ -11065,6 +11126,7 @@
       if (d.stav === "zruseny" && !d.dovod_zrusenia) { toast("Vyber dôvod zrušenia – pomôže to v štatistikách.", true); f.dovod_zrusenia.focus(); return; }
       var btn = f.querySelector('[type="submit"]'); btn.disabled = true;
       var povodny = x.id ? (S.obchody || []).find(function (o) { return o.id === x.id; }) : null;
+      if (d.stav === "dokonceny" && x.id) (S.mojeUzavrete = S.mojeUzavrete || {})["obchod:" + x.id] = 1;
       try {
         await rpc("ulozit_obchod", { p: d }); S.obchForm = null; await nacitajObchody();
         if (d.nehnutelnost_id) await nacitajPonuky().catch(function () {});
@@ -11590,7 +11652,8 @@
   }
   function upozornNaSpravy(nove, o) {
     o = o || {};
-    var cudzie = nove.filter(function (m) { return m.makler_id !== S.me.id; });
+    // oznámenie o obchode, ktorý som práve uzavrel ja, mi obálku neotvára (kolegom áno)
+    var cudzie = nove.filter(function (m) { return m.makler_id !== S.me.id && !(m.kluc && (S.mojeUzavrete || {})[m.kluc]); });
     if (!cudzie.length || !maSekciu("chat")) return;
     cudzie.forEach(function (m) { pisLS(m.dm ? "dm" : "tim", m.id); });
     var m = cudzie[cudzie.length - 1];
