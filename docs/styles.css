@@ -1462,11 +1462,34 @@ pre.kod { width: 100%; margin: 0; background: var(--graphite); color: #e9e4d6; b
   .bocne-logo { display: grid; justify-items: center; gap: 4px; padding: 4px 0 10px; border-bottom: 1px solid rgba(255,255,255,.08); text-decoration: none }
   .bocne-logo img { height: 46px; width: auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)) }
   .bocne-logo span { font-family: var(--display); font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: rgb(var(--accent-rgb) / .85) }
-  header.top .brand, .menu-btn { display: none !important }
+  body:not(.bocne-skryte) header.top .brand, body:not(.bocne-skryte) .menu-btn { display: none !important }
   .hl-titul { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--display); font-size: 20px; font-weight: 700; color: #fff }
   .hl-titul .menu-ik { width: 30px; height: 30px; border-radius: 8px; background: rgb(var(--accent-rgb) / .16) }
   .hl-titul .menu-ik svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 }
+/* skrytie a vrátenie bočného panela (len na počítači; voľba sa pamätá v zariadení) */
+.bocne-skry, .bocne-ukaz { display: none }
+@media (min-width: 1100px) {
+  body.ma-bocne.bocne-anim { transition: padding-left .22s cubic-bezier(.2,.8,.2,1) }
+  body.bocne-anim .bocne { transition: transform .22s cubic-bezier(.2,.8,.2,1), visibility 0s linear .22s }
+  body.bocne-anim:not(.bocne-skryte) .bocne { transition: transform .22s cubic-bezier(.2,.8,.2,1), visibility 0s }
+  body.ma-bocne.bocne-skryte { padding-left: 0 }
+  /* miesto po paneli dostane obsah: na veľkom monitore by sa inak len posunul do stredu */
+  body.ma-bocne.bocne-skryte .wrap { max-width: 1416px }
+  body.bocne-skryte .bocne { transform: translateX(-100%); visibility: hidden }
+  .bocne-skry { display: grid; place-items: center; position: absolute; top: 10px; right: 8px; width: 32px; height: 32px; padding: 0; border-radius: 9px; cursor: pointer;
+    border: 1px solid rgb(var(--accent-rgb) / .28); background: rgb(var(--accent-rgb) / .1); color: var(--gold-strong); transition: background .15s, border-color .15s }
+  .bocne-skry:hover { background: rgb(var(--accent-rgb) / .22); border-color: rgb(var(--accent-rgb) / .6) }
+  .bocne-skry:focus-visible, .bocne-ukaz:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px }
+  .bocne-skry svg, .bocne-ukaz svg { width: 20px; height: 20px }
+  body.bocne-skryte .bocne-ukaz { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgb(var(--accent-rgb) / .45); background: rgb(var(--accent-rgb) / .14); color: var(--gold-strong); transition: background .15s, border-color .15s }
+  body.bocne-skryte .bocne-ukaz:hover { background: rgb(var(--accent-rgb) / .26); border-color: var(--gold-strong) }
+  /* skrytý panel: v hlavičke ostane logo, názov sekcie a Menu (bez druhého názvu sekcie v tlačidle) */
+  body.bocne-skryte .menu-btn b, body.bocne-skryte .menu-btn .menu-btn-hint { display: none }
+  body.bocne-skryte .menu-btn::after { content: "Menu"; font-weight: 700 }
+}
+@media (min-width: 1100px) and (prefers-reduced-motion: reduce) { body.bocne-anim, body.bocne-anim .bocne { transition: none !important } }
 .menu-btn { display: inline-flex; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff;
   border-radius: 12px; padding: 8px 14px 8px 10px; font: inherit; font-size: 15px; cursor: pointer; max-width: 100% }
 .menu-btn b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }

@@ -1929,10 +1929,13 @@
     var menuHtml = menuDlazdice(tabs);
     pozZaistiNacitanie();
     document.body.classList.add("ma-bocne");
+    document.body.classList.toggle("bocne-skryte", bocneSkryte());
     $("#app").innerHTML =
-      '<aside class="bocne" aria-label="Sekcie"><a class="bocne-logo" href="#" data-tab="domov" title="Prehľad"><img src="' + esc(logoUrl()) + '" alt="' + esc(nazovKancelarie()) + '"><span>Realitný týpek</span></a>' + menuHtml +
+      '<aside class="bocne" id="bocne" aria-label="Sekcie"><button type="button" class="bocne-skry" data-act="bocne" aria-controls="bocne" aria-expanded="true" title="Skryť bočný panel" aria-label="Skryť bočný panel">' + IK_BOCNE_SKRY + '</button>' +
+        '<a class="bocne-logo" href="#" data-tab="domov" title="Prehľad"><img src="' + esc(logoUrl()) + '" alt="' + esc(nazovKancelarie()) + '"><span>Realitný týpek</span></a>' + menuHtml +
         '<div class="bocne-typek"><img src="typek-postava.png" alt="" width="64" height="72"><span><b>Realitný týpek</b></span></div></aside>' +
       '<header class="top"><div class="wrap">' +
+      '<button type="button" class="bocne-ukaz" data-act="bocne" aria-controls="bocne" aria-expanded="false" title="Zobraziť bočný panel" aria-label="Zobraziť bočný panel">' + IK_BOCNE_UKAZ + '</button>' +
       '<a class="brand" href="#" data-tab="domov" title="Hlavná obrazovka"><img src="' + esc(logoUrl()) + '" alt="' + esc(nazovKancelarie()) + '"><span class="brand-sub">Realitný<br>týpek</span></a>' +
       '<h1 class="hl-titul"><span class="menu-ik">' + ikona(aktualna[2]) + "</span>" + esc(aktualna[1]) + "</h1>" +
       '<button type="button" class="menu-btn" data-act="menu" aria-expanded="false" aria-controls="menu-sheet"><span class="menu-mriezka" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
@@ -1969,6 +1972,7 @@
       var a = e.target.closest("[data-act]");
       if (!a) return;
       if (a.dataset.act === "menu") { otvorMenu(); return; }
+      if (a.dataset.act === "bocne") { prepniBocne(); return; }
       if (a.dataset.act === "hladaj") { otvorHladanie(); return; }
       if (a.dataset.act === "menu-zavri") { zavriMenu(); return; }
       if (a.dataset.act === "odhlasit") odhlasit();
@@ -1995,6 +1999,22 @@
     else if (S.tab === "schrankovanie") vykresliFiltreSch();
     else $("#filters").innerHTML = "";
     prekresliObsah();
+  }
+
+  // Bočný panel na počítači sa dá jedným klikom skryť (viac miesta pre zoznamy, mapu, kalendár) a vrátiť.
+  // Voľba sa pamätá v tomto zariadení. Keď je skrytý, v hlavičke je tlačidlo na vrátenie, logo a tlačidlo Menu.
+  var KLUC_BOCNE = "typek-bocne-skryte";
+  var IK_BOCNE_SKRY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4.5v15" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 9.5 13 12l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var IK_BOCNE_UKAZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4.5v15" stroke="currentColor" stroke-width="1.8"/><path d="M13 9.5l2.5 2.5L13 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function bocneSkryte() { try { return localStorage.getItem(KLUC_BOCNE) === "1"; } catch (e) { return false; } }
+  function prepniBocne() {
+    var skry = !document.body.classList.contains("bocne-skryte");
+    document.body.classList.add("bocne-anim");
+    document.body.classList.toggle("bocne-skryte", skry);
+    try { if (skry) localStorage.setItem(KLUC_BOCNE, "1"); else localStorage.removeItem(KLUC_BOCNE); } catch (e) { /* bez úložiska */ }
+    var ciel = $(skry ? ".bocne-ukaz" : ".bocne-skry"); if (ciel) ciel.focus({ preventScroll: true });
+    // mapy (Leaflet) a grafy prepočítajú šírku, keď panel dobehne
+    clearTimeout(S.bocneT); S.bocneT = setTimeout(function () { document.body.classList.remove("bocne-anim"); window.dispatchEvent(new Event("resize")); }, 260);
   }
 
   // menu z dlaždíc – na počítači bočný panel, na mobile/tablete rozbaľovacia plocha
@@ -11639,9 +11659,12 @@
   // ------------------------------------------------------------ SPRIEVODCA PRE NOVÉHO MAKLÉRA (Realitný týpek)
   function krokySprievodcu() {
     var mob = !window.matchMedia("(min-width: 1100px)").matches;
-    function ciel(tab) { return mob ? ".menu-btn" : '.bocne [data-tab="' + tab + '"]'; }
+    var skryty = !mob && document.body.classList.contains("bocne-skryte");   // skrytý bočný panel: sekcie ukazuje tlačidlo Menu v hlavičke
+    function ciel(tab) { return mob || skryty ? ".menu-btn" : '.bocne [data-tab="' + tab + '"]'; }
     var K = [{ t: "Ahoj" + (oslovenie(S.me) ? ", " + oslovenie(S.me) : "") + "! 👋", x: "Som Realitný týpek. Za minútku vám ukážem, kde čo nájdete. Sprievodcu môžete kedykoľvek preskočiť." },
-      { t: "Menu", x: mob ? "Všetky sekcie otvoríte tlačidlom Menu hore – dlaždice sú rozdelené na Prácu, Tím a Nástroje." : "Všetky sekcie máte v bočnom paneli vľavo – rozdelené na Prácu, Tím a Nástroje.", c: mob ? ".menu-btn" : ".bocne .menu-skup" }];
+      { t: "Menu", x: mob ? "Všetky sekcie otvoríte tlačidlom Menu hore – dlaždice sú rozdelené na Prácu, Tím a Nástroje." : (skryty ? "Bočný panel so sekciami máte skrytý – vrátite ho týmto tlačidlom. Kým je skrytý, sekcie otvoríte tlačidlom Menu v hlavičke." :
+        "Všetky sekcie máte v bočnom paneli vľavo – rozdelené na Prácu, Tím a Nástroje. Keď potrebujete viac miesta, panel skryjete tlačidlom vpravo hore v ňom."),
+        c: mob ? ".menu-btn" : (skryty ? ".bocne-ukaz" : ".bocne .menu-skup") }];
     if (maSekciu("inzeraty")) K.push({ t: "Realitný skener", x: "Každú hodinu zbieram nové súkromné inzeráty z Bazoša, Nehnuteľností.sk, Reality.sk a TopReality.sk. Inzerát si prevezmete, zavoláte a zapíšete, ako to dopadlo.", c: ciel("inzeraty") });
     if (maSekciu("nehnutelnosti")) K.push({ t: "Nehnuteľnosti", x: "Tu pridáte ponuku kancelárie krok za krokom. Pri ponuke nájdete leták, report pre majiteľa, príspevok na Facebook a Instagram aj odkaz pre klienta.", c: ciel("nehnutelnosti") });
     if (maSekciu("klienti")) K.push({ t: "Klienti", x: "Zapíšte, čo klient hľadá. Keď sa objaví ponuka alebo inzerát, ktorý sedí, dám vám vedieť do zvončeka.", c: ciel("klienti") });
