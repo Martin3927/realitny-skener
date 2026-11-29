@@ -126,3 +126,21 @@ begin
   assert not _obchod_subor('1/' || v || '/a.pdf', false), 'iná kancelária súbor neotvorí';
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------- predaj / prenájom (migrácia 154)
+select set_config('request.jwt.claims', '', false);
+insert into nehnutelnosti (makler_id, nazov, stav, transakcia, kategoria, typ, cena, obec, okres, historia_cien) values
+  ('22222222-2222-2222-2222-222222222222', 'Byt na prenájom', 'aktivne', 'prenajom', 'byty', '2-izbový byt', 550, 'Levoča', 'Levoča', '[]');
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ declare a bigint; b bigint;
+begin
+  a := ulozit_obchod(jsonb_build_object('nehnutelnost_id', (select id from nehnutelnosti where nazov = 'Byt na prenájom')));
+  assert (select transakcia from obchody where id = a) = 'prenajom', 'prenájom sa preberie z ponuky';
+  b := ulozit_obchod('{"nazov":"Mimo ponuky prenájom","transakcia":"prenajom"}');
+  assert (select transakcia from obchody where id = b) = 'prenajom', 'pri obchode mimo ponuky sa dá zvoliť';
+  perform ulozit_obchod(jsonb_build_object('id', b, 'stav', 'rezervacia'));
+  assert (select transakcia from obchody where id = b) = 'prenajom', 'čiastočná úprava transakciu nezmení';
+  assert (select transakcia from obchody where id = current_setting('typek.o1')::bigint) = 'predaj', 'predaj ostáva predajom';
+end $$;
+reset role;
