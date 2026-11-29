@@ -1708,6 +1708,26 @@ header.top { background: linear-gradient(100deg, var(--graphite) 0%, var(--graph
 .prov-pozn { font-size: 13px }
 .prov-pct { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px }
 .prov-pct .btn { padding: 3px 8px; font-size: 12px; min-height: 0 }
+/* Prebiehajúce obchody */
+.obch-zoz { display: grid; gap: 10px }
+.obch-r { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--surface); display: grid; gap: 8px }
+.obch-kroky { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; font-size: 11px; color: var(--muted); line-height: 1.2 }
+.obch-kroky span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere }
+.obch-kroky i { display: block; height: 5px; border-radius: 999px; background: var(--surface-2) }
+.obch-kroky .bol i { background: var(--good) }
+.obch-kroky .je i { background: var(--gold-strong) }
+.obch-kroky .je { color: var(--ink); font-weight: 600 }
+.obch-ludia { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px }
+.obch-ludia > div { display: grid; gap: 2px; align-content: start; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; min-width: 0; overflow-wrap: anywhere }
+.obch-ludia .meta { font-size: 12px }
+.obch-dohody { display: flex; flex-wrap: wrap; gap: 6px }
+.obch-dohody .chip { white-space: normal }
+.obch-fin { font-size: 14px }
+.obch-stav-rychlo { display: inline-flex; align-items: center; gap: 6px; margin-right: auto }
+.obch-stav-rychlo select { min-height: 36px }
+.obch-form h4 { margin: 18px 0 8px; font-size: 15px }
+.obch-form h4 small { font-weight: 400; margin-left: 6px }
+.obch-prep { align-self: end; min-height: 40px }
 
 /* ---------- história zmien */
 .hist-sekcia { margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface) }
@@ -1871,6 +1891,10 @@ header.top { background: linear-gradient(100deg, var(--graphite) 0%, var(--graph
   .vykon-hlava .nehn-akcie, .vykon-hlava .nehn-akcie .btn { flex: 1 1 auto }
   .prov-dlazdice { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
   .prov-r-akcie .btn { flex: 1 1 auto }
+  .obch-kroky span { font-size: 0 }
+  .obch-kroky .je { font-size: 11px; grid-column: span 1; white-space: nowrap; overflow: visible }
+  .obch-stav-rychlo { flex: 1 1 100%; margin-right: 0 }
+  .obch-stav-rychlo select { flex: 1 }
   .lepkave .btn.ulozit { flex: 1 1 auto }
   .nov-adm-zoz li { flex-wrap: wrap }
 }

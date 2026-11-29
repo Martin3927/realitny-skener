@@ -1,0 +1,97 @@
+import os, subprocess
+from playwright.sync_api import sync_playwright
+# Prebiehajúce obchody: Jana založí obchod z detailu ponuky (predávajúci a provízia sa preberú z ponuky), doplní kupujúceho,
+# rezervačnú dohodu a financovanie; administrátor vidí všetky a sprístupní obchod Petrovi, ktorý ho len číta; mobil.
+URL=os.environ.get("TYPEK_URL", "http://localhost:8000/index.html"); SH=os.environ.get("TYPEK_SNIMKY", "/tmp/typek-snimky/"); ok=[]; errs=[]
+def sql(q): return subprocess.run(["psql","-h","127.0.0.1","-p","54322","-U","postgres","-d","typek","-tAc",q],capture_output=True,text=True).stdout.strip()
+def check(n,c): ok.append(("OK   " if c else "ZLE  ")+n)
+JANA="22222222-2222-2222-2222-222222222222"; PETER="33333333-3333-3333-3333-333333333333"
+sql("""insert into nehnutelnosti (makler_id, nazov, stav, transakcia, kategoria, typ, cena, obec, okres, historia_cien)
+       values ('%s', 'Byt Obchodný', 'aktivne', 'predaj', 'byty', '3-izbový byt', 120000, 'Levoča', 'Levoča', '[]')""" % JANA)
+BYT=sql("select id from nehnutelnosti where nazov = 'Byt Obchodný'")
+sql("""insert into nehnutelnosti_interne (nehnutelnost_id, majitel_meno, majitel_telefon, zmluva, zmluva_typ, zmluva_do, provizia, provizia_typ)
+       values (%s, 'Ján Majiteľ', '0905 111 222', true, 'exkluzívna', '2027-03-31', 3, 'pct')
+       on conflict (nehnutelnost_id) do update set majitel_meno = excluded.majitel_meno, majitel_telefon = excluded.majitel_telefon, zmluva = true,
+         zmluva_typ = excluded.zmluva_typ, zmluva_do = excluded.zmluva_do, provizia = 3, provizia_typ = 'pct'""" % BYT)
+def prihlas(b, email, w=1300, h=900):
+    pg=b.new_context(viewport={"width":w,"height":h}).new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+    pg.goto(URL); pg.wait_for_selector("#l-email"); pg.fill("#l-email", email); pg.fill("#l-heslo","Test12345"); pg.click("#f-login button[type=submit]")
+    pg.wait_for_selector("#obsah", timeout=20000); pg.wait_for_timeout(1500)
+    return pg
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    # Jana: z detailu ponuky
+    pj=prihlas(b, "jana@test.sk")
+    check("sekcia je v menu", pj.locator('[data-tab="obchody"]').count() >= 1)
+    pj.goto(URL+"#nehnutelnosti"); pj.wait_for_selector("#obsah .box", timeout=10000); pj.wait_for_timeout(800)
+    pj.evaluate("id => { location.hash = '#nehnutelnosti/' + id; }", BYT); pj.wait_for_selector('[data-pdn="obchod"]', timeout=10000)
+    pj.click('[data-pdn="obchod"]'); pj.wait_for_selector("#f-obch", timeout=10000)
+    f=lambda n: pj.input_value('#f-obch [name="%s"]' % n)
+    check("ponuka je vybratá a názov prebratý", f("nehnutelnost_id") == BYT and f("nazov") == "Byt Obchodný")
+    check("predávajúci prebratý z ponuky", f("predavajuci_meno") == "Ján Majiteľ" and f("predavajuci_telefon") == "0905 111 222")
+    check("provízia a cena prebraté z ponuky", f("provizia") == "3" and f("provizia_typ") == "pct" and f("cena") == "120000")
+    check("provízia prepočítaná na eurá", "3 600" in pj.inner_text("#obch-prov-spolu").replace(" ", " "))
+    check("dohoda o sprostredkovaní prebratá", pj.is_checked('#f-obch [name="sprostredkovanie"]') and f("sprostredkovanie_typ") == "exkluzívna" and f("sprostredkovanie_do") == "2027-03-31")
+    check("maklér nemá výber makléra ani sprístupnenie", pj.locator('#f-obch [name="makler_id"]').count() == 0 and pj.locator("#f-obch .obch-zdiel").count() == 0)
+    pj.fill('#f-obch [name="kupujuci_meno"]', "Eva Kupujúca"); pj.fill('#f-obch [name="kupujuci_telefon"]', "0911 222 333")
+    pj.fill('#f-obch [name="provizia"]', "2.5")
+    pj.select_option('#f-obch [name="stav"]', "rezervacia"); pj.check('#f-obch [name="rezervacna"]')
+    pj.fill('#f-obch [name="rezervacna_do"]', "2026-12-31"); pj.fill('#f-obch [name="rezervacny_poplatok"]', "3000")
+    pj.select_option('#f-obch [name="financovanie"]', "hypoteka"); pj.fill('#f-obch [name="financovanie_banka"]', "Banka A")
+    pj.fill('#f-obch [name="financovanie_poznamka"]', "Čaká sa na znalecký posudok")
+    pj.screenshot(path=SH+"obchody_formular.png", full_page=True)
+    pj.click("#f-obch [data-ulozit]"); pj.wait_for_selector(".obch-r", timeout=10000)
+    check("uložené v databáze", sql("select stav || '|' || provizia || '|' || provizia_typ || '|' || kupujuci_meno || '|' || financovanie || '|' || rezervacna from obchody") == "rezervacia|2.5|pct|Eva Kupujúca|hypoteka|true")
+    t=pj.inner_text(".obch-r")
+    check("karta: strany obchodu", "Ján Majiteľ" in t and "Eva Kupujúca" in t and "0911 222 333" in t)
+    check("karta: stav, dohody, financovanie", "Rezervácia" in t and "Rezervačná dohoda" in t and "Hypotéka" in t and "Banka A" in t and "znalecký posudok" in t)
+    check("karta: provízia s prepočtom", "2,5 %" in t and "3 000" in t.replace(" ", " "))
+    pj.screenshot(path=SH+"obchody_zoznam.png", full_page=True)
+    # rýchla zmena stavu
+    pj.select_option(".obch-r [data-obch-stav]", "financovanie"); pj.wait_for_timeout(1200)
+    check("rýchla zmena stavu", sql("select stav from obchody") == "financovanie" and "Financovanie" in pj.inner_text(".obch-r .chip"))
+    # z ponuky znova → otvorí ten istý obchod, nezaloží druhý
+    pj.evaluate("id => { location.hash = '#nehnutelnosti/' + id; }", BYT); pj.wait_for_selector('[data-pdn="obchod"]', timeout=10000)
+    pj.click('[data-pdn="obchod"]'); pj.wait_for_selector("#f-obch", timeout=10000)
+    check("z ponuky sa otvorí existujúci obchod", pj.input_value('#f-obch [name="kupujuci_meno"]') == "Eva Kupujúca" and "Upraviť obchod" in pj.inner_text("#f-obch h3"))
+    pj.click('#f-obch [data-of="spat"]'); pj.wait_for_selector(".obch-box")
+    # obchod mimo ponuky
+    pj.click('[data-obch="novy"]'); pj.wait_for_selector("#f-obch")
+    pj.fill('#f-obch [name="nazov"]', "Pozemok mimo ponuky"); pj.fill('#f-obch [name="kupujuci_meno"]', "Adam"); pj.click("#f-obch [data-ulozit]"); pj.wait_for_timeout(1200)
+    check("obchod mimo ponuky", sql("select count(*) from obchody where nehnutelnost_id is null and makler_id = '%s'" % JANA) == "1" and pj.locator(".obch-r").count() == 2)
+    # Peter nevidí nič
+    pp=prihlas(b, "peter@test.sk")
+    pp.goto(URL+"#obchody"); pp.wait_for_selector(".obch-box", timeout=10000); pp.wait_for_timeout(600)
+    check("iný maklér nevidí cudzie obchody", pp.locator(".obch-r").count() == 0 and "Žiadny prebiehajúci obchod" in pp.inner_text(".obch-box"))
+    # administrátor vidí všetky a sprístupní Petrovi
+    pa=prihlas(b, "admin@test.sk")
+    pa.goto(URL+"#obchody"); pa.wait_for_selector(".obch-r", timeout=10000)
+    check("administrátor vidí všetky obchody s maklérom", pa.locator(".obch-r").count() == 2 and "Jana Nováková" in pa.inner_text(".obch-zoz"))
+    pa.locator(".obch-r", has_text="Byt Obchodný").locator("[data-obch-upr]").click(); pa.wait_for_selector("#f-obch .obch-zdiel")
+    check("administrátor má výber makléra", pa.locator('#f-obch [name="makler_id"]').count() == 1)
+    pa.click('#f-obch [data-obch-zdiel="%s"]' % PETER); pa.click("#f-obch [data-ulozit]"); pa.wait_for_selector(".obch-r", timeout=10000); pa.wait_for_timeout(500)
+    check("sprístupnené Petrovi", sql("select zdielane::text from obchody where nazov = 'Byt Obchodný'") == "{%s}" % PETER and "Vidí aj: Peter Kováč" in pa.inner_text(".obch-zoz"))
+    check("údaje sa pri úprave nestratili", sql("select kupujuci_meno || '|' || stav || '|' || makler_id from obchody where nazov = 'Byt Obchodný'") == "Eva Kupujúca|financovanie|%s" % JANA)
+    pp.reload(); pp.wait_for_selector(".obch-r", timeout=15000)
+    t=pp.inner_text(".obch-r")
+    check("Peter vidí sprístupnený obchod", pp.locator(".obch-r").count() == 1 and "Byt Obchodný" in t and "Eva Kupujúca" in t and "Jana Nováková" in t)
+    check("Peter ho len číta", pp.locator(".obch-r [data-obch-upr]").count() == 0 and pp.locator(".obch-r [data-obch-stav]").count() == 0 and "len čítať" in t)
+    # dokončenie → medzi dokončené, administrátor má zapísanie provízie
+    pa.locator(".obch-r", has_text="Byt Obchodný").locator("[data-obch-stav]").select_option("dokonceny"); pa.wait_for_timeout(1500)
+    check("dokončený zmizne z prebiehajúcich", pa.locator(".obch-r").count() == 1)
+    pa.click('[data-obchf="dokonceny"]'); pa.wait_for_timeout(300)
+    check("je medzi dokončenými s tlačidlom provízie", pa.locator(".obch-r").count() == 1 and pa.locator("[data-obch-prov]").count() == 1)
+    pa.click("[data-obch-prov]"); pa.wait_for_selector("#f-prov", timeout=10000)
+    check("provízia predvyplnená z obchodu", pa.input_value('#f-prov [name="provizia_celkom"]') == "3000" and "Byt Obchodný" in pa.input_value('#f-prov [name="nazov"]'))
+    # mobil
+    pm=prihlas(b, "jana@test.sk", 390, 800)
+    pm.goto(URL+"#obchody"); pm.wait_for_selector(".obch-r", timeout=10000); pm.wait_for_timeout(500)
+    sirka=pm.evaluate("document.documentElement.scrollWidth")
+    check("mobil: stránka sa neposúva do strán (%s)" % sirka, sirka <= 392)
+    pm.screenshot(path=SH+"obchody_mobil.png", full_page=True)
+    pm.click("[data-obch-upr]"); pm.wait_for_selector("#f-obch"); pm.wait_for_timeout(300)
+    sirka=pm.evaluate("document.documentElement.scrollWidth")
+    check("mobil: formulár sa neposúva do strán (%s)" % sirka, sirka <= 392)
+    pm.screenshot(path=SH+"obchody_mobil_formular.png", full_page=True)
+    b.close()
+print("\n".join(ok)); print("bez chýb JS" if not errs else "\n".join(["ZLE  JS: "+e for e in errs]))

@@ -1,0 +1,96 @@
+-- Databázový test: Prebiehajúce obchody – maklér vidí svoje, administrátor všetky, sprístupnenie kolegovi len administrátorom
+-- (kolega len číta), obchod k cudzej ponuke maklér nezaloží, iná kancelária nevidí nič.
+\set ON_ERROR_STOP on
+insert into kancelarie (nazov) values ('Iná kancelária');
+insert into auth.users (id, email) values ('bbbbbbbb-0000-0000-0000-0000000000b1', 'b@ina.sk');
+insert into makleri (id, meno, email, rola, aktivny, kancelaria_id) values
+  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'Konkurent', 'b@ina.sk', 'admin', true, (select id from kancelarie where nazov = 'Iná kancelária'));
+insert into nehnutelnosti (makler_id, nazov, stav, transakcia, kategoria, typ, cena, obec, okres, historia_cien) values
+  ('22222222-2222-2222-2222-222222222222', 'Byt Janin', 'aktivne', 'predaj', 'byty', '3-izbový byt', 120000, 'Levoča', 'Levoča', '[]'),
+  ('33333333-3333-3333-3333-333333333333', 'Dom Petrov', 'aktivne', 'predaj', 'domy', 'Rodinný dom', 200000, 'Levoča', 'Levoča', '[]');
+select set_config('typek.byt', (select id::text from nehnutelnosti where nazov = 'Byt Janin'), false);
+select set_config('typek.dom', (select id::text from nehnutelnosti where nazov = 'Dom Petrov'), false);
+
+create function pg_temp.pokus_prejde(p_sql text) returns boolean language plpgsql as $$
+begin
+  execute p_sql;
+  return true;
+exception when others then
+  return false;
+end $$;
+
+-- ---------------------------------------------------------------- Jana založí obchod k svojej ponuke
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+select set_config('typek.o1', ulozit_obchod(jsonb_build_object('nehnutelnost_id', current_setting('typek.byt'), 'predavajuci_meno', 'Ján Predávajúci',
+  'kupujuci_meno', 'Eva Kupujúca', 'kupujuci_telefon', '0900 111 222', 'cena', '118000', 'provizia', '3', 'provizia_typ', 'pct',
+  'sprostredkovanie', true, 'sprostredkovanie_typ', 'exkluzívna', 'stav', 'rezervacia', 'rezervacna', true, 'rezervacny_poplatok', '3000',
+  'financovanie', 'hypoteka', 'financovanie_banka', 'Banka', 'financovanie_poznamka', 'Čaká sa na znalecký posudok',
+  -- maklér si sprístupnenie ani iného makléra nenastaví
+  'zdielane', jsonb_build_array('33333333-3333-3333-3333-333333333333'), 'makler_id', '33333333-3333-3333-3333-333333333333'))::text, false);
+do $$ declare o obchody;
+begin
+  select * into o from obchody where id = current_setting('typek.o1')::bigint;
+  assert o.nazov = 'Byt Janin' and o.makler_id = '22222222-2222-2222-2222-222222222222', 'názov z ponuky, maklér = zakladateľ';
+  assert o.kancelaria_id = 1 and o.stav = 'rezervacia' and o.provizia = 3 and o.provizia_typ = 'pct' and o.cena = 118000, 'údaje uložené';
+  assert o.zdielane = '{}', 'maklér nemôže sprístupniť kolegovi: ' || o.zdielane::text;
+  assert o.financovanie = 'hypoteka' and o.financovanie_poznamka like 'Čaká%' and o.rezervacna and o.sprostredkovanie, 'financovanie a dohody';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('nehnutelnost_id', current_setting('typek.byt')))), 'druhý prebiehajúci obchod k tej istej ponuke';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('nehnutelnost_id', current_setting('typek.dom')))), 'obchod k cudzej ponuke';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('id', o.id, 'stav', 'nezmysel'))), 'neznámy stav';
+  assert not pg_temp.pokus_prejde($q$insert into obchody (kancelaria_id, nazov) values (1, 'priamo')$q$), 'priamy zápis do tabuľky';
+  assert not pg_temp.pokus_prejde(format('update obchody set stav = %L where id = %s', 'dokonceny', o.id)) or (select stav from obchody where id = o.id) = 'rezervacia', 'priama zmena v tabuľke';
+end $$;
+-- obchod bez ponuky
+select set_config('typek.o2', ulozit_obchod('{"nazov":"Pozemok mimo ponuky","kupujuci_meno":"Adam"}')::text, false);
+do $$ begin assert (select count(*) from obchody) = 2, 'Jana vidí svoje dva obchody'; end $$;
+
+-- ---------------------------------------------------------------- Peter nevidí nič a nič nezmení
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', false);
+do $$ begin
+  assert (select count(*) from obchody) = 0, 'Peter nevidí cudzie obchody';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('id', current_setting('typek.o1'), 'stav', 'zruseny'))), 'Peter neupraví cudzí obchod';
+  assert not pg_temp.pokus_prejde(format('select zmazat_obchod(%s)', current_setting('typek.o1'))), 'Peter nezmaže cudzí obchod';
+end $$;
+
+-- ---------------------------------------------------------------- administrátor vidí všetky, sprístupní Petrovi
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', false);
+do $$ begin assert (select count(*) from obchody) = 2, 'administrátor vidí všetky'; end $$;
+select ulozit_obchod(jsonb_build_object('id', current_setting('typek.o1'), 'stav', 'financovanie',
+  'zdielane', jsonb_build_array('33333333-3333-3333-3333-333333333333', '22222222-2222-2222-2222-222222222222', 'bbbbbbbb-0000-0000-0000-0000000000b1')));
+do $$ declare o obchody;
+begin
+  select * into o from obchody where id = current_setting('typek.o1')::bigint;
+  assert o.zdielane = array['33333333-3333-3333-3333-333333333333']::uuid[], 'sprístupnené len kolegovi z kancelárie (nie maklérovi obchodu, nie cudziemu): ' || o.zdielane::text;
+  assert o.stav = 'financovanie' and o.kupujuci_meno = 'Eva Kupujúca' and o.makler_id = '22222222-2222-2222-2222-222222222222', 'čiastočná úprava nezmaže ostatné údaje';
+end $$;
+
+-- Peter teraz obchod vidí, ale nezmení ho
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', false);
+do $$ begin
+  assert (select count(*) from obchody) = 1 and (select kupujuci_meno from obchody) = 'Eva Kupujúca', 'Peter vidí sprístupnený obchod';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('id', current_setting('typek.o1'), 'stav', 'zruseny'))), 'sprístupnený obchod len číta';
+end $$;
+
+-- ---------------------------------------------------------------- Jana upraví stav, sprístupnenie ostane; dokončenie zapíše čas
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+select ulozit_obchod(jsonb_build_object('id', current_setting('typek.o1'), 'stav', 'dokonceny', 'zdielane', '[]'::jsonb));
+do $$ declare o obchody;
+begin
+  select * into o from obchody where id = current_setting('typek.o1')::bigint;
+  assert o.stav = 'dokonceny' and o.uzavrete is not null, 'dokončený s časom';
+  assert cardinality(o.zdielane) = 1, 'maklér sprístupnenie nezruší';
+  -- po dokončení sa k ponuke dá založiť nový obchod
+  assert pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('nehnutelnost_id', current_setting('typek.byt')))), 'nový obchod po dokončení starého';
+end $$;
+select zmazat_obchod(current_setting('typek.o2')::bigint);
+do $$ begin assert not exists (select 1 from obchody where id = current_setting('typek.o2')::bigint), 'maklér zmaže svoj obchod'; end $$;
+
+-- ---------------------------------------------------------------- iná kancelária nevidí nič
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-0000-0000-0000000000b1","role":"authenticated"}', false);
+do $$ begin
+  assert (select count(*) from obchody) = 0, 'iná kancelária nevidí obchody';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('id', current_setting('typek.o1'), 'stav', 'zruseny'))), 'iná kancelária neupraví';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('nehnutelnost_id', current_setting('typek.byt')))), 'iná kancelária nezaloží obchod k cudzej ponuke';
+end $$;
+reset role;
