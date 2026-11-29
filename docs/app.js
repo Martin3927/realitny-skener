@@ -4443,7 +4443,7 @@
       }).join("") + "</div>" : "") +
       (odkaz ? '<div class="odkaz-vsetci"><span class="odkaz-ikona" aria-hidden="true">📣</span><div class="odkaz-telo"><b>' + esc(odkaz.text) + "</b>" +
         (odkaz.autor && S.mById[odkaz.autor] ? "<small>" + esc(S.mById[odkaz.autor].meno) + "</small>" : "") + reakcieBar("odkaz:" + hashTextu(odkaz.text)) + "</div></div>" : "") +
-      ranoKartaHtml() + todoDomovHtml() + kalendarDomovHtml() + mojDen +
+      ranoKartaHtml() + todoDomovHtml() + obchodyDomovHtml() + kalendarDomovHtml() + mojDen +
       '<div class="dlazdice">' + dlazdice.map(function (d) {
         var upozorni = (d[0] === "chat" && neprec) || (d[0] === "zvon" && pripNove) || (d[0] === "odhady" && odhadyNove) || (d[0] === "poznamky" && pozPo);
         return '<button type="button" class="dlazdica' + (upozorni ? " upozorni" : "") + '" data-domov="' + d[0] + '">' +
@@ -4768,6 +4768,37 @@
     return (S.prip || []).filter(function (p) { return p.druh === "todo" && p.makler_id === S.me.id && !p.hotovo && !p.zrusena && new Date(p.cas).getTime() <= Date.now(); })
       .sort(function (a, b) { return String(b.cas).localeCompare(String(a.cas)); });
   }
+  // Prehľad: obchody, ktoré potrebujú pozornosť (termíny do 7 dní, lehota katastra, končiaca rezervácia, 14 dní bez pohybu)
+  function obchodyDomovHtml() {
+    if (!smieObchody()) return "";
+    if (!S.obchody) {
+      if (!S.obchDomovNac) { S.obchDomovNac = true; nacitajObchody().then(function () { if (S.tab === "domov") vykresliDomov(); }, function () {}); }
+      return "";
+    }
+    var R = [], t = Date.now();
+    S.obchody.filter(function (x) { return obchBezi(x) && obchSmiem(x); }).forEach(function (x) {
+      var kto = admin() && x.makler_id && x.makler_id !== S.me.id ? " · " + meno(x.makler_id) : "";
+      Object.keys(x.terminy || {}).forEach(function (k) {
+        var tm = x.terminy[k], c = tm && tm.cas ? new Date(tm.cas).getTime() : 0;
+        if (c && c > t - 3600e3 && c < t + 7 * 864e5) R.push({ p: 1, c: c, x: x, t: "📅 " + (k === "podpis_kz" ? "Podpis zmluvy" : "Odovzdanie") + " " + datum(tm.cas, true) + (tm.miesto ? " · " + tm.miesto : "") + " – " + x.nazov + kto });
+      });
+      var L = obchLehota(x);
+      if (L && !(x.kroky || {}).kataster) { var n = obchDniDo(L); if (n <= 3) R.push({ p: n < 0 ? 0 : 2, c: n, x: x, t: "⏳ " + (n < 0 ? "Lehota katastra uplynula " + datum(L) : n === 0 ? "Dnes uplýva lehota katastra" : "Kataster rozhodne do " + datum(L)) + " – " + x.nazov + kto }); }
+      if (x.rezervacna_do) { var r = obchDniDo(x.rezervacna_do); if (r <= 7) R.push({ p: r < 0 ? 0 : 2, c: r, x: x, t: "📝 Rezervačná dohoda " + (r < 0 ? "skončila " : r === 0 ? "končí dnes " : "končí ") + datum(x.rezervacna_do) + " – " + x.nazov + kto }); }
+      var u = Math.floor((t - new Date(x.upravene).getTime()) / 864e5);
+      if (u >= 14) R.push({ p: 3, c: -u, x: x, t: "💤 " + u + " dní bez pohybu – " + x.nazov + kto });
+    });
+    if (!R.length) return "";
+    R.sort(function (a, b) { return a.p - b.p || a.c - b.c; });
+    return '<div class="todo-domov obch-domov" role="region" aria-label="Obchody, ktoré potrebujú pozornosť"><div class="todo-domov-hl"><b>🤝 Obchody, ktoré potrebujú pozornosť' + (R.length > 1 ? " (" + R.length + ")" : "") + "</b></div>" +
+      R.slice(0, 6).map(function (r) {
+        return '<div class="todo-domov-r"><span class="todo-domov-t">' + esc(r.t) + '</span><button type="button" class="btn" data-obd-otvor="' + r.x.id + '">Otvoriť</button></div>';
+      }).join("") + (R.length > 6 ? '<p class="meta">…a ďalšie v Prebiehajúcich obchodoch</p>' : "") + "</div>";
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-obd-otvor]"); if (!b) return;
+    e.preventDefault(); otvorObchod(b.dataset.obdOtvor);
+  });
   function todoDomovHtml() {
     var L = todoUpozornenia(); if (!L.length || !smieTodo()) return "";
     return '<div class="todo-domov" role="region" aria-label="Úlohy od kolegov"><div class="todo-domov-hl"><b>👥 ' + "Nové v ToDo Liste" + (L.length > 1 ? " (" + L.length + ")" : "") + "</b>" +
@@ -10598,11 +10629,41 @@
   var OBCH_STAVY = [["dohoda", "Dohoda s kupujúcim"], ["rezervacia", "Rezervácia"], ["financovanie", "Financovanie"], ["zmluvy", "Kúpna zmluva"],
     ["kataster", "Kataster"], ["odovzdanie", "Odovzdanie"], ["dokonceny", "Úspešne uzavretý"], ["zruseny", "Zrušený"]];
   // odkliky krokov (migrácia 157) – poradie nie je povinné, odovzdanie môže byť aj pred rozhodnutím katastra
-  var OBCH_KROKY = [["navrh_kz", "Návrh kúpnej zmluvy"], ["podpis_kz", "Podpísaná kúpna zmluva"], ["kupna_cena", "Vyplatená kúpna cena"], ["vklad", "Podaný návrh na vklad"],
+  var OBCH_KROKY = [["aml", "AML overenie predávajúceho a kupujúceho"], ["navrh_kz", "Návrh kúpnej zmluvy"], ["podpis_kz", "Podpísaná kúpna zmluva"], ["kupna_cena", "Vyplatená kúpna cena"], ["vklad", "Podaný návrh na vklad"],
     ["kataster", "Rozhodnutie katastra"], ["odovzdanie", "Odovzdanie nehnuteľnosti"], ["recenzia", "Žiadosť o recenziu"]];
   var OBCH_KROKY_NAJOM = [["navrh_kz", "Návrh nájomnej zmluvy"], ["podpis_kz", "Podpísaná nájomná zmluva"], ["kupna_cena", "Zaplatená zábezpeka a nájom"],
     ["odovzdanie", "Odovzdanie nehnuteľnosti"], ["recenzia", "Žiadosť o recenziu"]];
-  function obchKroky(x) { return x.transakcia === "prenajom" ? OBCH_KROKY_NAJOM : OBCH_KROKY; }
+  // pri prenájme je AML povinné až od 10 000 € mesačného nájomného
+  function obchKroky(x) { return x.transakcia === "prenajom" ? (Number(x.cena) >= 10000 ? [OBCH_KROKY[0]] : []).concat(OBCH_KROKY_NAJOM) : OBCH_KROKY; }
+  function obchDen(iso) { var d = new Date(String(iso).slice(0, 10) + "T12:00:00"); d.setHours(0, 0, 0, 0); return d; }
+  function obchDniDo(iso) { var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((obchDen(iso) - t) / 864e5); }
+  // dátum, do ktorého má kataster rozhodnúť: 30 dní od podania, pri autorizovanej zmluve a elektronickom návrhu 20 dní
+  function obchLehota(x) {
+    var v = (x.kroky || {}).vklad; if (!v || x.transakcia === "prenajom") return null;
+    var d = obchDen(v); d.setDate(d.getDate() + (x.vklad_rychly ? 20 : 30));
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function obchDniText(n) { n = Math.abs(n); return n + (n === 1 ? " deň" : n >= 2 && n <= 4 ? " dni" : " dní"); }
+  function obchLokalnyCas(iso) { var d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+  var OBCH_TERMIN = { podpis_kz: "Podpis zmluvy", odovzdanie: "Odovzdanie nehnuteľnosti" };
+  function obchLehotaHtml(x, aktivne) {
+    var L = obchLehota(x); if (!L || (x.kroky || {}).kataster || !obchBezi(x)) return "";
+    var n = obchDniDo(L), stav = n > 0 ? "o " + obchDniText(n) : n === 0 ? "dnes" : "lehota uplynula pred " + obchDniText(n);
+    return '<div class="obch-lehota' + (n < 0 ? " zle" : n <= 3 ? " pozor" : "") + '"><span>⏳ <b>Kataster rozhodne do ' + esc(datum(L)) + "</b> (" + stav + ")</span>" +
+      (aktivne ? '<label class="obch-lehota-d"><span class="meta">Návrh podaný</span><input type="date" data-obch-vklad-datum value="' + esc(x.kroky.vklad) + '" max="' + esc(dnesIso()) + '"></label>' +
+        '<label class="toggle obch-lehota-r"><input type="checkbox" data-obch-vklad-rychly' + (x.vklad_rychly ? " checked" : "") + "> Autorizovaná zmluva + elektronický návrh (20 dní)</label>" :
+        '<span class="meta">návrh podaný ' + esc(datum(x.kroky.vklad)) + " · lehota " + (x.vklad_rychly ? "20" : "30") + " dní</span>") + "</div>";
+  }
+  function obchTerminFormHtml(x) {
+    var T = S.obchTermin; if (!T || T.id !== x.id) return "";
+    var tm = (x.terminy || {})[T.krok] || {};
+    return '<div class="obch-termin-form" data-obch-termin-form><b>📅 ' + esc(T.krok === "podpis_kz" ? "Podpis " + (x.transakcia === "prenajom" ? "nájomnej" : "kúpnej") + " zmluvy" : OBCH_TERMIN[T.krok]) + '</b>' +
+      '<label class="field"><span>Dátum a čas</span><input type="datetime-local" data-ot-cas value="' + esc(tm.cas ? obchLokalnyCas(tm.cas) : "") + '"></label>' +
+      '<label class="field"><span>Miesto</span><input type="text" data-ot-miesto maxlength="200" value="' + esc(tm.miesto || "") + '" placeholder="' + (T.krok === "podpis_kz" ? "napr. notár, advokát, banka" : "napr. adresa nehnuteľnosti") + '"></label>' +
+      '<div class="obch-termin-akcie"><button type="button" class="btn primary" data-ot-ulozit>Uložiť do kalendára</button>' +
+      (tm.cas ? '<button type="button" class="btn ghost zle-text" data-ot-zrusit>Zrušiť termín</button>' : "") + '<button type="button" class="btn ghost" data-ot-zavri>Zavrieť</button></div>' +
+      '<small class="meta">Termín sa zapíše do kalendára makléra obchodu a pripomenie sa deň vopred o 18:00 a ráno.</small></div>';
+  }
   function obchKrokyHtml(x, smiem) {
     var K = obchKroky(x), k = x.kroky || {}, bezi = obchBezi(x), hotove = K.filter(function (q) { return k[q[0]]; }).length;
     var aktivne = smiem && bezi;
@@ -10612,9 +10673,16 @@
         var d = k[q[0]], ext = "";
         if (aktivne && x.nehnutelnost_id && q[0] === "recenzia") ext = '<button type="button" class="linka obch-krok-ext" data-obch-recenzia="' + x.nehnutelnost_id + '">⭐ pripraviť správu</button>';
         if (aktivne && x.nehnutelnost_id && q[0] === "odovzdanie") ext = '<button type="button" class="linka obch-krok-ext" data-obch-protokol="' + x.nehnutelnost_id + '">📋 protokol</button>';
+        if (OBCH_TERMIN[q[0]]) {
+          var tm = (x.terminy || {})[q[0]];
+          if (tm && tm.cas) ext = (aktivne ? '<button type="button" class="linka obch-krok-ext obch-termin-cip" data-obch-termin="' + q[0] + '">' : '<span class="obch-krok-ext obch-termin-cip">') +
+            "📅 " + esc(datum(tm.cas, true)) + (tm.miesto ? " · " + esc(tm.miesto) : "") + (aktivne ? "</button>" : "</span>") + ext;
+          else if (aktivne && !d) ext = '<button type="button" class="linka obch-krok-ext" data-obch-termin="' + q[0] + '">📅 termín</button>' + ext;
+        }
         var obsah = '<span class="obch-krok-box" aria-hidden="true">' + (d ? "✓" : "") + '</span><span class="obch-krok-t">' + q[1] + (d ? ' <small class="meta">' + datumKr(d) + "</small>" : "") + "</span>";
         return '<div class="obch-krok' + (d ? " hotovo" : "") + '">' + (aktivne ? '<button type="button" class="obch-krok-btn" data-obch-krok="' + q[0] + '" aria-pressed="' + !!d + '">' + obsah + "</button>" : '<span class="obch-krok-btn">' + obsah + "</span>") + ext + "</div>";
       }).join("") +
+      obchTerminFormHtml(x) + obchLehotaHtml(x, aktivne) +
       (bezi ? (smiem ? '<button type="button" class="btn ' + (hotove === K.length ? "primary" : "") + ' obch-uzavriet" data-obch-uzavriet="' + x.id + '">🏁 Obchod úspešne uzavretý</button>' : "") :
         x.stav === "dokonceny" ? '<div class="obch-uzavrety">🏁 Úspešne uzavretý' + (x.uzavrete ? " " + datum(x.uzavrete) : "") + "</div>" : "") + "</div></div>";
   }
@@ -10759,6 +10827,42 @@
         } catch (err) { toast(chybaText(err), true); b.disabled = false; }
       };
     });
+    // termín do kalendára
+    function obchPoZmene(x, r) { var i = S.obchody.indexOf(x); if (i >= 0 && r) S.obchody[i] = r; if (maSekciu("kalendar")) nacitajUdalosti().catch(function () {}); }
+    el.querySelectorAll("[data-obch-termin]").forEach(function (b) {
+      b.onclick = function () {
+        var id = Number(b.closest("[data-obch-kroky]").dataset.obchKroky);
+        S.obchTermin = S.obchTermin && S.obchTermin.id === id && S.obchTermin.krok === b.dataset.obchTermin ? null : { id: id, krok: b.dataset.obchTermin };
+        vykresliObchody(); var f = $("[data-obch-termin-form] [data-ot-cas]"); if (f) { f.closest("[data-obch-termin-form]").scrollIntoView({ block: "nearest" }); f.focus(); }
+      };
+    });
+    var tf = el.querySelector("[data-obch-termin-form]");
+    if (tf) {
+      var tx = najdi(S.obchTermin.id);
+      tf.querySelector("[data-ot-zavri]").onclick = function () { S.obchTermin = null; vykresliObchody(); };
+      tf.querySelector("[data-ot-ulozit]").onclick = async function () {
+        var c = tf.querySelector("[data-ot-cas]").value; if (!c) return toast("Zadaj dátum a čas.", true);
+        this.disabled = true;
+        try { var r = await rpc("obchod_termin", { p_id: tx.id, p_krok: S.obchTermin.krok, p_cas: new Date(c).toISOString(), p_miesto: tf.querySelector("[data-ot-miesto]").value });
+          obchPoZmene(tx, r); S.obchTermin = null; toast("📅 Termín je v kalendári – pripomeniem ho deň vopred aj ráno."); vykresliObchody(); }
+        catch (err) { toast(chybaText(err), true); this.disabled = false; }
+      };
+      var tz = tf.querySelector("[data-ot-zrusit]");
+      if (tz) tz.onclick = async function () {
+        if (!confirm2("Zrušiť termín aj v kalendári?")) return;
+        try { var r = await rpc("obchod_termin", { p_id: tx.id, p_krok: S.obchTermin.krok, p_cas: null, p_miesto: null }); obchPoZmene(tx, r); S.obchTermin = null; toast("Termín je zrušený."); vykresliObchody(); }
+        catch (err) { toast(chybaText(err), true); }
+      };
+    }
+    // lehota katastra: dátum podania a 20 / 30 dní
+    function ulozVklad(box) {
+      var x = najdi(box.closest("[data-obch-kroky]").dataset.obchKroky), d = box.querySelector("[data-obch-vklad-datum]"), rch = box.querySelector("[data-obch-vklad-rychly]");
+      if (!d.value) return toast("Zadaj dátum podania návrhu.", true);
+      rpc("obchod_vklad", { p_id: x.id, p_datum: d.value, p_rychly: rch.checked }).then(function (r) {
+        obchPoZmene(x, r); toast("⏳ Kataster rozhodne do " + datum(obchLehota(r)) + "."); vykresliObchody();
+      }, function (err) { toast(chybaText(err), true); vykresliObchody(); });
+    }
+    el.querySelectorAll(".obch-lehota [data-obch-vklad-datum], .obch-lehota [data-obch-vklad-rychly]").forEach(function (i) { i.onchange = function () { ulozVklad(i.closest(".obch-lehota")); }; });
     el.querySelectorAll("[data-obch-uzavriet]").forEach(function (b) {
       b.onclick = async function () {
         var x = najdi(b.dataset.obchUzavriet), chyba = obchKroky(x).filter(function (q) { return !(x.kroky || {})[q[0]]; }).map(function (q) { return q[1]; });
@@ -11000,7 +11104,7 @@
       vyber("transakcia", "Predaj / prenájom", [["predaj", "Predaj"], ["prenajom", "Prenájom"]]) +
       vyber("stav", "Stav obchodu", OBCH_STAVY) + "</div>" +
       '<div class="obch-zrusenie"' + (x.stav === "zruseny" ? "" : " hidden") + '><div class="form-grid">' + vyber("dovod_zrusenia", "Dôvod zrušenia", OBCH_DOVOD) + "</div></div>" +
-      '<p class="meta obch-pon-info">✅ Kroky (zmluva, kúpna cena, vklad, kataster, odovzdanie, recenzia) odklikáš priamo na karte obchodu – stav sa podľa nich posúva sám.</p>' +
+      '<p class="meta obch-pon-info">✅ Kroky (AML, zmluva, kúpna cena, vklad, kataster, odovzdanie, recenzia), termíny do kalendára a lehotu katastra nastavuješ priamo na karte obchodu – stav sa podľa nich posúva sám.</p>' +
       '<p class="meta obch-pon-info">ℹ️ Stav ponuky sa mení s obchodom: od rezervácie je ponuka rezervovaná, dokončený obchod ju označí ako predanú, zrušený ju vráti medzi aktívne.</p>' +
       '<h4>Predávajúci <small class="meta">preberá sa z ponuky, dá sa upraviť</small></h4>' +
       '<div class="form-grid">' + pole("predavajuci_meno", "Meno", "text", ' maxlength="200"') + pole("predavajuci_telefon", "Telefón", "tel", ' maxlength="60"') + pole("predavajuci_email", "E-mail", "email", ' maxlength="160"') + "</div>" +

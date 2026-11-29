@@ -1,4 +1,5 @@
 import os, subprocess
+from datetime import date, datetime, timedelta
 from playwright.sync_api import sync_playwright
 # Prebiehajúce obchody: Jana založí obchod z detailu ponuky (predávajúci a provízia sa preberú z ponuky), doplní kupujúceho,
 # rezervačnú dohodu a financovanie; administrátor vidí všetky a sprístupní obchod Petrovi, ktorý ho len číta; mobil.
@@ -115,15 +116,41 @@ with sync_playwright() as p:
     pj.click('#f-obch [data-of="spat"]'); pj.wait_for_selector(".obch-box")
     # odkliky krokov na karte
     karta=lambda t: pj.locator(".obch-r", has_text=t)
-    check("na karte je 7 krokov a tlačidlo uzavretia", karta("Byt Obchodný").locator("[data-obch-krok]").count() == 7 and karta("Byt Obchodný").locator("[data-obch-uzavriet]").count() == 1)
+    check("na karte je 8 krokov (aj AML) a tlačidlo uzavretia", karta("Byt Obchodný").locator("[data-obch-krok]").count() == 8 and karta("Byt Obchodný").locator("[data-obch-uzavriet]").count() == 1)
     karta("Byt Obchodný").locator('[data-obch-krok="navrh_kz"]').click(); pj.wait_for_timeout(1500)
     check("odklik návrhu kúpnej zmluvy posunie stav na Kúpna zmluva", sql("select stav || '|' || (kroky ? 'navrh_kz') from obchody where nazov = 'Byt Obchodný'") == "zmluvy|true")
     karta("Byt Obchodný").locator('[data-obch-krok="odovzdanie"]').click(); pj.wait_for_timeout(1500)
     check("odovzdanie pred rozhodnutím katastra stav neposunie", sql("select stav || '|' || (kroky ? 'odovzdanie') from obchody where nazov = 'Byt Obchodný'") == "zmluvy|true")
     karta("Byt Obchodný").locator('[data-obch-krok="vklad"]').click(); pj.wait_for_timeout(1500)
-    check("návrh na vklad → Kataster, na karte 3 z 7", sql("select stav from obchody where nazov = 'Byt Obchodný'") == "kataster" and "3 z 7" in karta("Byt Obchodný").inner_text())
+    check("návrh na vklad → Kataster, na karte 3 z 8", sql("select stav from obchody where nazov = 'Byt Obchodný'") == "kataster" and "3 z 8" in karta("Byt Obchodný").inner_text())
+    dm=lambda d: "%d. %d." % (d.day, d.month)
+    lh=lambda: karta("Byt Obchodný").locator(".obch-lehota")
+    check("lehota katastra 30 dní od podania", lh().count() == 1 and dm(date.today() + timedelta(days=30)) in lh().inner_text() and "o 30 dní" in lh().inner_text())
+    lh().locator("[data-obch-vklad-rychly]").check(); pj.wait_for_timeout(1500)
+    check("autorizovaná zmluva + elektronicky → 20 dní", sql("select vklad_rychly from obchody where nazov = 'Byt Obchodný'") == "t" and dm(date.today() + timedelta(days=20)) in lh().inner_text())
+    lh().locator("[data-obch-vklad-datum]").fill((date.today() - timedelta(days=25)).isoformat()); lh().locator("[data-obch-vklad-datum]").dispatch_event("change"); pj.wait_for_timeout(1500)
+    check("podané pred 25 dňami → lehota uplynula pred 5 dní", "lehota uplynula pred 5 dní" in lh().inner_text() and "zle" in (lh().get_attribute("class") or ""))
+    # termín podpisu zmluvy do kalendára
+    karta("Byt Obchodný").locator('[data-obch-termin="podpis_kz"]').click(); pj.wait_for_selector("[data-obch-termin-form]")
+    kedy=(datetime.now() + timedelta(days=2)).replace(hour=10, minute=0, second=0, microsecond=0)
+    pj.fill("[data-obch-termin-form] [data-ot-cas]", kedy.strftime("%Y-%m-%dT%H:%M")); pj.fill("[data-obch-termin-form] [data-ot-miesto]", "Notár Novák")
+    pj.click("[data-obch-termin-form] [data-ot-ulozit]"); pj.wait_for_timeout(1500)
+    check("termín podpisu je v kalendári makléra", sql("select typ || '|' || miesto || '|' || (makler_id = '%s') from udalosti where nazov like '✍️ Podpis kúpnej zmluvy – Byt Obchodný'" % JANA) == "podpis|Notár Novák|true")
+    check("pripomienky termínu (deň vopred, ráno)", sql("select count(*) from pripomienky where druh = 'udalost' and udalost_id = (select id from udalosti where nazov like '✍️ Podpis%%')") == "2")
+    check("termín na karte pri kroku", "Notár Novák" in karta("Byt Obchodný").inner_text() and pj.locator("[data-obch-termin-form]").count() == 0)
+    karta("Byt Obchodný").locator('[data-obch-krok="aml"]').click(); pj.wait_for_timeout(1200)
+    check("AML odkliknuté, stav sa nemení", sql("select stav || '|' || (kroky ? 'aml') from obchody where nazov = 'Byt Obchodný'") == "kataster|true")
+    karta("Byt Obchodný").screenshot(path=SH+"obchody_lehota.png")
+    # Prehľad: obchody, ktoré potrebujú pozornosť
+    pj.goto(URL+"#domov"); pj.wait_for_selector(".obch-domov", timeout=10000)
+    tdm=pj.inner_text(".obch-domov")
+    check("Prehľad: lehota katastra a termín podpisu", "Lehota katastra uplynula" in tdm and "Podpis zmluvy" in tdm and "Byt Obchodný" in tdm)
+    pj.screenshot(path=SH+"obchody_prehlad.png")
+    pj.locator(".obch-domov [data-obd-otvor]").first.click(); pj.wait_for_selector("#f-obch", timeout=8000)
+    check("z Prehľadu sa otvorí obchod", pj.input_value('#f-obch [name="nazov"]') == "Byt Obchodný")
+    pj.click('#f-obch [data-of="spat"]'); pj.wait_for_selector(".obch-r", timeout=8000)
     karta("Byt Obchodný").locator('[data-obch-krok="vklad"]').click(); pj.wait_for_timeout(1500)
-    check("odkliknutie späť – krok zmizne, stav ostane", sql("select stav || '|' || (kroky ? 'vklad') from obchody where nazov = 'Byt Obchodný'") == "kataster|false")
+    check("odkliknutie späť – krok zmizne, stav ostane, lehota zmizne", sql("select stav || '|' || (kroky ? 'vklad') from obchody where nazov = 'Byt Obchodný'") == "kataster|false" and lh().count() == 0)
     check("pri ponuke odkaz na protokol a recenziu", karta("Byt Obchodný").locator("[data-obch-protokol]").count() == 1 and karta("Byt Obchodný").locator("[data-obch-recenzia]").count() == 1)
     karta("Byt Obchodný").screenshot(path=SH+"obchody_kroky.png")
     karta("Byt Obchodný").locator("[data-obch-recenzia]").click(); pj.wait_for_selector("#pd-recenzia", timeout=8000)
@@ -133,7 +160,7 @@ with sync_playwright() as p:
     sql("""insert into obchody (kancelaria_id, makler_id, nazov, stav, kroky) values (1, '%s', 'Chata na uzavretie', 'odovzdanie',
            '{"navrh_kz":"2026-11-20","podpis_kz":"2026-11-21","kupna_cena":"2026-11-22","vklad":"2026-11-23","kataster":"2026-11-25","odovzdanie":"2026-11-26"}')""" % JANA)
     pj.reload(); pj.wait_for_selector(".obch-r", timeout=15000)
-    check("chýba len recenzia: 6 z 7", "6 z 7" in karta("Chata na uzavretie").inner_text())
+    check("chýba AML a recenzia: 6 z 8", "6 z 8" in karta("Chata na uzavretie").inner_text())
     karta("Chata na uzavretie").locator("[data-obch-uzavriet]").click(); pj.wait_for_timeout(2000)
     check("obchod je úspešne uzavretý", sql("select stav from obchody where nazov = 'Chata na uzavretie'") == "dokonceny" and "Úspešne uzavretý" in pj.inner_text(".obch-zoz"))
     check("kolegovia sa dozvedia v tímovom chate", sql("select text from spravy where kluc like 'obchod:%%' and text like '%%Chata na uzavretie%%'").startswith("🎉 Jana úspešne uzavrela obchod: Chata na uzavretie!"))

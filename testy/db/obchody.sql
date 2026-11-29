@@ -324,3 +324,79 @@ begin
   assert r->>'stav' = 'odovzdanie', 'prenájom: odovzdanie → Odovzdanie';
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------- termíny, lehota katastra, AML (migrácia 158)
+select set_config('request.jwt.claims', '', false);
+delete from pripomienky where druh = 'obchod';
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ declare v bigint; r jsonb; u udalosti;
+begin
+  v := ulozit_obchod('{"nazov":"Byt s lehotou","kupujuci_meno":"Eva"}');
+  perform set_config('typek.o8', v::text, false);
+  r := obchod_krok(v, 'aml', true);
+  assert r->'kroky' ? 'aml' and r->>'stav' = 'dohoda', 'AML odkliknuté, stav sa neposunie';
+  assert not pg_temp.pokus_prejde(format('select obchod_vklad(%s, current_date, false)', v)), 'lehota až po odkliknutí vkladu';
+  perform obchod_krok(v, 'vklad', true);
+  r := obchod_vklad(v, current_date - 30, false);
+  assert r->'kroky'->>'vklad' = to_char(current_date - 30, 'YYYY-MM-DD') and not (r->>'vklad_rychly')::boolean, 'dátum podania a 30 dní';
+  -- termín podpisu: udalosť v kalendári makléra s pripomienkami
+  r := obchod_termin(v, 'podpis_kz', date_trunc('hour', now()) + interval '2 days', 'Notár Novák');
+  select * into u from udalosti where id = (r->'terminy'->'podpis_kz'->>'udalost_id')::bigint;
+  assert u.makler_id = '22222222-2222-2222-2222-222222222222' and u.typ = 'podpis' and u.miesto = 'Notár Novák' and u.nazov like '✍️ Podpis kúpnej zmluvy – Byt s lehotou', 'udalosť v kalendári: ' || coalesce(u.nazov, '-');
+  assert (select count(*) from pripomienky where udalost_id = u.id and zrusena is null) = 2, 'pripomenie sa deň vopred aj ráno';
+  -- presun termínu upraví tú istú udalosť
+  r := obchod_termin(v, 'podpis_kz', date_trunc('hour', now()) + interval '3 days', 'Notár Novák');
+  assert (r->'terminy'->'podpis_kz'->>'udalost_id')::bigint = u.id, 'tá istá udalosť';
+  assert (select zaciatok from udalosti where id = u.id) = date_trunc('hour', now()) + interval '3 days', 'presunutý čas';
+  assert not pg_temp.pokus_prejde(format('select obchod_termin(%s, %L, now() + interval ''1 day'', null)', v, 'vklad')), 'termín len pri podpise a odovzdaní';
+  r := obchod_termin(v, 'odovzdanie', date_trunc('hour', now()) + interval '5 days', null);
+  perform set_config('typek.u_odovzd', r->'terminy'->'odovzdanie'->>'udalost_id', false);
+  -- zrušenie termínu podpisu
+  r := obchod_termin(v, 'podpis_kz', null, null);
+  assert not (r->'terminy' ? 'podpis_kz'), 'termín zrušený';
+  assert not exists (select 1 from udalosti where id = u.id), 'zrušenú udalosť maklér v kalendári už nevidí';
+  perform set_config('typek.u_podpis', u.id::text, false);
+end $$;
+reset role;
+do $$ begin assert (select zrusene from udalosti where id = current_setting('typek.u_podpis')::bigint) is not null, 'udalosť zrušená aj v kalendári'; end $$;
+set role authenticated;
+-- administrátor zadá termín za Janu → udalosť je Janina, administrátor účastník
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', false);
+do $$ declare r jsonb; u udalosti;
+begin
+  r := obchod_termin(current_setting('typek.o8')::bigint, 'podpis_kz', date_trunc('hour', now()) + interval '4 days', null);
+  select * into u from udalosti where id = (r->'terminy'->'podpis_kz'->>'udalost_id')::bigint;
+  assert u.makler_id = '22222222-2222-2222-2222-222222222222' and u.ucastnici = array['11111111-1111-1111-1111-111111111111']::uuid[], 'udalosť makléra, admin účastník';
+end $$;
+reset role;
+-- lehota katastra: dnes uplýva (30 dní)
+do $$ begin
+  perform upozornit_na_obchody();
+  assert exists (select 1 from pripomienky where obchod_id = current_setting('typek.o8')::bigint and poznamka like 'Dnes uplýva lehota katastra%'), 'dnes uplýva lehota';
+end $$;
+-- autorizovaná zmluva + elektronicky = 20 dní; podané pred 23 dňami → 3 dni po lehote
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+select obchod_vklad(current_setting('typek.o8')::bigint, current_date - 23, true);
+reset role;
+do $$ begin
+  assert not exists (select 1 from pripomienky where obchod_id = current_setting('typek.o8')::bigint and poznamka like '%lehota katastra%' and zrusena is null), 'zmena dátumu zruší staré pripomienky lehoty';
+  perform upozornit_na_obchody();
+  assert exists (select 1 from pripomienky where obchod_id = current_setting('typek.o8')::bigint and poznamka like 'Uplynula lehota katastra (%, pred 3 dni)%' and zrusena is null), 'uplynula pred 3 dňami (20-dňová lehota)';
+end $$;
+-- po odkliknutí rozhodnutia katastra sa už nepripomína
+update obchody set kroky = kroky || '{"kataster":"2026-11-29"}' where id = current_setting('typek.o8')::bigint;
+delete from pripomienky where obchod_id = current_setting('typek.o8')::bigint;
+do $$ begin
+  perform upozornit_na_obchody();
+  assert not exists (select 1 from pripomienky where obchod_id = current_setting('typek.o8')::bigint), 'po rozhodnutí katastra nič';
+end $$;
+-- zrušený obchod zruší budúce termíny v kalendári
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+select ulozit_obchod(jsonb_build_object('id', current_setting('typek.o8'), 'stav', 'zruseny', 'dovod_zrusenia', 'kupujuci'));
+reset role;
+do $$ begin
+  assert (select zrusene from udalosti where id = current_setting('typek.u_odovzd')::bigint) is not null, 'termín odovzdania zrušený';
+end $$;

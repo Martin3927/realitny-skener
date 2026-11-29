@@ -1749,6 +1749,16 @@ button.obch-krok-btn:focus-visible { outline: 2px solid var(--gold-strong); outl
 .obch-krok-ext { font-size: 12.5px }
 .obch-uzavriet { grid-column: 1 / -1; justify-self: start; margin-top: 2px }
 .obch-uzavrety { grid-column: 1 / -1; font-weight: 700; color: var(--good) }
+.obch-termin-cip { font-weight: 600 }
+.obch-lehota { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 14px }
+.obch-lehota.pozor { border-color: var(--gold-strong); background: var(--gold-soft) }
+.obch-lehota.zle { border-color: var(--bad); background: var(--bad-soft) }
+.obch-lehota.zle b { color: var(--bad) }
+.obch-lehota-d { display: inline-flex; align-items: center; gap: 6px }
+.obch-lehota-d input { min-height: 34px; padding: 4px 8px }
+.obch-termin-form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--gold-strong) }
+.obch-termin-form > b, .obch-termin-form > small, .obch-termin-akcie { grid-column: 1 / -1 }
+.obch-termin-akcie { display: flex; flex-wrap: wrap; gap: 6px }
 .obch-pon-info { margin: 8px 0 0; font-size: 12.5px }
 .obch-stat .pd-hlava .btn:last-child { margin-left: auto }
 .obch-stat-dva { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 24px }
