@@ -10740,11 +10740,15 @@
     ["odovzdanie", "Odovzdanie nehnuteľnosti"], ["recenzia", "Žiadosť o recenziu"]];
   // pri prenájme je AML povinné až od 10 000 € mesačného nájomného
   function obchKroky(x) { return x.transakcia === "prenajom" ? (Number(x.cena) >= 10000 ? [OBCH_KROKY[0]] : []).concat(OBCH_KROKY_NAJOM) : OBCH_KROKY; }
-  // postup obchodu v percentách = odkliknuté kroky zo všetkých; úspešne uzavretý obchod je vždy 100 %
+  // postup obchodu v percentách zo všetkého: prejdené fázy (6) + podpísané dohody (sprostredkovanie, rezervačná) + odkliknuté kroky;
+  // úspešne uzavretý obchod je vždy 100 %
   function obchPostup(x) {
     var K = obchKroky(x), k = x.kroky || {}, hotove = K.filter(function (q) { return k[q[0]]; }).length;
     var dalsi = K.find(function (q) { return !k[q[0]]; });
-    return { hotove: hotove, spolu: K.length, pct: x.stav === "dokonceny" ? 100 : K.length ? Math.round(hotove / K.length * 100) : 0, dalsi: dalsi ? dalsi[1] : "" };
+    var fi = OBCH_STAVY.findIndex(function (s) { return s[0] === x.stav; }), fazy = x.stav === "dokonceny" ? 6 : Math.max(0, Math.min(6, fi));
+    var dohody = (x.sprostredkovanie ? 1 : 0) + (x.rezervacna ? 1 : 0), spolu = 6 + 2 + K.length;
+    return { hotove: hotove, spolu: K.length, fazy: fazy, dohody: dohody, dalsi: dalsi ? dalsi[1] : "",
+      pct: x.stav === "dokonceny" ? 100 : Math.min(99, Math.round((fazy + dohody + hotove) / spolu * 100)) };
   }
   function obchKruhHtml(pct, velky) {
     var o = 113.1;
@@ -10761,7 +10765,8 @@
   function obchDalsiHtml(x) {
     if (!obchBezi(x)) return "";
     var P = obchPostup(x);
-    return '<div class="obch-dalsi">' + (P.dalsi ? '<span class="meta">Ďalší krok</span> <b>' + esc(P.dalsi) + "</b>" : "<b>Všetky kroky sú hotové</b> <span class=\"meta\">– obchod môžeš uzavrieť</span>") + "</div>";
+    return '<div class="obch-dalsi-roz meta" title="Percentá sa rátajú zo všetkého: prejdené fázy, podpísané dohody a odkliknuté kroky">fázy ' + P.fazy + "/6 · dohody " + P.dohody + "/2 · kroky " + P.hotove + "/" + P.spolu + "</div>" +
+      '<div class="obch-dalsi">' + (P.dalsi ? '<span class="meta">Ďalší krok</span> <b>' + esc(P.dalsi) + "</b>" : "<b>Všetky kroky sú hotové</b> <span class=\"meta\">– obchod môžeš uzavrieť</span>") + "</div>";
   }
   function obchDen(iso) { var d = new Date(String(iso).slice(0, 10) + "T12:00:00"); d.setHours(0, 0, 0, 0); return d; }
   function obchDniDo(iso) { var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((obchDen(iso) - t) / 864e5); }
