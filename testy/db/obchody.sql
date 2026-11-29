@@ -144,3 +144,78 @@ begin
   assert (select transakcia from obchody where id = current_setting('typek.o1')::bigint) = 'predaj', 'predaj ostáva predajom';
 end $$;
 reset role;
+
+-- ---------------------------------------------------------------- rozšírenie (migrácia 155)
+select set_config('request.jwt.claims', '', false);
+insert into nehnutelnosti (makler_id, nazov, stav, transakcia, kategoria, typ, cena, obec, okres, historia_cien) values
+  ('22222222-2222-2222-2222-222222222222', 'Dom so záhradou', 'aktivne', 'predaj', 'domy', 'Rodinný dom', 250000, 'Levoča', 'Levoča', '[]');
+select set_config('typek.dom2', (select id::text from nehnutelnosti where nazov = 'Dom so záhradou'), false);
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ declare v bigint; n bigint := current_setting('typek.dom2')::bigint;
+begin
+  v := ulozit_obchod(jsonb_build_object('nehnutelnost_id', n, 'zdroj', 'web', 'cena', '240000'));
+  perform set_config('typek.o5', v::text, false);
+  assert (select cena_ponuky from obchody where id = v) = 250000, 'ponuková cena sa zapíše z ponuky';
+  assert (select zdroj from obchody where id = v) = 'web', 'zdroj kupujúceho';
+  assert (select stav from nehnutelnosti where id = n) = 'aktivne', 'pri dohode ponuka ostáva aktívna';
+  assert not pg_temp.pokus_prejde(format('select ulozit_obchod(%L)', jsonb_build_object('id', v, 'zdroj', 'nezmysel'))), 'neznámy zdroj';
+  perform ulozit_obchod(jsonb_build_object('id', v, 'stav', 'rezervacia', 'rezervacna', true, 'rezervacna_do', (current_date + 3)::text,
+    'sprostredkovanie', true, 'sprostredkovanie_do', (current_date + 14)::text));
+  assert (select stav from nehnutelnosti where id = n) = 'rezervovane', 'rezervácia → ponuka rezervovaná';
+  -- zrušenie s dôvodom vráti ponuku medzi aktívne
+  perform ulozit_obchod(jsonb_build_object('id', v, 'stav', 'zruseny', 'dovod_zrusenia', 'uver'));
+  assert (select stav from nehnutelnosti where id = n) = 'aktivne', 'zrušený → ponuka znova aktívna';
+  assert (select dovod_zrusenia from obchody where id = v) = 'uver', 'dôvod zrušenia uložený';
+  perform ulozit_obchod(jsonb_build_object('id', v, 'stav', 'rezervacia'));
+  assert (select dovod_zrusenia from obchody where id = v) is null, 'obnovený obchod nemá dôvod zrušenia';
+  assert (select stav from nehnutelnosti where id = n) = 'rezervovane', 'obnovený → znova rezervovaná';
+end $$;
+reset role;
+-- pripomienky končiacich dohôd
+do $$ declare v bigint := current_setting('typek.o5')::bigint; k int;
+begin
+  k := upozornit_na_obchody();
+  assert (select count(*) from pripomienky where obchod_id = v and druh = 'obchod') = 2, 'rezervačná (o 3 dni) aj sprostredkovanie (o 14 dní)';
+  assert exists (select 1 from pripomienky where obchod_id = v and poznamka like 'Rezervačná dohoda končí o 3 dni%' and makler_id = '22222222-2222-2222-2222-222222222222'), 'text a maklér';
+  perform upozornit_na_obchody();
+  assert (select count(*) from pripomienky where obchod_id = v and druh = 'obchod') = 2, 'v ten istý deň druhýkrát nie';
+end $$;
+-- sprostredkovanie, ktoré pripomína už zmluva pri ponuke, sa nepripomína dvakrát
+update obchody set sprostredkovanie_do = current_date + 3, rezervacna_do = null where id = current_setting('typek.o5')::bigint;
+insert into nehnutelnosti_interne (nehnutelnost_id, zmluva, zmluva_do) values (current_setting('typek.dom2')::bigint, true, current_date + 3)
+  on conflict (nehnutelnost_id) do update set zmluva = true, zmluva_do = excluded.zmluva_do;
+do $$ begin
+  perform upozornit_na_obchody();
+  assert (select count(*) from pripomienky where obchod_id = current_setting('typek.o5')::bigint) = 2, 'bez duplicity so zmluvou pri ponuke';
+end $$;
+-- dokončenie: ponuka predaná, otvorené pripomienky obchodu zmiznú
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+select ulozit_obchod(jsonb_build_object('id', current_setting('typek.o5'), 'stav', 'dokonceny'));
+reset role;
+do $$ begin
+  assert (select stav from nehnutelnosti where id = current_setting('typek.dom2')::bigint) = 'predane', 'dokončený → ponuka predaná';
+  assert not exists (select 1 from pripomienky where obchod_id = current_setting('typek.o5')::bigint and zrusena is null and hotovo is null), 'pripomienky ukončeného obchodu zmizli';
+end $$;
+
+-- ciele: nastaví len administrátor, maklér vidí svoj
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ begin
+  assert not pg_temp.pokus_prejde($q$select ulozit_ciele(2026, '[{"makler_id":"22222222-2222-2222-2222-222222222222","provizia":"999999"}]')$q$), 'maklér si cieľ nenastaví';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', false);
+select ulozit_ciele(2026, '[{"makler_id":"22222222-2222-2222-2222-222222222222","provizia":"40000","obchody":"12"},{"makler_id":"33333333-3333-3333-3333-333333333333","provizia":"30000"}]');
+do $$ begin
+  assert (select count(*) from obchody_ciele) = 2, 'administrátor vidí ciele všetkých';
+  assert not pg_temp.pokus_prejde($q$select ulozit_ciele(2026, '[{"makler_id":"bbbbbbbb-0000-0000-0000-0000000000b1","provizia":"1"}]')$q$), 'cieľ makléra inej kancelárie';
+end $$;
+select ulozit_ciele(2026, '[{"makler_id":"33333333-3333-3333-3333-333333333333","provizia":"","obchody":""}]');
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ begin
+  assert (select count(*) from obchody_ciele) = 1 and (select provizia from obchody_ciele) = 40000 and (select obchody from obchody_ciele) = 12, 'maklér vidí len svoj cieľ (Petrov zmazaný)';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-0000-0000-0000000000b1","role":"authenticated"}', false);
+do $$ begin assert (select count(*) from obchody_ciele) = 0, 'iná kancelária nevidí ciele'; end $$;
+reset role;

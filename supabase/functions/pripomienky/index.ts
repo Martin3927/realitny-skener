@@ -69,6 +69,7 @@ const DRUH: Record<string, [string, string]> = {
   uvolnenie: ["🔓", "Inzerát sa uvoľnil"],
   cena: ["📉", "Znížená cena"],
   zmluva: ["📝", "Končí zmluva"],
+  obchod: ["🤝", "Prebiehajúci obchod"],
   zhoda: ["🎯", "Ponuka pre vášho klienta"],
   obhliadka: ["🗝️", "Obhliadka"],
   web: ["💬", "Kontakt z vášho webu"],
