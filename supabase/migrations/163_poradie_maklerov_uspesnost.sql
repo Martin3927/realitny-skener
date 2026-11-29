@@ -1,4 +1,4 @@
--- 162: poradie maklérov (určuje administrátor, platí v zoznamoch v Týpkovi aj na webe kancelárie) a úspešnosť makléra vo Výkone
+-- 163: poradie maklérov (určuje administrátor, platí v zoznamoch v Týpkovi aj na webe kancelárie) a úspešnosť makléra vo Výkone
 alter table public.makleri add column if not exists poradie integer;
 comment on column public.makleri.poradie is 'Poradie makléra v zoznamoch (menšie = vyššie); null = na konci podľa mena. Nastavuje administrátor v Makléroch.';
 
