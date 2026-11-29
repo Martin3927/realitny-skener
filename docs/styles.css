@@ -430,6 +430,28 @@ a.tel:hover { color: var(--gold) }
 .vm-hl > div.ma b { color: var(--good) }
 .vm-hl > .vm-zisk.ma { background: var(--good-soft) }
 .vm-hl > .vm-zisk.ma small { color: var(--good); font-weight: 600 }
+.vm-usp { margin-top: 8px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px }
+.vm-usp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
+.vm-usp-h span { font-size: 13px; font-weight: 600 }
+.vm-usp-h b { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums }
+.vm-usp.ma .vm-usp-h b { color: var(--good) }
+.vm-usp-pruh { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 8px 0 6px }
+.vm-usp-pruh i { display: block; height: 100%; border-radius: 999px; background: var(--good); transition: width .5s ease }
+.vm-usp small { display: block; color: var(--muted); font-size: 12px }
+/* makléri – ukladanie poradia */
+.mk-riadok.mk-por { grid-template-columns: 28px auto minmax(0, 1fr) auto; cursor: default }
+.mk-riadok.mk-por:hover { border-color: var(--line); box-shadow: none }
+.mk-riadok.mk-por:active { transform: none }
+.mk-por-c { font-family: var(--display); font-weight: 800; color: var(--muted); text-align: right }
+.mk-por-sipky { display: inline-flex; gap: 6px }
+.mk-por-sipky .btn { min-width: 44px; min-height: 40px; padding: 0 10px }
+.mk-por-info { margin: 0 0 10px }
+@media (max-width: 640px) {
+  .mk-riadok.mk-por { grid-template-columns: 22px auto minmax(0, 1fr) auto; gap: 8px; padding-left: 10px; padding-right: 10px }
+  .mk-riadok.mk-por .mk-r-meno b { white-space: normal }
+  .mk-por-sipky { gap: 4px }
+  .mk-por-sipky .btn { min-width: 40px }
+}
 .vm-nadpis { margin: 14px 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700 }
 .vm-cisla { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px }
 .vm-c b { display: block; font-size: 17px; line-height: 1.2; font-variant-numeric: tabular-nums }

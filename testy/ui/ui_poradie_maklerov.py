@@ -1,0 +1,57 @@
+import os
+import subprocess
+from playwright.sync_api import sync_playwright
+def sql(q): return subprocess.run(["psql","-h","127.0.0.1","-p","54322","-U","postgres","-d","typek","-tAqc",q],capture_output=True,text=True).stdout.strip()
+def sqlas(mail, q): return subprocess.run(["bash", os.path.join(os.path.dirname(__file__), "..", "prostredie", "sqlas.sh"), mail, q], capture_output=True, text=True)
+# dva hovory Jany na dva rôzne inzeráty, jeden získaný do ponuky → úspešnosť 50 %; tri hovory na ten istý inzerát sa rátajú ako jeden oslovený
+sql("""insert into aktivity(inzerat_id, makler_id, typ, vysledok, kancelaria_id)
+ select x.i, m.id, 'hovor', x.v, 1 from makleri m, (values ('bazos:b2','Nedvíha'),('bazos:b2','Volať neskôr'),('bazos:b2','Získaný do ponuky'),('bazos:c2','Nedvíha')) x(i,v) where m.email='jana@test.sk'""")
+
+URL=os.environ.get("TYPEK_URL", "http://localhost:8000/index.html"); ok=[]; errs=[]
+def check(n,c): ok.append(("OK   " if c else "ZLE  ")+n)
+def prihlas(b, mail, vp):
+    pg=b.new_page(viewport=vp); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(URL); pg.wait_for_selector("#l-email"); pg.fill("#l-email",mail); pg.fill("#l-heslo","Test12345"); pg.click("#f-login button[type=submit]")
+    pg.wait_for_selector("#obsah", timeout=20000); pg.wait_for_timeout(800)
+    return pg
+def mena(pg, sel): return [x.strip().split("\n")[0] for x in pg.locator(sel).all_inner_texts()]
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    pg=prihlas(b,"admin@test.sk",{"width":1300,"height":900})
+    # úspešnosť vo Výkone
+    pg.goto(URL+"#vykon"); pg.wait_for_timeout(1500); pg.locator('[data-obd="7_dni"]').click(); pg.wait_for_timeout(1500)
+    jana=pg.locator(".vm-karta", has_text="Jana").first
+    check("výkon: úspešnosť Jany 50 %", "50 %" in jana.locator(".vm-usp").inner_text() and "získal 1 z 2 oslovených" in jana.locator(".vm-usp").inner_text())
+    peter=pg.locator(".vm-karta", has_text="Peter").first
+    check("výkon: bez hovorov pomlčka", "–" in peter.locator(".vm-usp-h b").inner_text() and "nikoho neoslovil" in peter.locator(".vm-usp").inner_text())
+    check("výkon: stĺpec Úspešnosť v tabuľke", pg.locator('.vykon-tbl thead th', has_text="Úspešnosť").count()==1 and "50 %" in pg.locator(".vykon-tbl tr", has_text="Jana").first.inner_text())
+    # poradie maklérov
+    pg.goto(URL+"#makleri"); pg.wait_for_timeout(1200)
+    pg.locator("#mk-poradie").click(); pg.wait_for_timeout(400)
+    r=mena(pg, ".mk-por .mk-r-meno b")
+    check("poradie: zoznam na ukladanie", len(r)>=3 and pg.locator('.mk-por [data-mk-por="hore"]').first.is_disabled())
+    posl=r[-1]
+    for _ in range(len(r)-1):
+        pg.locator(".mk-por", has_text=posl).locator('[data-mk-por="hore"]').click(); pg.wait_for_timeout(500)
+    r2=mena(pg, ".mk-por .mk-r-meno b")
+    check("poradie: posledný je po posunoch prvý", r2[0]==posl and r2[1:]==r[:-1])
+    check("poradie: uložené v databáze", sql("select string_agg(meno, '|' order by poradie) from makleri where poradie is not null")=="|".join(r2))
+    pg.locator("#mk-poradie").click(); pg.wait_for_timeout(400)
+    check("poradie: bežný zoznam maklérov ho drží", mena(pg, "#mk-riadky .mk-riadok .mk-r-meno b")[0].startswith(posl))
+    pg.goto(URL+"#vykon"); pg.wait_for_timeout(1500)
+    po=pg.locator(".vykon-tbl").first.locator("tbody tr:not(.spolu) td:first-child").all_inner_texts()
+    check("poradie: platí aj v tabuľke Výkonu", len(po)>=3 and posl in po[0] and r[0] in po[1])
+    check("poradie: web kancelárie dostane tím v tom istom poradí", sql("select string_agg(m.meno, '|' order by m.poradie nulls last, m.meno) from makleri m where m.aktivny and m.kancelaria_id=1")=="|".join(r2))
+    # zrušenie
+    pg.goto(URL+"#makleri"); pg.wait_for_timeout(1000); pg.locator("#mk-poradie").click(); pg.wait_for_timeout(300)
+    pg.locator('[data-mk-por="zrus"]').click(); pg.wait_for_timeout(700)
+    check("poradie: zrušenie vráti poradie podľa mena", sql("select count(*) from makleri where poradie is not null")=="0")
+    # mobil
+    pg.set_viewport_size({"width":390,"height":800}); pg.wait_for_timeout(300)
+    check("poradie v mobile: bez posúvania do strany", pg.evaluate("document.documentElement.scrollWidth")<=390)
+    pg.close()
+    # maklér poradie meniť nesmie
+    v=sqlas("jana@test.sk", "select ulozit_poradie_maklerov(array(select id from makleri))")
+    check("poradie: maklér ho nezmení", "administr" in (v.stdout+v.stderr).lower() and sql("select count(*) from makleri where poradie is not null")=="0")
+    b.close()
+print("\n".join(ok)); print(errs or "bez chýb JS")
