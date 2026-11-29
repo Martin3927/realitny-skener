@@ -407,7 +407,7 @@ a.tel:hover { color: var(--gold) }
 .vykon-sum div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px }
 .vykon-sum b { display: block; font-size: 24px }
 .vykon-sum small { color: var(--muted) }
-.vykon-tbl th { font-size: 12px; color: var(--muted) }
+.vykon-tbl th { font-size: 11px; letter-spacing: 0; color: var(--muted) }
 .vykon-tbl td.num { text-align: center; font-variant-numeric: tabular-nums }
 .vykon-tbl td.num.zle { color: var(--bad); font-weight: 700 }
 .vykon-tbl td.num.dobre { color: var(--good); font-weight: 700 }
@@ -464,7 +464,7 @@ a.tel:hover { color: var(--gold) }
 .vm-odmena { margin: 10px 0 0; font-size: 13px; color: var(--muted) }
 .vm-odmena b { color: var(--ink) }
 .vykon-tbl .h-row { align-items: center; white-space: nowrap }
-.vykon-tbl th, .vykon-tbl td.num { padding-left: 5px; padding-right: 5px }
+.vykon-tbl th, .vykon-tbl td.num { padding-left: 4px; padding-right: 4px }
 @media (max-width: 640px) {
   .vm-mriezka { grid-template-columns: 1fr }
   .vm-hl b { font-size: 22px }
