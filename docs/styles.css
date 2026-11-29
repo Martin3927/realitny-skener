@@ -49,6 +49,7 @@
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 html, body { margin: 0 }
+html { overflow-y: scroll; scrollbar-gutter: stable }   /* posuvník je stále na mieste – pri dlhšej/kratšej stránke sa obsah nezužuje a nerozširuje (neskáče) */
 body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45; -webkit-text-size-adjust: 100% }
 button, input, select, textarea { font: inherit; color: inherit }
 a { color: var(--info) }
