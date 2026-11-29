@@ -17,6 +17,8 @@ sql("""insert into nehnutelnosti_interne (nehnutelnost_id, majitel_meno, majitel
          zmluva_typ = excluded.zmluva_typ, zmluva_do = excluded.zmluva_do, provizia = 3, provizia_typ = 'pct'""" % BYT)
 def prihlas(b, email, w=1300, h=900):
     pg=b.new_context(viewport={"width":w,"height":h}).new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+    # zoznam má obchody zbalené do riadku – v testoch sa podrobnosti rozbalia samy
+    pg.add_init_script("setInterval(function () { document.querySelectorAll('[data-obch-rozbal][aria-expanded=\"false\"]').forEach(function (b) { b.click(); }); }, 50);")
     pg.goto(URL); pg.wait_for_selector("#l-email"); pg.fill("#l-email", email); pg.fill("#l-heslo","Test12345"); pg.click("#f-login button[type=submit]")
     pg.wait_for_selector("#obsah", timeout=20000); pg.wait_for_timeout(1500)
     return pg
