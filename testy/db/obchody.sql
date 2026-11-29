@@ -295,7 +295,17 @@ begin
   assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, false)', v, 'vklad')), 'vklad sa nedá zrušiť, kým je rozhodnutie katastra';
   assert r->>'stav' = 'odovzdanie', 'rozhodnutie katastra pri už odovzdanej → Odovzdanie';
   r := obchod_krok(v, 'navrh_kz', false);
-  assert not (r->'kroky' ? 'navrh_kz') and r->>'stav' = 'odovzdanie', 'odkliknutie späť stav nevráti';
+  assert not (r->'kroky' ? 'navrh_kz') and r->>'stav' = 'odovzdanie', 'zrušený návrh fázu nevráti, kým je odovzdané a rozhodnuté';
+  r := obchod_krok(v, 'kataster', false);
+  assert r->>'stav' = 'kataster', 'zrušené rozhodnutie katastra → späť na Kataster: ' || (r->>'stav');
+  r := obchod_krok(v, 'vklad', false);
+  assert r->>'stav' = 'zmluvy', 'zrušený vklad → späť na Kúpnu zmluvu: ' || (r->>'stav');
+  perform obchod_krok(v, 'kupna_cena', false); perform obchod_krok(v, 'odovzdanie', false);
+  r := obchod_krok(v, 'podpis_kz', false);
+  assert r->>'stav' = 'financovanie' and r->'kroky' = '{}'::jsonb, 'bez krokov zmluvy → Financovanie: ' || r::text;
+  perform obchod_krok(v, 'podpis_kz', true); perform obchod_krok(v, 'kupna_cena', true); perform obchod_krok(v, 'vklad', true); perform obchod_krok(v, 'odovzdanie', true);
+  r := obchod_krok(v, 'kataster', true);
+  assert r->>'stav' = 'odovzdanie', 'znova odkliknuté → Odovzdanie';
   assert not pg_temp.pokus_prejde(format('select obchod_krok(%s, %L, true)', v, 'nezmysel')), 'neznámy krok';
 end $$;
 -- Peter (bez práva k obchodu) nič neodklikne
