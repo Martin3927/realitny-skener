@@ -411,12 +411,15 @@
   try { S.vzhlad = JSON.parse(localStorage.getItem("typek-vzhlad") || "null") || {}; } catch (e) { S.vzhlad = {}; }
   try { S.farbyCache = JSON.parse(localStorage.getItem("typek-moje-farby") || "null"); } catch (e) { S.farbyCache = null; }
   aplikujVzhlad(vzhladPreMna());
-  // vlastné farby makléra (ak si ich vybral) majú prednosť pred farbami kancelárie
+  // Farby a štýl aplikácie mení len administrátor kancelárie (29. 11. 2026) – celý tím má jednotný vzhľad.
+  // Vlastné farby (ak si ich vybral) má len administrátor; ostatní makléri si volia iba svetlý / tmavý režim.
+  function smieFarby() { return !S.me || admin(); }
   function mojeFarby() {
+    if (!smieFarby()) return null;
     var f = S.me ? S.me.farby : S.farbyCache;
     return f && f.schema && (SCHEMY[f.schema] || f.schema === "vlastna") ? f : null;
   }
-  function mojStyl() { var f = S.me ? S.me.farby : S.farbyCache; return f && f.styl ? f.styl : ""; }
+  function mojStyl() { if (!smieFarby()) return ""; var f = S.me ? S.me.farby : S.farbyCache; return f && f.styl ? f.styl : ""; }
   function vzhladPreMna() {
     var m = mojeFarby(), st = mojStyl(), V = Object.assign({}, S.vzhlad);
     if (m) { V.schema = m.schema; V.farba = m.farba || null; }
@@ -424,7 +427,7 @@
     return V;
   }
   function obnovMojeFarby() {
-    var m = S.me ? (S.me.farby || null) : null, k = JSON.stringify(m);
+    var m = S.me && admin() ? (S.me.farby || null) : null, k = JSON.stringify(m);
     if (k === JSON.stringify(S.farbyCache || null)) return;
     S.farbyCache = m;
     try { localStorage.setItem("typek-moje-farby", k); } catch (e) { /* bez úložiska */ }
@@ -2043,7 +2046,7 @@
         (g[0] === "Správa" && admin() && licDovoli("web") && !samostatny() ? '<a class="dl-menu" href="web-kancelarie.html"><span class="dl-menu-ik">' + ikona("web") + "</span><span>Web kancelárie</span></a>" : "") +
         (g[0] === "Správa" && admin() && licDovoli("nehnutelnosti") ? '<a class="dl-menu" href="karta-ponuky.html"><span class="dl-menu-ik">' + ikona("nehn") + "</span><span>Karta nehnuteľnosti</span></a>" : "") + "</div></div>";
     }).join("") + '<div class="menu-skup menu-farby"><span class="menu-skup-n">Vzhľad</span><div class="menu-dl">' +
-      '<button type="button" class="dl-menu dl-farby" data-pomoc="farby"><span class="dl-menu-ik dl-farby-ik" aria-hidden="true"><i></i><i></i><i></i></span><span>Farebný režim</span></button></div></div>' +
+      '<button type="button" class="dl-menu dl-farby" data-pomoc="farby"><span class="dl-menu-ik dl-farby-ik" aria-hidden="true"><i></i><i></i><i></i></span><span>' + (admin() ? "Farebný režim" : "Svetlý a tmavý režim") + '</span></button></div></div>' +
       '<div class="menu-skup menu-pomoc"><span class="menu-skup-n">Pomoc</span><div class="menu-dl">' +
       [["sprievodca", "Sprievodca aplikáciou", "🧭"], ["mobil", "Skener v mobile", "📲"], ["novinky", "Čo je nové", "✨"], ["heslo", "Zmeniť heslo", "🔑"]].map(function (x) {
         return '<button type="button" class="dl-menu" data-pomoc="' + x[0] + '"><span class="dl-menu-ik dl-menu-emoji" aria-hidden="true">' + x[2] + "</span><span>" + x[1] + "</span>" +
@@ -2387,21 +2390,24 @@
       return '<button type="button" class="fp-dot" style="--sw:' + x[0] + '" data-fp-farba="' + x[0] + '" aria-pressed="' + (vl.toLowerCase() === x[0].toLowerCase()) + '" title="' + x[1] + '" aria-label="' + x[1] + '"></button>';
     }).join("") + '<label class="fp-dot fp-own" style="--sw:' + esc(akt) + '" title="Vlastná farba – vyberte ľubovoľnú" data-on="' + (!!vl && !rychla) + '"><i></i>' +
       '<input type="color" id="fp-pick" value="' + esc(akt) + '" aria-label="Vybrať vlastnú farbu"></label>';
-    var ostatniVlastne = (S.makleri || []).filter(function (m) { return m.id !== S.me.id && m.aktivny && m.farby && m.farby.schema; }).length;
+    // vlastné farby môžu mať len ďalší administrátori (ostatným sa nezobrazujú)
+    var ostatniVlastne = (S.makleri || []).filter(function (m) { return m.id !== S.me.id && m.aktivny && m.rola === "admin" && m.farby && m.farby.schema; }).length;
     var tema = document.documentElement.dataset.theme || "";
     var h = '<button type="button" class="nov-x" data-fp="x" aria-label="Zavrieť">×</button>' +
-      '<h3 id="fp-n">🎨 Farebný režim</h3>' +
+      '<h3 id="fp-n">' + (admin() ? "🎨 Farebný režim" : "🌗 Svetlý a tmavý režim") + "</h3>" +
       (admin() ? '<div class="fp-komu" role="group" aria-label="Pre koho">' +
         [["ja", "👤", "Len pre mňa", "uvidíš ich len ty"], ["tim", "👥", "Pre ostatných maklérov", "farby celého tímu"]].map(function (x) {
           return '<button type="button" data-fp-komu="' + x[0] + '" aria-pressed="' + (fp.komu === x[0]) + '"><span class="fp-k-ik" aria-hidden="true">' + x[1] + "</span><span><b>" + x[2] + "</b><small>" + x[3] + "</small></span></button>";
         }).join("") + "</div>" : "") +
-      '<p class="meta fp-uvod">' + (tim ? "Farby uvidia všetci makléri, ktorí si nevybrali vlastné." + (mojeFarby() ? " Ty máš vlastné farby – tie ti ostanú." : "") :
+      '<p class="meta fp-uvod">' + (!admin() ? "Farby a štýl aplikácie nastavuje administrátor kancelárie – celý tím má rovnaké. Svetlý alebo tmavý režim si vyberiete sami, platí v tomto zariadení." :
+        tim ? "Farby uvidia všetci makléri." + (ostatniVlastne ? " Iní administrátori, ktorí si vybrali vlastné farby, si ich nechajú, ak nezaškrtnete voľbu nižšie." : "") + (mojeFarby() ? " Ty máš vlastné farby – tie ti ostanú." : "") :
         "Farby si nastavíš len pre seba – ostatní makléri ich neuvidia.") + "</p>" +
       (tim ? "" : '<section class="fp-grp"><h4>Režim</h4><div class="fp-rezim" role="group" aria-label="Svetlý alebo tmavý režim">' +
         [["light", "☀️", "Svetlý"], ["dark", "🌙", "Tmavý"], ["", "🖥️", "Podľa zariadenia"]].map(function (x) {
           return '<button type="button" data-fp-tema="' + x[0] + '" aria-pressed="' + (tema === x[0]) + '"><span aria-hidden="true">' + x[1] + "</span>" + x[2] + "</button>"; }).join("") +
         "</div></section>") +
-      '<section class="fp-grp"><h4>Štýl aplikácie</h4><div class="fp-styly" role="group" aria-label="Štýl aplikácie">' +
+      (!admin() ? '<div class="fp-akcie"><button type="button" class="btn primary" data-fp="x">Hotovo</button></div>' : "") +
+      (!admin() ? "" : '<section class="fp-grp"><h4>Štýl aplikácie</h4><div class="fp-styly" role="group" aria-label="Štýl aplikácie">' +
         [["klasicky", "Klasický", "tmavá lišta, rámčeky"], ["editor", "Mäkký", "ako editor webu makléra"]].map(function (x) {
           return '<button type="button" class="fp-styl" data-fp-styl="' + x[0] + '" aria-pressed="' + (v.styl === x[0]) + '"><span class="fp-styl-nahlad st-' + x[0] + '" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="e"></i></span>' +
             "<span><b>" + x[1] + "</b><small>" + x[2] + "</small></span></button>";
@@ -2410,9 +2416,9 @@
         '<p class="meta">Celá aplikácia zladená jedným klikom – hneď vidíte náhľad.</p></section>' +
       '<section class="fp-grp"><h4>Vlastná farba <output>' + (vl ? esc(vl.toUpperCase()) : "") + '</output></h4><div class="fp-dots">' + bodky + "</div>" +
         '<div class="fp-own-row"><input type="text" id="fp-hex" maxlength="7" spellcheck="false" placeholder="#DB9522" value="' + esc(vl ? vl.toUpperCase() : "") + '" aria-label="Kód farby"><small>kód farby, napr. z vášho loga</small></div></section>' +
-      (tim && ostatniVlastne ? '<label class="chk fp-prepisat"><input type="checkbox" id="fp-prepisat"' + (fp.prepisat ? " checked" : "") + "> Zmeniť aj maklérom, ktorí si vybrali vlastné farby (" + ostatniVlastne + ")</label>" : "") +
+      (tim && ostatniVlastne ? '<label class="chk fp-prepisat"><input type="checkbox" id="fp-prepisat"' + (fp.prepisat ? " checked" : "") + "> Zmeniť aj administrátorom, ktorí si vybrali vlastné farby (" + ostatniVlastne + ")</label>" : "") +
       '<div class="fp-akcie"><button type="button" class="btn ghost" data-fp="x">Zrušiť</button><button type="button" class="btn primary" data-fp="ulozit"' + (fpZmenene() ? "" : " disabled") + ">" +
-        (tim ? "Uložiť pre všetkých maklérov" : "Uložiť pre mňa") + "</button></div>";
+        (tim ? "Uložiť pre všetkých maklérov" : "Uložiť pre mňa") + "</button></div>");
     var o = $("#farby-okno");
     if (!o) {
       o = document.createElement("div"); o.className = "pochvala-var fp-var"; o.id = "farby-okno";
@@ -2455,6 +2461,7 @@
       try { if (t) localStorage.setItem(TEMA_KEY, t); else localStorage.removeItem(TEMA_KEY); } catch (er) { /* nevadí */ }
       popisTemy(); return vykresliFarby();
     }
+    if (!admin()) return;   // ostatní makléri tu menia len svetlý / tmavý režim
     if ((b = e.target.closest("[data-fp-styl]"))) { fpVyber().styl = b.dataset.fpStyl; fpNahlad(); return vykresliFarby(); }
     if ((b = e.target.closest("[data-fp-schema]"))) { var v = fpVyber(); v.schema = b.dataset.fpSchema; fpNahlad(); return vykresliFarby(); }
     if ((b = e.target.closest("[data-fp-farba]"))) { var w = fpVyber(); w.schema = "vlastna"; w.farba = b.dataset.fpFarba.toLowerCase(); fpNahlad(); return vykresliFarby(); }
