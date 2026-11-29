@@ -76,6 +76,7 @@
     var pa = x.poradie == null ? 1e6 : Number(x.poradie), pb = y.poradie == null ? 1e6 : Number(y.poradie);
     return pa - pb || String((a && a.meno) || x.meno || x.email || "").localeCompare(String((b && b.meno) || y.meno || y.email || ""), "sk");
   }
+  function poradieId(a, b) { return poradieM(S.mById[a] || { id: a }, S.mById[b] || { id: b }); }
   function maPoradieMaklerov() { return (S.makleri || []).some(function (m) { return m.poradie != null; }); }
   var SVG_MUZ = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#ece3cc"/><circle cx="32" cy="25" r="12" fill="#a8862f"/><path d="M9 64c2-14 11-22 23-22s21 8 23 22z" fill="#a8862f"/></svg>';
   var SVG_ZENA = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#ece3cc"/><path d="M16 33c0-13 7-21 16-21s16 8 16 21c0 7-2 12-4 15H20c-2-3-4-8-4-15z" fill="#7d6222"/><circle cx="32" cy="27" r="11" fill="#c9a24a"/><path d="M10 64c2-13 11-20 22-20s20 7 22 20z" fill="#c9a24a"/></svg>';
@@ -8233,6 +8234,7 @@
         function (e) { el.innerHTML = h + '<p class="meta">' + esc(chybaText(e)) + "</p>"; napojMpStat(); });
       return;
     }
+    data = data.slice().sort(function (a, b) { return maPoradieMaklerov() ? poradieId(a.makler_id, b.makler_id) : 0; });
     var spolu = data.reduce(function (a, x) { a.r += x.rezervacie; a.h += Number(x.hodiny); a.p += x.predlzenia; a.z += x.zrusene; return a; }, { r: 0, h: 0, p: 0, z: 0 });
     var max = Math.max.apply(null, data.map(function (x) { return Number(x.hodiny); }).concat([1]));
     h += '<div class="mp-stat-suhrn"><div><b>' + mpHod(Math.round(spolu.h * 10) / 10) + '</b><span>spolu s kamerou</span></div><div><b>' + spolu.r + '</b><span>rezervácií</span></div>' +
@@ -13450,10 +13452,10 @@
     function polozka(n, popis, trieda) {
       return '<div class="vm-c' + (trieda ? " " + trieda : "") + (n === 0 || n === "–" ? " nula" : "") + '"><b>' + n + "</b><small>" + popis + "</small></div>";
     }
-    var zorad = riadky.slice().sort(function (a, b) {
+    var zorad = maPoradieMaklerov() ? riadky.slice().sort(poradieM) : riadky.slice().sort(function (a, b) {
       return vykonZiskane(b) - vykonZiskane(a) || (vykonUspesnost(b).pct || 0) - (vykonUspesnost(a).pct || 0) || vykonStretnutia(b) - vykonStretnutia(a) || Number(b.hovory || 0) - Number(a.hovory || 0) || poradieM(a, b);
     });
-    return '<h3 class="stat-nadpis">👤 Makléri – každý zvlášť</h3><p class="meta">Každá karta je jeden maklér a všetko, čo v zvolenom období urobil. Zoradené podľa získaných do ponuky.</p>' +
+    return '<h3 class="stat-nadpis">👤 Makléri – každý zvlášť</h3><p class="meta">Každá karta je jeden maklér a všetko, čo v zvolenom období urobil. ' + (maPoradieMaklerov() ? "Zoradené podľa poradia z Makléri → Poradie." : "Zoradené podľa získaných do ponuky.") + "</p>" +
       '<div class="vm-mriezka">' + zorad.map(function (m) {
         var z = vykonZiskane(m), st = vykonStretnutia(m), hv = Number(m.hovory || 0), p = pon[m.id], O = odh[m.id] || [], us = vykonUspesnost(m);
         var chips = VYSLEDKY.filter(function (k) { return m.vysledky[k]; }).map(function (k) {
@@ -13520,7 +13522,7 @@
       "<div><b>" + O.filter(poslane).length + "</b><small>poslaných odhadov</small></div>" +
       "<div><b>" + zisk + " <small>(" + Math.round(zisk / O.length * 100) + " %)</small></b><small>získaných zákaziek a výkupov</small></div></div>" +
       '<div class="tbl-wrap"><table class="tbl vykon-tbl"><thead><tr><th>Maklér</th><th>Žiadosti</th><th>Čakajú</th><th>Prvý kontakt</th><th>Poslaný odhad</th><th>Obhliadka</th><th>Zákazka / výkup</th></tr></thead><tbody>' +
-      Object.keys(mk).map(function (id) {
+      Object.keys(mk).sort(function (a, b) { return (a === "-") - (b === "-") || poradieId(a, b); }).map(function (id) {
         var L = mk[id];
         return '<tr><td><span class="h-row">' + (id !== "-" ? avatar(id, 22) + " " : "") + "<b>" + esc(id !== "-" ? meno(id) : "bez makléra") + "</b></span></td>" +
           '<td class="num">' + L.length + '</td><td class="num' + (L.filter(function (o) { return o.stav === "nova"; }).length ? " zle" : "") + '">' + L.filter(function (o) { return o.stav === "nova"; }).length + "</td>" +
@@ -13611,7 +13613,7 @@
     // 2) kontakty podľa makléra – vodorovné skladané pruhy
     var maxM = Math.max.apply(null, riadky.map(spolu).concat([1]));
     h += '<div class="graf"><div class="graf-hlava"><h4>Kontakty podľa makléra</h4>' + legendaKontaktov() + "</div>" +
-      '<div class="gm">' + riadky.slice().sort(function (a, b) { return spolu(b) - spolu(a); }).map(function (m) {
+      '<div class="gm">' + riadky.slice().sort(function (a, b) { return maPoradieMaklerov() ? poradieM(a, b) : spolu(b) - spolu(a); }).map(function (m) {
         var t = spolu(m);
         return '<div class="gm-riadok" data-tip="' + esc(tipKontaktov(m.meno, m)) + '" tabindex="-1"><span class="gm-meno">' + esc(m.meno) + "</span>" +
           '<span class="gm-pruh"><span class="gm-stack" style="width:' + (t / maxM * 100) + '%">' +

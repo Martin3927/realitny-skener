@@ -271,7 +271,9 @@ function ukazka() { return K.editor && !vsetkyPonuky().length; }
 function makleri() { return ((K.D && K.D.makleri) || []); }
 function maklerOn(m) { var t = K.S.team[m.id]; return !t || t.on !== false; }
 function makleriWeb() {
-  var ord = K.S.teamOrder || [], pov = makleri().map(function (m) { return m.id; });
+  var pov = makleri().map(function (m) { return m.id; });
+  // poradie nastavené v Týpkovi (Makléri → Poradie) platí všade; vlastné poradie webu len vtedy, keď v Týpkovi nastavené nie je
+  var ord = makleri().some(function (m) { return m.poradie != null; }) ? [] : (K.S.teamOrder || []);
   return makleri().filter(maklerOn).slice().sort(function (a, b) { var i = ord.indexOf(a.id), j = ord.indexOf(b.id); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j) || pov.indexOf(a.id) - pov.indexOf(b.id); });
 }
 function makler(id) { return makleri().find(function (m) { return m.id === id; }); }

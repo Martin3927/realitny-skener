@@ -379,11 +379,11 @@ function paneKancelaria() {
   return grp("Logo", '<div class="logo-prev"><img src="' + esc(/^(https?:|data:)/.test(k.logo) ? k.logo : k.logo || "logo.png") + '" alt="Logo kancelárie"><div class="row-btns"><button type="button" class="b b-gold b-sm" data-act="logo-up">Nahrať logo</button>' + (k.logo !== KC.DEF.k.logo ? '<button type="button" class="b b-soft b-sm" data-act="logo-reset">Pôvodné</button>' : "") + '</div></div><p class="sub">Najlepšie PNG s priehľadným pozadím. Ikona v záložke prehliadača sa vytvorí z loga.</p>') +
     grp("Údaje kancelárie", '<div class="fields">' + fld("Názov kancelárie", "k.name") + fld("Adresa kancelárie", "k.addr") + fld("Telefón", "k.tel", { half: 1, type: "tel" }) + fld("E-mail", "k.mail", { half: 1, type: "email" }) + fld("Otváracie hodiny", "k.hours", { half: 1 }) + fld("IČO", "k.ico", { half: 1 }) + "</div>") +
     grp("Poloha na mape", '<div class="kmapa" id="kmapa"></div><p class="note">Posuň značku na miesto kancelárie. Mapa sa ukáže v kontakte a návštevník si otvorí trasu v Google Mapách.</p>') +
-    grp("Makléri na webe", '<p class="note">Makléri a ich ponuky sa berú z Týpka. Vypnutý maklér sa na webe neukáže ani so svojimi ponukami a kontakty mu nechodia. Fotku, titul a text o maklérovi tu môžeš zmeniť len pre web kancelárie.</p>' +
+    grp("Makléri na webe", '<p class="note">Makléri a ich ponuky sa berú z Týpka. Vypnutý maklér sa na webe neukáže ani so svojimi ponukami a kontakty mu nechodia. Fotku, titul a text o maklérovi tu môžeš zmeniť len pre web kancelárie.' + (poradieZTypka() ? " Poradie maklérov je také, aké si nastavil v Týpkovi (Makléri → Poradie)." : " Poradie maklérov nastavíš v Týpkovi (Makléri → Poradie) – platí potom všade.") + "</p>" +
       (M.length ? M.map(function (m, i) {
         var t = s.team[m.id] || {}, on = t.on !== false, f = t.foto || m.foto;
         return '<div class="agent-r' + (on ? "" : " off") + '"><span class="av">' + (f ? '<img src="' + esc(f) + '" alt="">' : esc(KC.initials(menoM(m)))) + "</span><div><b>" + esc(menoM(m)) + "</b><small>" + esc(pon(cnt(m.id))) + (m.admin ? " · admin" : "") + "</small></div>" +
-          icb("tm-up:" + m.id, "up", "Vyššie", i === 0 ? " disabled" : "") + icb("tm-down:" + m.id, "down", "Nižšie", i === M.length - 1 ? " disabled" : "") + prepinac('data-agent="' + m.id + '"', on, "Zobraziť makléra " + menoM(m) + " na webe") +
+          (poradieZTypka() ? "" : icb("tm-up:" + m.id, "up", "Vyššie", i === 0 ? " disabled" : "") + icb("tm-down:" + m.id, "down", "Nižšie", i === M.length - 1 ? " disabled" : "")) + prepinac('data-agent="' + m.id + '"', on, "Zobraziť makléra " + menoM(m) + " na webe") +
           '<div class="rola"><input data-k="team.' + m.id + '.rola" value="' + esc(t.rola || "") + '" placeholder="' + esc(m.pohlavie === "zena" ? "Realitná maklérka" : "Realitný maklér") + '" aria-label="Titul makléra ' + esc(menoM(m)) + '"><button type="button" class="lbtn" data-act="tm-foto:' + m.id + '">Fotka</button>' + (t.foto ? '<button type="button" class="lbtn" data-act="tm-fotox:' + m.id + '">Pôvodná</button>' : "") + "</div>" +
           '<textarea class="bio" data-k="team.' + m.id + '.bio" rows="2" maxlength="700" placeholder="Pár viet o maklérovi pre jeho stránku na webe (nepovinné)" aria-label="Text o maklérovi ' + esc(menoM(m)) + '">' + esc(t.bio || "") + "</textarea></div>";
       }).join("") : '<p class="note">V Týpku zatiaľ nie sú aktívni makléri.</p>')) +
@@ -391,9 +391,10 @@ function paneKancelaria() {
       '<p class="note">Kontakt príde do zvončeka a do mobilu. Ak si návštevník vo formulári vyberie makléra, príde rovno jemu. <b>Maklérom po rade</b> znamená, že kontakt dostane maklér, ktorý ho dostal najdlhšie dávno. Záujem o prácu z Kariéry príde vždy kancelárii.</p>') +
     grp("Sociálne siete", '<p class="note">Ikony sa ukážu v kontakte a v pätičke. Prázdne sa nezobrazia.</p><div class="fields">' + [["fb", "Facebook", "facebook.com/kancelaria"], ["ig", "Instagram", "instagram.com/kancelaria"], ["yt", "YouTube", "youtube.com/@kancelaria"], ["li", "LinkedIn", "linkedin.com/company/kancelaria"], ["tt", "TikTok", "tiktok.com/@kancelaria"]].map(function (x) { return fld(x[1], "k.soc." + x[0], { ph: x[2] }); }).join("") + "</div>");
 }
-// poradie maklérov rovnaké ako na webe: podľa nastavenia, inak podľa Týpka
+// poradie maklérov rovnaké ako na webe: keď je nastavené v Týpkovi (Makléri → Poradie), platí to; inak vlastné poradie webu, inak podľa mena
+function poradieZTypka() { return ((D && D.makleri) || []).some(function (m) { return m.poradie != null; }); }
 function poradieMaklerov() {
-  var M = ((D && D.makleri) || []).slice(), ord = S().teamOrder || [], pov = M.map(function (m) { return m.id; });
+  var M = ((D && D.makleri) || []).slice(), ord = poradieZTypka() ? [] : (S().teamOrder || []), pov = M.map(function (m) { return m.id; });
   return M.sort(function (a, b) { var i = ord.indexOf(a.id), j = ord.indexOf(b.id); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j) || pov.indexOf(a.id) - pov.indexOf(b.id); });
 }
 var KMAPA = null;

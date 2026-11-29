@@ -54,6 +54,9 @@ with sync_playwright() as p:
     pg.goto(URL+"#vykon"); pg.wait_for_timeout(1500)
     po=pg.locator(".vykon-tbl").first.locator("tbody tr:not(.spolu) td:first-child").all_inner_texts()
     check("poradie: platí aj v tabuľke Výkonu", len(po)>=3 and posl in po[0] and r[0] in po[1])
+    check("poradie: platí aj v kartách Výkonu", posl in pg.locator(".vm-karta").first.inner_text() and "Zoradené podľa poradia" in pg.locator(".vykon").inner_text())
+    check("poradie: Vyhľadajte makléra na portáli ho drží", sql("select string_agg(x->>'meno', '|') from jsonb_array_elements(portal_makleri()->'makleri') x") in ("", None) or sql("select (portal_makleri()->'makleri'->0->>'meno') like '%'||(select meno from makleri where poradie=(select min(m.poradie) from makleri m join jsonb_array_elements(portal_makleri()->'makleri') x on (x->>'id')::uuid=m.id))||'%'")=="t")
+    check("poradie: web kancelárie má poradie pri maklérovi", sql("select pg_get_functiondef('public._verejny_web_kancelarie(weby,jsonb,boolean)'::regprocedure) like '%''poradie'', m.poradie%'")=="t")
     check("poradie: web kancelárie dostane tím v tom istom poradí", sql("select string_agg(m.meno, '|' order by m.poradie nulls last, m.meno) from makleri m where m.aktivny and m.kancelaria_id=1")=="|".join(r2))
     # zrušenie
     pg.goto(URL+"#makleri"); pg.wait_for_timeout(1000); pg.locator("#mk-poradie").click(); pg.wait_for_timeout(300)
