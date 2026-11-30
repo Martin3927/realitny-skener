@@ -4225,10 +4225,10 @@
             (m.rola === "admin" || (m.pristup || []).indexOf("obchody") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Prebiehajúce obchody</label>" : "") +
           (licDovoli("odhady") ? '<label class="toggle" data-nestrazit title="Môže preberať platené kontakty z odhadov hodnoty (Odhady → Kontakty na predaj) – platí sa z kreditu kancelárie. Dostáva aj upozornenia na nové kontakty. Ukladá sa hneď."><input type="checkbox" data-pravo="kontakty"' +
             (m.rola === "admin" || (m.pristup || []).indexOf("kontakty") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Preberá platené kontakty</label>" : "") + "</div>" +
-          prevzatiaNastHtml(m) +
           '<div class="mk-pristup"><span class="meta">Vidí sekcie</span><div class="cipy">' + (m.rola === "admin" ? '<span class="meta">Administrátor vidí všetko vrátane Výkonu a Maklérov.</span>' :
             SEKCIE.filter(function (x) { return x[0] !== "asistent"; }).map(function (x) { return '<button type="button" class="cip" data-pristup="' + x[0] + '" aria-pressed="' + ((m.pristup || []).indexOf(x[0]) >= 0) + '">' + x[1] + "</button>"; }).join("")) + "</div></div>" +
           '<div class="mk-heslo"><span class="meta">Heslo</span>' + bunkaHeslo(m) + "</div>" +
+          prevzatiaNastHtml(m) +
           '<div class="mk-upoz"><div><b>🔔 Upozornenia do mobilu</b><small class="meta" id="mk-zar-' + m.id + '">' + textZariadeni(m) + "</small></div>" +
             '<div class="cipy">' + DRUHY_UPOZ.map(function (x) {
               return '<button type="button" class="cip" data-upoz="' + x[0] + '" aria-pressed="' + chceUpoz(x[0], m) + '">' + x[1] + "</button>";

@@ -369,7 +369,7 @@ input[type="datetime-local"] { font-size: 14px; background: var(--surface); bord
 .mk-heslo { display: grid; gap: 2px; min-width: 0 }
 @media (max-width: 1000px) {
   .mk-card { grid-template-columns: auto minmax(0, 1fr); }
-  .mk-prava, .mk-heslo, .mk-akcie { grid-column: 1 / -1 }
+  .mk-prava, .mk-heslo, .mk-akcie, .mk-pristup { grid-column: 1 / -1 }
 }
 
 /* ---------- detail inzerátu (archív) */
@@ -2648,6 +2648,11 @@ a.dl-menu { text-decoration: none; color: inherit }
 :root[data-styl="editor"] .user { color: var(--muted) }
 :root[data-styl="editor"] .user button, :root[data-styl="editor"] .user a { background: var(--surface); border: 0; color: var(--ink); border-radius: 999px; box-shadow: 0 4px 14px -8px rgba(30,42,53,.35) }
 :root[data-styl="editor"] .user .heslo-btn { background: var(--gold-strong); color: var(--on-accent) }
+/* odpočet odhlásenia v svetlej hlavičke (štýl Mäkký): biele písmo by na svetlom podklade nebolo vidieť */
+:root[data-styl="editor"] .odhl { background: var(--surface); border: 0; color: var(--muted); border-radius: 999px; box-shadow: 0 4px 14px -8px rgba(30,42,53,.35) }
+:root[data-styl="editor"] .odhl b { color: var(--ink) }
+:root[data-styl="editor"] .odhl.malo { color: var(--gold-strong); box-shadow: inset 0 0 0 1px var(--gold-strong) }
+:root[data-styl="editor"] .odhl.malo b { color: var(--gold-strong) }
 :root[data-styl="editor"] .me-btn { box-shadow: none !important; background: transparent !important }
 :root[data-styl="editor"] .menu-btn { background: var(--surface); border: 0; color: var(--ink); box-shadow: var(--soft-shadow) }
 :root[data-styl="editor"] .stat { background: var(--surface); border: 0; border-radius: 16px; box-shadow: var(--soft-shadow) }
@@ -3575,7 +3580,7 @@ input[type="checkbox"]:focus, input[type="radio"]:focus, input[type="range"]:foc
 .prev-limit.plne .prev-limit-bar i { background: #c0612b }
 .prev-limit.plne .prev-limit-c { color: #c0612b }
 .prev-limit.stop { background: rgb(180 35 44 / .07) }
-.mk-prev { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 14px; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2) }
+.mk-prev { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2) }
 .mk-prev > div { flex: 1 1 240px; display: grid; gap: 2px }
 .mk-prev .mk-prev-limit { margin: 0; flex: 0 0 150px }
 .mk-prev .mk-prev-limit input { width: 100% }
