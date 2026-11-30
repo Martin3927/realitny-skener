@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Lokálna náhrada Supabase pre testy: statické súbory z docs/, /rest/v1 -> PostgREST,
 jednoduché /auth/v1 (heslo z auth.users cez crypt), /functions a /storage odpovedajú prázdno."""
-import base64, hashlib, hmac, json, os, sys, time, uuid, urllib.request, urllib.error
+import base64, hashlib, hmac, json, os, sys, time, uuid, urllib.parse, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import subprocess
 
 DOCS = os.environ.get("DOCS", "/home/claude/realitny-skener/docs")
 SECRET = b"lokalny-tajny-kluc-pre-testy-0123456789abcdef"
 PGRST = "http://127.0.0.1:3000"
+ULOZISKO = os.environ.get("TYPEK_ULOZISKO", "/tmp/typek-ulozisko")
 PSQL = ["psql", "-h", "127.0.0.1", "-p", "54322", "-U", "postgres", "-d", "typek", "-tAc"]
 
 
@@ -111,12 +112,42 @@ class H(SimpleHTTPRequestHandler):
             return self._json(200, u) if u else self._json(401, {"msg": "bad jwt"})
         if p.startswith("/auth/v1/logout"):
             self.send_response(204); self.end_headers(); return
+        if p.startswith("/storage/v1/object/") and "/podpisy/" in p:
+            return self.ulozisko(method, p)
         if p.startswith("/functions/v1/") or p.startswith("/storage/v1/"):
             self._body()
             return self._json(200, {} if method != "GET" else [])
         if method == "GET":
             return super().do_GET()
         self._json(404, {})
+
+    # úložisko „podpisy“ naozaj ukladá (na disk a do storage.objects), aby sa dal vyskúšať podpis na diaľku aj s PDF
+    def ulozisko(self, method, p):
+        cesta = urllib.parse.unquote(p.split("?")[0].split("/podpisy/", 1)[1])
+        if ".." in cesta or not cesta:
+            return self._json(400, {"error": "zlá cesta"})
+        subor = os.path.join(ULOZISKO, cesta)
+        if method == "POST" and not p.startswith("/storage/v1/object/sign/"):
+            telo = self._body(); ct = self.headers.get("Content-Type", "")
+            if "multipart/form-data" in ct and "boundary=" in ct:
+                hranica = ct.split("boundary=", 1)[1].strip().strip('"').encode()
+                for cast in telo.split(b"--" + hranica):
+                    if b"\r\n\r\n" not in cast: continue
+                    hl, obsah = cast.split(b"\r\n\r\n", 1)
+                    if b"filename=" in hl or b"application/pdf" in hl:
+                        telo = obsah[:-2] if obsah.endswith(b"\r\n") else obsah
+            os.makedirs(os.path.dirname(subor), exist_ok=True)
+            open(subor, "wb").write(telo)
+            sql("insert into storage.objects (bucket_id, name) values ('podpisy', '%s') on conflict do nothing" % cesta.replace("'", "''"))
+            return self._json(200, {"Key": "podpisy/" + cesta, "Id": str(uuid.uuid4())})
+        if method == "POST":
+            self._body()
+            return self._json(200, {"signedURL": "/object/authenticated/podpisy/" + cesta})
+        if method == "GET" and os.path.exists(subor):
+            b = open(subor, "rb").read()
+            self.send_response(200); self.send_header("Content-Type", "application/pdf"); self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        return self._json(400, {"error": "not_found", "message": "Object not found"})
 
     def proxy(self, method):
         url = PGRST + self.path[len("/rest/v1"):]

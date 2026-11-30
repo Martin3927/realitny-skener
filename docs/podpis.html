@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1e2a35">
+<title>Podpis dokumentu · Alpha Reality</title>
+<link rel="stylesheet" href="pisma/pisma.css?v=20261105">
+<link rel="stylesheet" href="verejne.css?v=202611221930">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<style>
+/* Podpis na diaľku: prečítať dokument → overiť kódom z e-mailu → podpísať prstom */
+.p-wrap { max-width: 720px; margin: 0 auto; padding: 20px 14px 56px; display: grid; gap: 14px }
+.p-hl { display: grid; gap: 6px }
+.p-hl h1 { font-family: var(--display); font-size: 21px; line-height: 1.25; margin: 0; overflow-wrap: anywhere }
+.p-hl .meta, .meta { color: var(--muted); font-size: 14px }
+.p-mk { display: flex; gap: 12px; align-items: center }
+.p-mk b { display: block; font-family: var(--display) }
+.p-sprava { white-space: pre-wrap; background: var(--gold-soft); border-radius: 10px; padding: 10px 13px; margin: 4px 0 0; font-size: 15px }
+.p-krok { display: flex; gap: 10px; align-items: center; font-family: var(--display); font-weight: 800; font-size: 17px; margin: 0 0 8px }
+.p-krok i { font-style: normal; width: 28px; height: 28px; border-radius: 50%; background: var(--gold-strong); color: #1f1b12; display: grid; place-items: center; font-size: 14px; flex: none }
+.p-krok.hotovo i { background: var(--good); color: #fff }
+.p-dok { display: grid; gap: 10px; background: #e9e5dc; border-radius: 12px; padding: 10px; max-height: 70vh; overflow: auto; -webkit-overflow-scrolling: touch }
+.p-dok canvas { width: 100%; height: auto; display: block; background: #fff; border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.12) }
+.p-dok .meta { text-align: center; padding: 18px 8px }
+.p-akcie { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px }
+.p-akcie .v-btn { flex: 1 1 auto; justify-content: center; min-height: 44px }
+.p-kod { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap }
+.p-kod input { font: inherit; font-size: 26px; letter-spacing: 6px; text-align: center; width: 9.5em; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink) }
+.p-kod input:focus { outline: 2px solid var(--gold-strong); border-color: transparent }
+.p-pad { position: relative; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface); touch-action: none }
+.p-pad canvas { display: block; width: 100%; height: 190px; touch-action: none; cursor: crosshair }
+.p-pad .ciara { position: absolute; left: 8%; right: 8%; bottom: 38px; border-top: 1px solid var(--muted); opacity: .4; pointer-events: none }
+.p-pad .ph { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none }
+.p-suhlas { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; margin: 12px 0 }
+.p-suhlas input { width: 22px; height: 22px; margin-top: 1px; flex: none; accent-color: var(--gold-strong) }
+.chyba { color: var(--bad); font-weight: 600 }
+.ok { color: var(--good); font-weight: 600 }
+.p-ludia { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px }
+.p-ludia span { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px }
+.p-ludia span.ano { background: var(--good-soft); border-color: transparent }
+.p-koniec { text-align: center; padding: 26px 8px; display: grid; gap: 10px; justify-items: center }
+.p-koniec .ik { font-size: 52px; line-height: 1 }
+.p-koniec h1 { font-family: var(--display); font-size: 22px; margin: 0 }
+.p-koniec p { margin: 0; max-width: 34em }
+.p-odt { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; color: var(--muted) }
+.p-over input[type=text] { font: inherit; font-size: 20px; letter-spacing: 3px; text-transform: uppercase; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; width: 12em; max-width: 100%; background: var(--surface); color: var(--ink) }
+.p-pravne { font-size: 12.5px; color: var(--muted) }
+button[disabled] { opacity: .55; cursor: default }
+</style>
+</head>
+<body data-kanc-caka>
+<header class="v-top"><div class="v-wrap"><a href="https://www.alphareality.sk/" data-kanc-web><img src="logo.png" alt="Alpha Reality"></a><div class="v-top-t" id="titul">Podpis dokumentu</div></div></header>
+<main class="p-wrap" id="obsah"><div class="v-box"><span class="meta">Načítavam…</span></div></main>
+<footer class="v-wrap v-pata">© <span data-kanc="firma">Alpha Reality s.r.o.</span> · podpis cez Realitného týpka</footer>
+<script src="config.js?v=202610182100"></script>
+<script src="verejne.js?v=202611031900"></script>
+<script type="module" src="podpis.js?v=202611302300"></script>
+</body>
+</html>

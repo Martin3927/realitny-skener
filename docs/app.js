@@ -1374,7 +1374,7 @@
   });
 
   // ---------- navigácia: každá sekcia je krok v histórii prehliadača (funguje tlačidlo Späť)
-  var TABY = ["domov", "inzeraty", "schrankovanie", "nehnutelnosti", "klienti", "odhady", "kalendar", "chat", "matterport", "mapa", "kataster", "asistent", "web", "recenzie", "provizie", "vykon", "makleri", "vzhlad", "historia", "poznamky", "obchody"];
+  var TABY = ["domov", "trh", "inzeraty", "schrankovanie", "nehnutelnosti", "klienti", "odhady", "kalendar", "chat", "matterport", "mapa", "kataster", "asistent", "web", "recenzie", "provizie", "vykon", "makleri", "vzhlad", "historia", "poznamky", "obchody"];
   var SEKCIE = [["inzeraty", "Realitný skener", "skener"], ["schrankovanie", "Schránkovanie", "sch"], ["nehnutelnosti", "Nehnuteľnosti", "nehn"], ["klienti", "Klienti", "klienti"],
     ["kalendar", "Kalendár", "kal"], ["chat", "Chat", "chat"], ["matterport", "Matterport", "matterport"], ["mapa", "Realitná mapa", "mapa"], ["kataster", "Kataster", "kataster"], ["asistent", "AI asistent", "ai"], ["web", "Osobný web", "web"], ["recenzie", "Recenzie", "hviezda"], ["provizie", "Provízie", "euro"], ["odhady", "Odhady", "odhad"]];
   var HLAVNE_SEKCIE = ["inzeraty", "schrankovanie", "nehnutelnosti", "klienti", "kalendar", "chat"];
@@ -1394,6 +1394,7 @@
     if (t === "domov") return true;
     if (t === "poznamky") return smieTodo();
     if (t === "obchody") return smieObchody();
+    if (t === "trh") return maSekciu("inzeraty");
     if (t === "makleri") return admin() && !samostatny();   // samostatný maklér nemá tím
     if (t === "vykon" || t === "vzhlad" || t === "historia") return admin();
     return maSekciu(t);
@@ -1980,6 +1981,7 @@
     if (S.tab !== "vzhlad" && S.vzhladDraft) { S.vzhladDraft = null; aplikujVzhlad(vzhladPreMna()); }
     var tabs = SEKCIE.filter(function (x) { return maSekciu(x[0]); }).map(function (x) { return x[0] === "provizie" && !admin() ? ["provizie", "Moje provízie", "euro"] : x; });
     if (smieObchody()) tabs.push(["obchody", "Prebiehajúce obchody", "obchod"]);
+    if (maSekciu("inzeraty")) tabs.push(["trh", "Trh", "trh"]);
     if (smieTodo()) tabs.push(["poznamky", "ToDo List", "poznamky"]);
     if (admin()) tabs.push(["vykon", "Výkon", "vykon"]);
     if (admin() && !samostatny()) tabs.push(["makleri", "Makléri", "makleri"]);
@@ -2078,7 +2080,7 @@
 
   // menu z dlaždíc – na počítači bočný panel, na mobile/tablete rozbaľovacia plocha
   var SKUPINY_MENU = [["Práca", ["domov", "inzeraty", "schrankovanie", "nehnutelnosti", "obchody", "klienti", "odhady", "kalendar", "poznamky", "provizie"]], ["Tím", ["chat", "matterport", "recenzie"]],
-    ["Nástroje", ["mapa", "kataster", "asistent", "web"]], ["Správa", ["vykon", "makleri", "vzhlad", "historia"]]];
+    ["Nástroje", ["mapa", "trh", "kataster", "asistent", "web"]], ["Správa", ["vykon", "makleri", "vzhlad", "historia"]]];
   function menuDlazdice(tabs) {
     var podla = { domov: ["domov", "Prehľad", "domov"] }; tabs.forEach(function (t) { podla[t[0]] = t; });
     return SKUPINY_MENU.map(function (g) {
@@ -2157,6 +2159,7 @@
     else if (S.tab === "schrankovanie") { if (!S.schEdit && !S.sidForm) vykresliSchrankovanie(); }
     else if (S.tab === "makleri") { var fo = document.activeElement, prazdne = !$("#obsah").children.length; if (prazdne || (!S.mkPohlad && !(fo && fo.closest && fo.closest("#obsah") && /INPUT|TEXTAREA|SELECT/.test(fo.tagName)))) vykresliMaklerov(); }
     else if (S.tab === "vykon") vykresliVykon();
+    else if (S.tab === "trh") vykresliPrehladTrhu();
     else if (S.tab === "domov") vykresliDomov();
     else if (S.tab === "nehnutelnosti") { if (!$(".ponuka-form") && !$(".ponuka-detail") && !$(".export")) vykresliNehnutelnosti(); }
     else if (S.tab === "klienti") { var fk = document.activeElement; if (!$(".dopyt-form") && !$(".dopyt-detail") && !$(".pred-detail") && !(fk && fk.closest && fk.closest("#obsah") && /INPUT|TEXTAREA|SELECT/.test(fk.tagName))) vykresliKlientov(); }
@@ -2798,10 +2801,25 @@
   }
   // „📅 na portáli od 15. 10. (20 dní)“ – dátum z portálu, inak kedy ho skener prvýkrát videl
   function naPortaliOd(z) {
-    var dni = dniNaPortali(z), od = new Date(zverejnene(z)).toISOString();
+    var dni = dniNaPortali(z), od = new Date(zverejnene(z)).toISOString(), T = naTrhu(z);
     var kolko = dni <= 0 ? "dnes" : dni === 1 ? "1 deň" : dni <= 4 ? dni + " dni" : dni + " dní";
+    var navyse = (T.spolu > T.dni ? " · spolu s predošlým inzerátom " + ptrDni(T.spolu) : "") +
+      (T.zlacnel ? " · " + T.zlacnel + "× zlacnel" + (T.zmena ? " (" + nf.format(T.zmena) + " %)" : "") : "");
+    if (!z.aktivny) return '<span class="na-portali" title="Na portáli od ' + datum(od) + " do " + datum(z.naposledy) + " · v skeneri od " + datum(z.prvy_krat, true) + '">📅 bol na portáli ' +
+      ptrDni(T.dni) + " (" + datum(od) + " – " + datum(z.naposledy) + ")" + navyse + "</span>";
     return '<span class="na-portali" title="Na portáli od ' + datum(od) + " · v skeneri od " + datum(z.prvy_krat, true) + '">📅 na portáli od ' +
-      datum(od) + " (" + kolko + ")</span>";
+      datum(od) + " (" + kolko + ")" + navyse + "</span>";
+  }
+  // doba na trhu: od zverejnenia do dnes (zmiznutý do posledného videnia); ten istý byt zverejnený znova (zhoda fotiek,
+  // najviac 60 dní po zmiznutí predošlého) sa počíta od prvého inzerátu; koľkokrát zlacnel a o koľko od prvej ceny
+  function naTrhu(z) {
+    var den = function (t) { var d = new Date(t); d.setHours(12, 0, 0, 0); return d.getTime(); };
+    var zac = den(zverejnene(z)), kon = den(z.aktivny ? Date.now() : z.naposledy), prv = zac;
+    ((S.predtym || {})[z.id] || []).forEach(function (x) { if (x.od && x.do && den(x.do) >= zac - 60 * 864e5 && den(x.od) < prv) prv = den(x.od); });
+    var h = (z.historia_cien || []).filter(function (x) { return x && x[1]; }), zl = 0;
+    for (var i = 1; i < h.length; i++) if (h[i][1] < h[i - 1][1]) zl++;
+    var zmena = h.length > 1 && z.cena && h[0][1] && z.cena !== h[0][1] ? Math.round((z.cena / h[0][1] - 1) * 1000) / 10 : null;
+    return { dni: Math.max(0, Math.round((kon - zac) / 864e5)), spolu: Math.max(0, Math.round((kon - prv) / 864e5)), zlacnel: zl, zmena: zmena };
   }
   // kalendárne dni (zverejnené včera = 1 deň), nie podľa hodiny dňa
   function dniNaPortali(z) {
@@ -4440,6 +4458,7 @@
       matterport: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/><path d="M18 11h.01"/>',
       chat: '<path d="M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 21l1.4-4.4A8.5 8.5 0 1 1 20.5 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
       zvon: '<path d="M6 9a6 6 0 1 1 12 0c0 6.5 2.5 8 2.5 8h-17S6 15.5 6 9"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0"/>',
+      trh: '<path d="M3 21h18"/><path d="m4 16 5-5 4 3 7-8"/><path d="M15 6h5v5"/>',
       vykon: '<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx=".5"/><rect x="10.5" y="5" width="3" height="13" rx=".5"/><rect x="16" y="13.5" width="3" height="4.5" rx=".5"/>',
       makleri: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0"/><circle cx="17.2" cy="9" r="2.6"/><path d="M16.5 14.3a5 5 0 0 1 5 5"/>',
       profil: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -5903,6 +5922,7 @@
         text1("Platná od", "zmluva_od", i.zmluva_od, { i: true, typ: "date" }) + text1("Platná do", "zmluva_do", i.zmluva_do, { i: true, typ: "date" }) + "</div>" +
         '<div class="pf-dok pf-dok-dohoda">' + D.map(function (d, n) { return d.druh === "dohoda" ? '<span class="chip-obec">📄 ' + esc(d.nazov) + '<button type="button" data-dok-zmaz="' + n + '" aria-label="Odobrať">×</button></span>' : ""; }).join("") +
         '<label class="btn">📎 Priložiť podpísanú dohodu (PDF)<input type="file" accept=".pdf,application/pdf,image/*" data-dok-dohoda hidden></label></div>' +
+        '<p class="meta">Dohodu môžeš poslať klientovi aj na podpis na diaľku – po uložení ponuky v jej detaile (✍️ Podpis na diaľku). Podpísaná sa sem pridá sama.</p>' +
         '<div class="form-grid">' + proviziaPole("Provízia", "provizia", i) + proviziaPole("Časť provízie pre RK", "provizia_rk", i) + "</div>" +
         '<label class="field"><span>Poznámka</span><textarea data-i="poznamka" rows="3">' + esc(i.poznamka || "") + "</textarea></label>" +
         '<h4>Dokumenty <small class="meta">list vlastníctva, zmluva, energetický certifikát…</small></h4>' +
@@ -6449,10 +6469,12 @@
       todoSekcia({ t: "ponuka", id: String(p.id), n: todoNazovPonuky(p) }) +
       (mozem ? sekciaVyrocia(p, I) + sekciaBezZaujmu(p) : "") +
       sekciaObhliadky(p, mozem) +
-      (mozem ? sekciaProtokolov(p) : "") +
+      (mozem ? sekciaProtokolov(p) + sekciaPodpisov("n", p.id) : "") +
       ((p.historia_cien || []).length > 1 ? '<p class="meta">Vývoj ceny: ' + p.historia_cien.map(function (x) { return datum(x[0]) + " " + eur(x[1]); }).join(" → ") + "</p>" : "") +
       (mozem ? sekciaHistorie("nehnutelnosti", p.id) : "") +
-      '<p class="meta">Vytvorené ' + datum(p.vytvorene, true) + " · upravené " + datum(p.upravene, true) + (p.zdroj_inzerat ? " · prenesené zo skenera" : "") + "</p></div>";
+      '<p class="meta">Vytvorené ' + datum(p.vytvorene, true) + " · upravené " + datum(p.upravene, true) + (p.zdroj_inzerat ? " · prenesené zo skenera" : "") +
+        (p.stav === "aktivne" || p.stav === "rezervovane" ? " · 📅 na trhu " + ptrDni(Math.max(0, Math.round((Date.now() - new Date(p.vytvorene).getTime()) / 864e5))) :
+          p.stav === "predane" && p.predane_kedy ? " · " + (p.transakcia === "prenajom" ? "prenajaté" : "predané") + " po " + ptrDni(Math.max(0, Math.round((new Date(p.predane_kedy) - new Date(p.vytvorene)) / 864e5))) : "") + "</p></div>";
     el.innerHTML = h;
     napojHistoriu(el);
     window.TYPEK_MEDIA.napoj(el);
@@ -7362,6 +7384,236 @@
         await rpc("protokol_zmazat", { p_id: id });
         S.protokoly = S.protokoly.filter(function (x) { return x.id !== id; });
         protPrekresli(p.id); toast("Protokol je zmazaný.");
+      }
+    } catch (err) { b.disabled = false; toast(chybaText(err), true); }
+  });
+  // ---------- podpis na diaľku: dohodu (PDF) podpíše klient prstom vo svojom mobile cez odkaz
+  var PODPIS_DRUH = { sprostredkovanie: "Dohoda o sprostredkovaní", rezervacna: "Rezervačná dohoda", ine: "Iný dokument" };
+  function podpisUrl(t) { return new URL("podpis.html?t=" + encodeURIComponent(t), location.href).href; }
+  function podpisFunkcia(telo) { return volajFunkciu("podpis?forceFunctionRegion=eu-central-1", telo); }
+  function podpisNajdi(id) {
+    var V = S.podpisy || {}, n = null;
+    Object.keys(V).some(function (k) { n = (V[k] || []).find(function (x) { return x.id === id; }) || null; return !!n; });
+    return n;
+  }
+  function podpisPrekresli(t, id) {
+    var el = document.getElementById("pdp-" + t + "-" + id); if (el) el.innerHTML = podpisyObsahHtml(t, id);
+  }
+  async function nacitajPodpisy(t, id) {
+    var L = await rpc("podpisy_zoznam", t === "n" ? { p_nehnutelnost: id } : { p_obchod: id });
+    (S.podpisy = S.podpisy || {})[t + ":" + id] = L || [];
+    (S.podpisyCas = S.podpisyCas || {})[t + ":" + id] = Date.now();
+    podpisPrekresli(t, id);
+  }
+  function sekciaPodpisov(t, id) {
+    var k = t + ":" + id, cas = (S.podpisyCas || {})[k] || 0;
+    if (Date.now() - cas > 20000) {
+      (S.podpisyCas = S.podpisyCas || {})[k] = Date.now();
+      setTimeout(function () { nacitajPodpisy(t, id).catch(function () { var el = document.getElementById("pdp-" + t + "-" + id); if (el && !(S.podpisy || {})[k]) el.innerHTML = '<p class="meta">Podpisy sa nepodarilo načítať.</p>'; }); }, 0);
+    }
+    return '<section class="pd-sekcia podpisy" id="pd-podpisy-' + t + '"><div class="pd-sek-hlava"><h4>✍️ Podpis na diaľku</h4>' +
+      '<button type="button" class="btn" data-podpis-novy="' + t + ":" + id + '">+ Poslať na podpis</button></div>' +
+      '<div id="pdp-' + t + "-" + id + '">' + podpisyObsahHtml(t, id) + "</div></section>";
+  }
+  function podpisStranaHtml(x, s) {
+    var stav = s.podpisane ? "podpísal(a) " + datum(s.podpisane, true) : s.otvorene ? "otvoril(a) odkaz " + datum(s.otvorene, true) + ", ešte nepodpísal(a)" :
+      s.pozvanka_odoslana ? "odkaz poslaný " + datum(s.pozvanka_odoslana, true) + ", zatiaľ neotvorený" : "odkaz ešte neotvoril(a)";
+    var text = "Dobrý deň, posielam vám na podpis dokument „" + x.nazov + "“. Prečítate si ho a podpíšete prstom priamo v mobile – pred podpisom vám príde overovací kód na e-mail " + s.email + ":\n" + podpisUrl(s.token) + "\n\n" + podpis();
+    return '<li class="' + (s.podpisane ? "ano" : "") + '"><span class="podpis-ik" aria-hidden="true">' + (s.podpisane ? "✓" : s.otvorene ? "👁" : "○") + "</span><div><b>" + esc(s.meno) + '</b> <span class="meta">' + esc(s.email) + "</span>" +
+      '<div class="meta">' + esc(stav) + "</div>" +
+      (x.stav === "caka" && !s.podpisane ? '<div class="pd-zdiel-btns">' +
+        (s.telefon ? '<a class="btn wa" href="' + esc(odkazSpravy("wa", s.telefon, text)) + '" target="_blank" rel="noopener" data-podpis-poslal="' + s.id + ':whatsapp">WhatsApp</a>' +
+          '<a class="btn" href="' + esc(odkazSpravy("sms", s.telefon, text)) + '" data-podpis-poslal="' + s.id + ':sms">💬 SMS</a>' : "") +
+        '<button type="button" class="btn" data-podpis-pozvat="' + x.id + ":" + s.id + '">✉️ ' + (s.pozvanka_odoslana ? "E-mail znova" : "Poslať e-mailom") + "</button>" +
+        '<button type="button" class="btn ghost" data-podpis-kopiruj="' + esc(s.token) + '">📋 Kopírovať odkaz</button></div>' : "") + "</div></li>";
+  }
+  var PODPIS_UDALOST = { vytvorene: "Dokument pripravený", odoslane: "Odoslaný na podpis", pozvanka: "Odkaz poslaný", otvorene: "Odkaz otvorený", kod: "Kód poslaný na e-mail",
+    zly_kod: "Nesprávny kód", overene: "Overené kódom", podpisane: "Podpísané", zrusene: "Zrušené", dokoncene: "Podpísané PDF hotové", odoslane_pdf: "PDF odoslané e-mailom" };
+  function podpisRiadokHtml(x) {
+    var L = x.strany || [], hotovo = L.filter(function (s) { return s.podpisane; }).length, vsetci = L.length && hotovo === L.length;
+    var chip = x.stav === "podpisane" ? '<span class="chip won">✓ Podpísané</span>' : x.stav === "zrusene" ? '<span class="chip lost">Zrušené</span>' :
+      vsetci ? '<span class="chip maybe">Pripravuje sa PDF</span>' : '<span class="chip na">Čaká · podpísali ' + hotovo + " z " + L.length + "</span>";
+    var mena = {}; L.forEach(function (s) { mena[s.id] = s.meno; });
+    return '<li class="prot-riadok podpis-riadok" data-podpis-id="' + x.id + '"><div class="prot-hl"><b>' + esc(x.nazov) + "</b> " + chip + "</div>" +
+      '<div class="meta">' + esc(PODPIS_DRUH[x.druh] || "Dokument") + " · poslané " + esc(datum(x.odoslane || x.vytvorene, true)) + (x.vytvoril_meno ? " · " + esc(x.vytvoril_meno) : "") +
+        (x.stav === "podpisane" ? " · podpísané všetkými " + esc(datum(x.dokoncene, true)) + " · kód " + esc(x.kod.slice(0, 4) + "-" + x.kod.slice(4)) : "") + "</div>" +
+      '<ul class="podpis-ludia">' + L.map(function (s) { return podpisStranaHtml(x, s); }).join("") + "</ul>" +
+      (x.chyba ? '<p class="meta">⚠️ Podpísané PDF sa zatiaľ nepodarilo pripraviť – Týpek to skúsi znova o pár minút.</p>' : "") +
+      '<div class="pd-zdiel-btns">' +
+        (x.stav === "podpisane" ? '<button type="button" class="btn primary" data-podpis-pdf="' + esc(x.podpisany_subor) + '">📄 Podpísané PDF</button>' +
+          '<button type="button" class="btn ghost" data-podpis-poslat-pdf="' + x.id + '">✉️ Poslať PDF znova</button>' : "") +
+        '<button type="button" class="btn ghost" data-podpis-pdf="' + esc(x.subor) + '">' + (x.stav === "podpisane" ? "Pôvodné PDF" : "📄 PDF na podpis") + "</button>" +
+        '<button type="button" class="btn ghost" data-podpis-zaznam="' + x.id + '" aria-expanded="' + (S.podpisZaznam === x.id) + '">🧾 Priebeh</button>' +
+        (x.stav === "caka" && vsetci ? '<button type="button" class="btn" data-podpis-dokoncit="' + x.id + '">Dokončiť teraz</button>' : "") +
+        (x.stav === "caka" ? '<button type="button" class="btn ghost" data-podpis-zrusit="' + x.id + '">Zrušiť</button>' : "") + "</div>" +
+      (S.podpisZaznam === x.id ? '<ol class="podpis-zaznam">' + (x.zaznam || []).map(function (z) {
+        return "<li><span class=\"meta\">" + esc(datum(z.cas, true)) + "</span> " + esc(PODPIS_UDALOST[z.udalost] || z.udalost) + (z.strana_id && mena[z.strana_id] ? " – " + esc(mena[z.strana_id]) : "") +
+          (z.ip ? ' <span class="meta">· IP ' + esc(z.ip) + "</span>" : "") + (z.detail && z.udalost !== "vytvorene" ? ' <span class="meta">· ' + esc(z.detail) + "</span>" : "") + "</li>"; }).join("") + "</ol>" : "") + "</li>";
+  }
+  function podpisyObsahHtml(t, id) {
+    var L = (S.podpisy || {})[t + ":" + id];
+    if (!L) return '<p class="meta">Načítavam…</p>';
+    if (!L.length) return '<p class="meta">Pošli klientovi dohodu odkazom: prečíta si ju v mobile, overí sa kódom z e-mailu a podpíše prstom. ' +
+      "Podpísané PDF so záznamom o podpise sa samo uloží " + (t === "n" ? "do dokumentov ponuky" : "k obchodu") + " a príde všetkým e-mailom.</p>";
+    return '<ul class="prot-zoz">' + L.map(podpisRiadokHtml).join("") + "</ul>";
+  }
+  // kto podpisuje – predvyplnenie z ponuky (majiteľ, spoluvlastníci) alebo z obchodu (kupujúci / predávajúci)
+  function podpisPredvolene(t, id, druh) {
+    var L = [];
+    function pridaj(m, e, tel) { if ((m || "").trim() || (e || "").trim()) L.push({ meno: (m || "").trim(), email: (e || "").trim(), telefon: (tel || "").trim() }); }
+    if (t === "n") {
+      var I = (S.ponukyInt || {})[id] || {};
+      pridaj(I.majitel_meno, I.majitel_email, I.majitel_telefon);
+      (I.spoluvlastnici || []).forEach(function (x) { pridaj(x.meno, x.email, x.telefon); });
+    } else {
+      var o = obchNajdi(id) || {};
+      if (druh === "sprostredkovanie") pridaj(o.predavajuci_meno, o.predavajuci_email, o.predavajuci_telefon);
+      else pridaj(o.kupujuci_meno, o.kupujuci_email, o.kupujuci_telefon);
+    }
+    return L.slice(0, 5);
+  }
+  function podpisNazovPredvoleny(t, id, druh) {
+    var n = t === "n" ? nazovPonuky((S.ponuky || []).find(function (p) { return p.id === id; }) || {}) : ((obchNajdi(id) || {}).nazov || "");
+    return ((druh === "ine" ? "Dokument" : PODPIS_DRUH[druh]) + (n ? " – " + n : "")).slice(0, 160);
+  }
+  function podpisDialog(t, id) {
+    var stare = $("#podpis-okno"); if (stare) stare.remove();
+    var obch = t === "o" ? obchNajdi(id) : null, I = t === "n" ? (S.ponukyInt || {})[id] || {} : null;
+    var druh = t === "n" ? (I.zmluva ? "ine" : "sprostredkovanie") : (obch && !obch.rezervacna ? "rezervacna" : obch && !obch.sprostredkovanie ? "sprostredkovanie" : "ine");
+    var D = { druh: druh, nazov: podpisNazovPredvoleny(t, id, druh), nazovRucne: false, strany: podpisPredvolene(t, id, druh), stranyRucne: false, subor: null };
+    if (!D.strany.length) D.strany = [{ meno: "", email: "", telefon: "" }];
+    var w = document.createElement("div"); w.className = "pochvala-var prot-var"; w.id = "podpis-okno";
+    function stranyHtml() {
+      return D.strany.map(function (s, i) {
+        return '<div class="podpis-strana" data-i="' + i + '"><label class="field"><span>Meno a priezvisko</span><input type="text" name="meno" maxlength="120" autocomplete="off" value="' + esc(s.meno) + '"></label>' +
+          '<label class="field"><span>E-mail (príde naň kód)</span><input name="email" type="email" maxlength="160" autocomplete="off" value="' + esc(s.email) + '"></label>' +
+          '<label class="field"><span>Telefón (nepovinné)</span><input name="telefon" type="tel" maxlength="30" autocomplete="off" value="' + esc(s.telefon) + '"></label>' +
+          (D.strany.length > 1 ? '<button type="button" class="menu-sheet-x podpis-strana-x" data-odober="' + i + '" aria-label="Odobrať">×</button>' : "") + "</div>";
+      }).join("") + (D.strany.length < 5 ? '<div class="pd-zdiel-btns"><button type="button" class="btn ghost" data-pridaj>+ Pridať ďalšieho</button>' +
+        (obch ? (obch.predavajuci_meno ? '<button type="button" class="btn ghost" data-pridaj-osobu="p">+ Predávajúci</button>' : "") + (obch.kupujuci_meno ? '<button type="button" class="btn ghost" data-pridaj-osobu="k">+ Kupujúci</button>' : "") : "") + "</div>" : "");
+    }
+    w.innerHTML = '<form class="prot-karta podpis-karta" role="dialog" aria-modal="true" aria-labelledby="podpis-okno-h" novalidate>' +
+      '<div class="todo-karta-hl"><h3 id="podpis-okno-h">✍️ Poslať na podpis na diaľku</h3><button type="button" class="menu-sheet-x" data-zavri aria-label="Zavrieť">×</button></div>' +
+      '<p class="meta">Klient dostane odkaz, prečíta si dokument v mobile, overí sa kódom z e-mailu a podpíše prstom. Keď podpíšu všetci, podpísané PDF so záznamom o podpise sa uloží ' +
+        (t === "n" ? "do dokumentov ponuky" : "k obchodu") + " a príde všetkým e-mailom.</p>" +
+      '<div class="prot-f-dva"><label class="field"><span>Druh</span><select name="druh">' + Object.keys(PODPIS_DRUH).map(function (k) {
+        return '<option value="' + k + '"' + (D.druh === k ? " selected" : "") + ">" + PODPIS_DRUH[k] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="field"><span>Názov dokumentu</span><input type="text" name="nazov" maxlength="160" value="' + esc(D.nazov) + '"></label></div>' +
+      '<label class="field"><span>PDF na podpis (najviac 15 MB)</span><input type="file" name="subor" accept="application/pdf,.pdf"></label>' +
+      '<p class="meta podpis-tip">Dohodu priprav ako pri podpise u klienta doma – vrátane poučenia o odstúpení od zmluvy. Po odoslaní sa PDF už nedá zmeniť.</p>' +
+      "<h4>Kto podpisuje</h4><div id=\"podpis-strany\">" + stranyHtml() + "</div>" +
+      '<label class="field"><span>Správa pre klienta (nepovinné)</span><textarea name="sprava" rows="3" maxlength="600" placeholder="napr. Dobrý deň, posielam dohodu, o ktorej sme sa bavili."></textarea></label>' +
+      '<label class="toggle"><input type="checkbox" name="pozvat" checked> Poslať odkaz e-mailom z Týpka (WhatsAppom alebo SMS ho pošleš potom aj sám)</label>' +
+      '<div class="chyba-txt" id="podpis-chyba" hidden></div>' +
+      '<div class="pd-zdiel-btns"><button type="submit" class="btn primary">Poslať na podpis</button><button type="button" class="btn ghost" data-zavri>Zrušiť</button></div></form>';
+    document.body.appendChild(w);
+    var f = w.querySelector("form"), box = w.querySelector("#podpis-strany"), chyba = w.querySelector("#podpis-chyba");
+    function citajStrany() {
+      D.strany = Array.prototype.map.call(box.querySelectorAll(".podpis-strana"), function (r) {
+        return { meno: r.querySelector('[name="meno"]').value, email: r.querySelector('[name="email"]').value, telefon: r.querySelector('[name="telefon"]').value };
+      });
+    }
+    function prekresliStrany() { box.innerHTML = stranyHtml(); }
+    function zavri() { w.remove(); }
+    w.addEventListener("click", function (e) {
+      if (e.target === w || e.target.closest("[data-zavri]")) return zavri();
+      var o = e.target.closest("[data-odober]");
+      if (o) { citajStrany(); D.strany.splice(Number(o.dataset.odober), 1); D.stranyRucne = true; return prekresliStrany(); }
+      if (e.target.closest("[data-pridaj]")) { citajStrany(); D.strany.push({ meno: "", email: "", telefon: "" }); D.stranyRucne = true; prekresliStrany(); var p = box.querySelectorAll('[name="meno"]'); if (p.length) p[p.length - 1].focus(); return; }
+      var po = e.target.closest("[data-pridaj-osobu]");
+      if (po && obch) {
+        citajStrany();
+        var k = po.dataset.pridajOsobu === "p", n = { meno: k ? obch.predavajuci_meno : obch.kupujuci_meno, email: (k ? obch.predavajuci_email : obch.kupujuci_email) || "", telefon: (k ? obch.predavajuci_telefon : obch.kupujuci_telefon) || "" };
+        if (!D.strany.some(function (s) { return s.meno.trim() === (n.meno || "").trim(); })) {
+          D.strany = D.strany.filter(function (s) { return s.meno.trim() || s.email.trim(); }); D.strany.push(n); D.stranyRucne = true; prekresliStrany();
+        }
+      }
+    });
+    f.nazov.addEventListener("input", function () { D.nazovRucne = true; });
+    box.addEventListener("input", function () { D.stranyRucne = true; });
+    f.druh.addEventListener("change", function () {
+      D.druh = f.druh.value;
+      if (!D.nazovRucne) f.nazov.value = podpisNazovPredvoleny(t, id, D.druh);
+      if (!D.stranyRucne && t === "o") { D.strany = podpisPredvolene(t, id, D.druh); if (!D.strany.length) D.strany = [{ meno: "", email: "", telefon: "" }]; prekresliStrany(); }
+    });
+    function zle(text, el) { chyba.textContent = text; chyba.hidden = false; if (el) el.focus(); }
+    f.onsubmit = async function (e) {
+      e.preventDefault(); chyba.hidden = true; citajStrany();
+      var file = f.subor.files && f.subor.files[0];
+      if (!f.nazov.value.trim()) return zle("Napíš názov dokumentu.", f.nazov);
+      if (!file) return zle("Vyber PDF, ktoré sa má podpísať.", f.subor);
+      if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return zle("Dokument musí byť PDF.", f.subor);
+      if (file.size > 15 * 1024 * 1024) return zle("PDF je väčšie ako 15 MB – zmenši ho (napr. ulož ako PDF znova bez fotiek).", f.subor);
+      var hlava = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+      if (String.fromCharCode.apply(null, hlava) !== "%PDF-") return zle("Súbor nie je platné PDF.", f.subor);
+      var L = D.strany.filter(function (s) { return s.meno.trim() || s.email.trim() || s.telefon.trim(); });
+      if (!L.length) return zle("Pridaj aspoň jedného človeka, ktorý podpisuje.");
+      for (var i = 0; i < L.length; i++) {
+        if (L[i].meno.trim().length < 3) return zle("Doplň meno a priezvisko " + (i + 1) + ". človeka.");
+        if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(L[i].email.trim())) return zle("Doplň správny e-mail pre " + L[i].meno.trim() + " – príde naň overovací kód.");
+      }
+      var tl = f.querySelector('[type="submit"]'); tl.disabled = true; tl.textContent = "Posielam…";
+      var r = null;
+      try {
+        r = await rpc("podpis_novy", { p: Object.assign(t === "n" ? { nehnutelnost_id: id } : { obchod_id: id },
+          { druh: f.druh.value, nazov: f.nazov.value.trim(), sprava: f.sprava.value.trim(), strany: L.map(function (s) { return { meno: s.meno.trim(), email: s.email.trim(), telefon: s.telefon.trim() }; }) }) });
+        var up = await sb.storage.from("podpisy").upload(r.subor, file, { contentType: "application/pdf", upsert: false });
+        if (up && up.error) throw up.error;
+        r = await rpc("podpis_odoslat", { p_id: r.id });
+        var poz = null;
+        try { poz = await podpisFunkcia({ akcia: "pripravit", id: r.id, pozvat: f.pozvat.checked }); } catch (err) { poz = { chyby: [chybaText(err)] }; }
+        zavri();
+        await nacitajPodpisy(t, id).catch(function () {});
+        var sek = $("#pd-podpisy-" + t); if (sek) sek.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (f.pozvat.checked && poz && poz.pozvane) toast("✍️ Odoslané na podpis – odkaz sme poslali e-mailom (" + poz.pozvane + "×).");
+        else if (f.pozvat.checked) toast("✍️ Dokument čaká na podpis, ale e-mail sa nepodarilo poslať – pošli odkaz WhatsAppom alebo SMS.", true);
+        else toast("✍️ Dokument čaká na podpis – pošli odkaz WhatsAppom, SMS alebo ho skopíruj.");
+      } catch (err) {
+        if (r && r.id && r.stav === "priprava") rpc("podpis_zrusit", { p_id: r.id }).catch(function () {});
+        tl.disabled = false; tl.textContent = "Poslať na podpis"; zle(chybaText(err));
+      }
+    };
+    setTimeout(function () { (D.strany[0] && D.strany[0].meno ? f.subor : f.querySelector('[name="meno"]')).focus(); }, 40);
+  }
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest && e.target.closest("[data-podpis-novy],[data-podpis-pozvat],[data-podpis-kopiruj],[data-podpis-pdf],[data-podpis-zaznam],[data-podpis-zrusit],[data-podpis-dokoncit],[data-podpis-poslat-pdf],[data-podpis-poslal]");
+    if (!b) return;
+    if (b.dataset.podpisPoslal) { var q = b.dataset.podpisPoslal.split(":"); rpc("podpis_odkaz_poslany", { p_strana: Number(q[0]), p_ako: q[1] }).catch(function () {}); return; }
+    e.preventDefault();
+    var sek = b.closest("[id^='pdp-']"), m = sek ? /^pdp-([no])-(\d+)$/.exec(sek.id) : null, t = m && m[1], id = m && Number(m[2]);
+    try {
+      if (b.dataset.podpisNovy) { var nn = b.dataset.podpisNovy.split(":"); return podpisDialog(nn[0], Number(nn[1])); }
+      if (b.dataset.podpisKopiruj) return kopiruj(podpisUrl(b.dataset.podpisKopiruj), "Odkaz na podpis je skopírovaný.");
+      if (b.dataset.podpisPdf) {
+        var okno = window.open("about:blank", "_blank");
+        var r = await sb.storage.from("podpisy").createSignedUrl(b.dataset.podpisPdf, 600);
+        if (r.error || !r.data) { if (okno) okno.close(); return toast(chybaText(r.error || new Error("PDF sa nepodarilo otvoriť.")), true); }
+        if (okno) okno.location.href = r.data.signedUrl; else window.open(r.data.signedUrl, "_blank", "noopener");
+        return;
+      }
+      if (b.dataset.podpisZaznam) { var z = Number(b.dataset.podpisZaznam); S.podpisZaznam = S.podpisZaznam === z ? null : z; return podpisPrekresli(t, id); }
+      if (b.dataset.podpisPozvat) {
+        var pz = b.dataset.podpisPozvat.split(":"); b.disabled = true;
+        var o = await podpisFunkcia({ akcia: "pozvat", id: Number(pz[0]), strana_id: Number(pz[1]) });
+        b.disabled = false;
+        if (o.pozvane) toast("✉️ Odkaz na podpis sme poslali e-mailom."); else toast((o.chyby && o.chyby[0]) || "E-mail sa nepodarilo poslať.", true);
+        return nacitajPodpisy(t, id);
+      }
+      var pid = Number(b.dataset.podpisZrusit || b.dataset.podpisDokoncit || b.dataset.podpisPoslatPdf), x = podpisNajdi(pid);
+      if (!x) return;
+      if (b.dataset.podpisZrusit) {
+        if (!confirm2("Zrušiť podpisovanie „" + x.nazov + "“? Odkazy prestanú platiť a kto ešte nepodpísal, už nepodpíše.")) return;
+        b.disabled = true; await rpc("podpis_zrusit", { p_id: pid }); toast("Podpisovanie je zrušené."); return nacitajPodpisy(t, id);
+      }
+      if (b.dataset.podpisDokoncit) {
+        b.disabled = true; b.textContent = "Pripravujem PDF…";
+        var d = await podpisFunkcia({ akcia: "dokoncit", id: pid });
+        toast(d.ok ? "✅ Podpísané PDF je hotové a odoslané e-mailom." : d.caka ? "PDF sa práve pripravuje – o chvíľu ho uvidíš." : (d.chyba || "PDF sa nepodarilo pripraviť."), !d.ok && !d.caka);
+        return nacitajPodpisy(t, id);
+      }
+      if (b.dataset.podpisPoslatPdf) {
+        b.disabled = true; var ps = await podpisFunkcia({ akcia: "poslat_pdf", id: pid }); b.disabled = false;
+        toast(ps.ok ? "✉️ Podpísané PDF sme poslali znova všetkým." : "Niektoré e-maily sa nepodarilo poslať: " + (ps.chyby || []).join(", "), !ps.ok);
       }
     } catch (err) { b.disabled = false; toast(chybaText(err), true); }
   });
@@ -10974,7 +11226,7 @@
   function obchDniDo(iso) { var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((obchDen(iso) - t) / 864e5); }
   // dátum, do ktorého má kataster rozhodnúť: 30 dní od podania, pri autorizovanej zmluve a elektronickom návrhu 20 dní
   function obchLehota(x) {
-    var v = (x.kroky || {}).vklad; if (!v || x.transakcia === "prenajom") return null;
+    var v = (x.kroky || {}).vklad; if (!v || x.transakcia === "prenajom" || OBCH_KON_STOJI.indexOf(x.vklad_stav) >= 0) return null;
     var d = obchDen(v); d.setDate(d.getDate() + (x.vklad_rychly ? 20 : 30));
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
@@ -11108,6 +11360,34 @@
       }, function (err) { toast(chybaText(err), true); prekresli(); });
     }
     el.querySelectorAll(".obch-lehota [data-obch-vklad-datum], .obch-lehota [data-obch-vklad-rychly]").forEach(function (i) { i.onchange = function () { ulozVklad(i.closest(".obch-lehota")); }; });
+    // konanie na katastri: číslo, pracovisko, stav (ukladá sa hneď)
+    function ulozKonanie(box, co) {
+      var x = obchNajdi(box.closest("[data-obch-kroky]").dataset.obchKroky), p = {};
+      if (co === "cislo") p.cislo = box.querySelector("[data-obch-kon-cislo]").value;
+      if (co === "cislo" || co === "prac") p.pracovisko = box.querySelector("[data-obch-kon-prac]").value;
+      if (co === "stav") p.stav = box.querySelector("[data-obch-kon-stav]").value;
+      var staryStav = x.stav;
+      rpc("obchod_konanie", { p_id: x.id, p: p }).then(async function (r) {
+        obchPoZmene(x, r);
+        if (co === "stav" && r.vklad_stav === "povolene") {
+          if (x.nehnutelnost_id && r.stav !== staryStav) await nacitajPonuky().catch(function () {});
+          toast("✅ Vklad povolený – krok „Rozhodnutie katastra“ je odkliknutý." + (r.stav !== staryStav ? obchPonukaText(x, r.stav) : ""));
+        } else if (co === "stav") toast(r.vklad_stav === "prerusene" ? "⏸️ Konanie prerušené – lehotu katastra zatiaľ nepripomínam." : "Stav konania je uložený.");
+        else if (co === "cislo" && r.vklad_cislo) toast("Číslo konania " + r.vklad_cislo + " je uložené.");
+        prekresli();
+      }, function (err) { toast(chybaText(err), true); prekresli(); });
+    }
+    el.querySelectorAll("[data-obch-konanie]").forEach(function (box) {
+      box.querySelector("[data-obch-kon-cislo]").onchange = function () { ulozKonanie(box, "cislo"); };
+      box.querySelector("[data-obch-kon-prac]").onchange = function () { ulozKonanie(box, "prac"); };
+      box.querySelector("[data-obch-kon-stav]").onchange = function () { ulozKonanie(box, "stav"); };
+      box.querySelector("[data-obch-kon-kataster]").onclick = function () {
+        var c = box.querySelector("[data-obch-kon-cislo]").value.trim(), pr = box.querySelector("[data-obch-kon-prac]").value.trim();
+        window.open("https://kataster.skgeodesy.sk/", "_blank", "noopener");
+        if (c) kopiruj(c, "Číslo konania " + c + " je skopírované – na katastri ho vlož v Sledovaní konania" + (pr ? " (pracovisko " + pr + ")" : "") + ".");
+        else toast("Na katastri nájdeš stav v Sledovaní konania – potrebuješ číslo konania a pracovisko.");
+      };
+    });
     el.querySelectorAll("[data-obch-uzavriet]").forEach(function (b) {
       b.onclick = async function () {
         var x = obchNajdi(b.dataset.obchUzavriet), chyba = obchKroky(x).filter(function (q) { return !obchK(x)[q[0]]; }).map(function (q) { return q[1]; });
@@ -11138,6 +11418,24 @@
       (aktivne ? '<label class="obch-lehota-d"><span class="meta">Návrh podaný</span><input type="date" data-obch-vklad-datum value="' + esc(x.kroky.vklad) + '" max="' + esc(dnesIso()) + '"></label>' +
         '<label class="toggle obch-lehota-r"><input type="checkbox" data-obch-vklad-rychly' + (x.vklad_rychly ? " checked" : "") + "> Autorizovaná zmluva + elektronický návrh (20 dní)</label>" :
         '<span class="meta">návrh podaný ' + esc(datum(x.kroky.vklad)) + " · lehota " + (x.vklad_rychly ? "20" : "30") + " dní</span>") + "</div>";
+  }
+  // konanie o vklade: číslo konania, pracovisko a stav (maklér ho zistí na katastri v Sledovaní konania)
+  var OBCH_KON_STAV = [["konanie", "V konaní"], ["prerusene", "Prerušené"], ["povolene", "Vklad povolený"], ["zamietnute", "Zamietnutý"], ["zastavene", "Zastavené"]];
+  var OBCH_KON_STOJI = ["prerusene", "povolene", "zamietnute", "zastavene"];
+  function obchKonanieHtml(x, aktivne) {
+    if (x.transakcia === "prenajom" || !(x.kroky || {}).vklad) return "";
+    var st = OBCH_KON_STAV.find(function (q) { return q[0] === x.vklad_stav; }), pon = x.nehnutelnost_id && (S.ponuky || []).find(function (q) { return q.id === x.nehnutelnost_id; });
+    var chip = st ? '<span class="chip ' + (x.vklad_stav === "povolene" ? "won" : x.vklad_stav === "konanie" ? "maybe" : "lost") + '">' + esc(st[1]) + (x.vklad_stav_kedy ? " · " + esc(datum(x.vklad_stav_kedy)) : "") + "</span>" : "";
+    var info = x.vklad_stav === "prerusene" ? '<div class="meta">⏸️ Konanie je prerušené – lehota katastra stojí, kým sa nedoplnia podklady. Zisti na katastri, čo chýba.</div>' :
+      x.vklad_stav === "zamietnute" || x.vklad_stav === "zastavene" ? '<div class="meta">⚠️ Vklad nebol povolený – rieš s právnikom, či podať návrh znova.</div>' : "";
+    if (!aktivne || !obchBezi(x)) return x.vklad_cislo || st ? '<div class="obch-konanie"><span class="meta">Konanie na katastri</span> <b>' + esc(x.vklad_cislo || "—") + "</b>" +
+      (x.vklad_pracovisko ? ' <span class="meta">· OÚ ' + esc(x.vklad_pracovisko) + "</span>" : "") + " " + chip + info + "</div>" : "";
+    return '<div class="obch-konanie" data-obch-konanie><div class="obch-konanie-hl"><span class="meta">Konanie na katastri</span> ' + chip + "</div>" +
+      '<div class="obch-konanie-polia"><label class="field"><span>Číslo konania</span><input type="text" data-obch-kon-cislo value="' + esc(x.vklad_cislo || "") + '" placeholder="V 1234/2026" maxlength="20" autocomplete="off"></label>' +
+      '<label class="field"><span>Okresný úrad (katastrálny odbor)</span><input type="text" data-obch-kon-prac value="' + esc(x.vklad_pracovisko || (pon && pon.okres) || "") + '" maxlength="80" autocomplete="off"></label>' +
+      '<label class="field"><span>Stav konania</span><select data-obch-kon-stav><option value="">— nezistený —</option>' + OBCH_KON_STAV.map(function (q) {
+        return '<option value="' + q[0] + '"' + (x.vklad_stav === q[0] ? " selected" : "") + ">" + q[1] + "</option>"; }).join("") + "</select></label></div>" + info +
+      '<div class="pd-zdiel-btns"><button type="button" class="btn ghost" data-obch-kon-kataster>🔎 Pozrieť stav na katastri</button></div></div>';
   }
   function obchTerminFormHtml(x) {
     var T = S.obchTermin; if (!T || T.id !== x.id) return "";
@@ -11178,7 +11476,7 @@
         return '<div class="obch-krok' + (d ? " hotovo" : zamok ? " zamknuty" : prvy && prvy[0] === q[0] ? " dalsi" : "") + '">' + (aktivne ? '<button type="button" class="obch-krok-btn" data-obch-krok="' + q[0] + '" aria-pressed="' + !!d + '"' +
           (zamok ? ' disabled title="Odomkne sa po kroku: ' + esc(zamok) + '"' : "") + ">" + obsah + "</button>" : '<span class="obch-krok-btn">' + obsah + "</span>") + ext + "</div>";
       }).join("") +
-      obchTerminFormHtml(x) + obchLehotaHtml(x, aktivne) +
+      obchTerminFormHtml(x) + obchLehotaHtml(x, aktivne) + obchKonanieHtml(x, aktivne) +
       (bezi ? (smiem ? '<button type="button" class="btn ' + (hotove === K.length ? "primary" : "") + ' obch-uzavriet" data-obch-uzavriet="' + x.id + '">🏁 Obchod úspešne uzavretý</button>' : "") :
         x.stav === "dokonceny" ? '<div class="obch-uzavrety">🏁 Úspešne uzavretý' + (x.uzavrete ? " " + datum(x.uzavrete) : "") + "</div>" : "") + "</div></div>";
   }
@@ -11512,7 +11810,7 @@
     el.innerHTML = (ziva ? '<div class="box obch-box obch-detail" data-nestrazit><div class="pd-hlava"><button class="btn ghost" type="button" data-of="spat">← Prebiehajúce obchody</button>' +
         (pon ? '<button type="button" class="btn ghost" data-ponuka-otvor="' + pon.id + '">🏠 Ponuka' + (pon.cislo ? " č. " + esc(pon.cislo) : "") + " ›</button>" : "") + "</div>" +
         '<h2 class="obch-det-nazov">' + esc(ziva.nazov) + "</h2>" +
-        '<div id="obch-det-panel">' + obchDetailPanelHtml(ziva) + "</div></div>" : "") +
+        '<div id="obch-det-panel">' + obchDetailPanelHtml(ziva) + "</div>" + sekciaPodpisov("o", ziva.id) + "</div>" : "") +
       '<form class="box obch-form" id="f-obch" data-strazit>' + (ziva ? "" : '<div class="pd-hlava"><button class="btn ghost" type="button" data-of="spat">← Prebiehajúce obchody</button></div>') +
       "<h3>" + (x.id ? "✏️ Údaje obchodu" : "Nový prebiehajúci obchod") + "</h3>" +
       "<h4>Nehnuteľnosť</h4>" +
@@ -11645,6 +11943,7 @@
       if (o.stav === "dokonceny" || o.stav === "zruseny") { S.obchForm = null; return vykresliObchody(); }
       panel.innerHTML = obchDetailPanelHtml(o); napojKrokyObchodu(panel, prekresliPanel);
       x.stav = o.stav; x.kroky = o.kroky; x.terminy = o.terminy; x.vklad_rychly = o.vklad_rychly; x.upravene = o.upravene;
+      x.vklad_cislo = o.vklad_cislo; x.vklad_pracovisko = o.vklad_pracovisko; x.vklad_stav = o.vklad_stav; x.vklad_stav_kedy = o.vklad_stav_kedy;
       // dohody odkliknuté na karte sa prenesú aj do formulára, aby ich uloženie nevrátilo späť
       if (x.sprostredkovanie !== o.sprostredkovanie) { x.sprostredkovanie = o.sprostredkovanie; f.sprostredkovanie.checked = !!o.sprostredkovanie; }
       if (x.rezervacna !== o.rezervacna) { x.rezervacna = o.rezervacna; f.rezervacna.checked = !!o.rezervacna; if (o.rezervacna_datum && !f.rezervacna_datum.value) f.rezervacna_datum.value = o.rezervacna_datum; }
@@ -13737,6 +14036,241 @@
           '<b class="gm-val">' + vys[k] + "</b></span></div>";
       }).join("") + "</div>" : '<div class="meta">V tomto období nie je zapísaný žiadny hovor.</div>') + "</div></div>";
     return h;
+  }
+  // ------------------------------------------------------------ Trh: mesačný prehľad zo skenera
+  // ponukové ceny z portálov (nie predajné), doba na trhu od zverejnenia do zmiznutia (aj s predošlým inzerátom toho istého bytu),
+  // zlacnené, najdlhšie na trhu; príspevok na sociálne siete a PDF pre majiteľa
+  var PTR_TYP = [["byt", "Byty", "bytov", "byty"], ["dom", "Domy", "domov", "domy"], ["pozemok", "Pozemky", "pozemkov", "pozemky"], ["chata", "Chaty", "chát", "chaty"], ["garaz", "Garáže", "garáží", "garáže"]];
+  var PTR_MES = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
+  var PTR_MES_KR = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep", "okt", "nov", "dec"];
+  function ptrTyp(t) { return PTR_TYP.find(function (x) { return x[0] === t; }) || PTR_TYP[0]; }
+  function ptrTvar(n, t) { return t[n === 1 ? 0 : n >= 2 && n <= 4 ? 1 : 2]; }
+  function ptrDni(n) { n = Math.round(n); return n + (n === 1 ? " deň" : n >= 2 && n <= 4 ? " dni" : " dní"); }
+  function ptrMes(iso, kratko) { var d = new Date(String(iso).slice(0, 10) + "T12:00:00"); return kratko ? PTR_MES_KR[d.getMonth()] : PTR_MES[d.getMonth()] + " " + d.getFullYear(); }
+  function ptrPopisFiltra(r) { var t = ptrTyp(r.typ); return (r.izby ? (r.izby >= 4 ? "4 a viac izbové " : r.izby + "-izbové ") + "byty" : t[1].toLowerCase()) + " · okres " + r.okres; }
+  // posledný celý mesiac s údajmi (pre príspevok); v prvých dňoch nového mesiaca je to minulý mesiac
+  function ptrMesiacPrispevku(r) {
+    var M = (r.mesiace || []).filter(function (m) { return !m.neuplny; });
+    if (!M.length) return null;
+    var dnes = new Date().toISOString().slice(0, 10), posl = M[M.length - 1];
+    return posl.do >= dnes && M.length > 1 ? M[M.length - 2] : posl;
+  }
+  function ptrZmenaCeny(r, m) {
+    var M = r.mesiace || [], i = M.indexOf(m);
+    if (i < 1 || !m.cena_m2 || !M[i - 1].cena_m2) return null;
+    return Math.round((m.cena_m2 / M[i - 1].cena_m2 - 1) * 1000) / 10;
+  }
+  async function nacitajPrehladTrhu() {
+    var F = S.ptrF, kluc = [F.okres, F.typ, F.izby].join("|");
+    S.ptrChyba = null;
+    try {
+      var r = await rpc("trh_prehlad", { p_okres: F.okres || null, p_typ: F.typ, p_izby: F.izby ? Number(F.izby) : null });
+      S.ptr = r; S.ptrKluc = kluc; S.ptrCas = Date.now(); if (!F.okres && r) F.okres = r.okres;
+      S.ptrKluc = [F.okres, F.typ, F.izby].join("|");
+    } catch (e) { S.ptr = null; S.ptrChyba = chybaText(e); S.ptrKluc = kluc; }
+    if (admin() && S.ptrPripominat == null) S.ptrPripominat = await rpc("trh_pripominat_stav").catch(function () { return true; });
+  }
+  async function vykresliPrehladTrhu() {
+    var el = $("#obsah"), F = S.ptrF = S.ptrF || { okres: "", typ: "byt", izby: "" };
+    var kluc = [F.okres, F.typ, F.izby].join("|");
+    if (!S.ptr && !S.ptrChyba || S.ptrKluc !== kluc || Date.now() - (S.ptrCas || 0) > 10 * 60000) {
+      if (!S.ptr || S.ptrKluc !== kluc) el.innerHTML = '<div class="box kostra"></div>';
+      await nacitajPrehladTrhu();
+      if (S.tab !== "trh") return;
+    }
+    var r = S.ptr;
+    if (!r) { el.innerHTML = '<div class="box"><h2>📊 Trh</h2><p class="meta">' + esc(S.ptrChyba || "Prehľad sa nepodarilo načítať.") + "</p></div>"; return; }
+    var T = r.teraz || {}, t = ptrTyp(r.typ), M = r.mesiace || [], mp = ptrMesiacPrispevku(r);
+    var zm = mp && mp.cena_m2 && T.cena_m2 ? Math.round((T.cena_m2 / mp.cena_m2 - 1) * 1000) / 10 : null;
+    function dlazdica(cislo, popis, pod) { return '<div class="ptr-dl"><b>' + cislo + "</b><span>" + popis + "</span>" + (pod ? "<small>" + pod + "</small>" : "") + "</div>"; }
+    var h = '<div class="box ptr"><div class="ptr-hl"><div><h2>📊 Trh</h2><p class="meta">Ponukové ceny zo skenera · ' + esc(ptrPopisFiltra(r)) +
+        (r.od ? " · sledované od " + esc(datum(r.od)) : "") + "</p></div>" +
+        '<div class="pd-zdiel-btns"><button type="button" class="btn" data-ptr="prispevok" aria-pressed="' + !!S.ptrPrisp + '">📣 Príspevok</button>' +
+        '<button type="button" class="btn" data-ptr="pdf">🖨️ PDF pre majiteľa</button></div></div>' +
+      '<div class="ptr-filtre">' + ((r.okresy || []).length > 1 ? '<label class="field"><span>Okres</span><select data-ptrf="okres">' + r.okresy.map(function (o) {
+          return '<option' + (o === r.okres ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select></label>" : "") +
+        '<label class="field"><span>Druh</span><select data-ptrf="typ">' + PTR_TYP.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === r.typ ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" +
+        (r.typ === "byt" ? '<label class="field"><span>Izby</span><select data-ptrf="izby"><option value="">všetky</option>' + [1, 2, 3, 4].map(function (n) {
+          return '<option value="' + n + '"' + (Number(F.izby) === n ? " selected" : "") + ">" + (n === 4 ? "4 a viac" : n + "-izbové") + "</option>"; }).join("") + "</select></label>" : "") + "</div>";
+    if (!r.od) { el.innerHTML = h + '<p class="meta">Pre tento okres skener zatiaľ nemá údaje.</p></div>'; return napojPrehladTrhu(el); }
+    h += '<div class="ptr-dlazdice">' +
+      dlazdica(nf.format(T.na_trhu || 0), "na trhu teraz", T.na_trhu ? nf.format(T.sukromni || 0) + " od súkromníkov" : "") +
+      dlazdica(T.cena_m2 ? nf.format(T.cena_m2) + " €" : "–", "medián ceny za m²", zm != null ? (zm > 0 ? "▲ " : zm < 0 ? "▼ " : "") + nf.format(Math.abs(zm)) + " % oproti mesiacu " + ptrMes(mp.od).split(" ")[0] : "") +
+      dlazdica(T.doba_90 != null && T.doba_90_n >= 3 ? ptrDni(T.doba_90) : "–", "predaj trvá (medián)", T.doba_90_n ? "z " + T.doba_90_n + " zmiznutých za 3 mesiace" : "málo údajov") +
+      dlazdica(T.dni_na_trhu != null ? ptrDni(T.dni_na_trhu) : "–", "ponuky sú na trhu (medián)", T.znova ? T.znova + "× zverejnené znova" : "") +
+      dlazdica(nf.format(T.nove_30 || 0) + " / " + nf.format(T.zmiznute_30 || 0), "nové / zmiznuté za 30 dní", "") + "</div>";
+    if (S.ptrPrisp && mp) h += ptrPrispevokHtml(r, mp);
+    else if (S.ptrPrisp) h += '<p class="meta">Na príspevok treba aspoň jeden celý mesiac údajov.</p>';
+    h += '<div class="grafy ptr-grafy">' + ptrGrafCeny(M) + ptrGrafPohybu(M) + "</div>";
+    if ((r.izby_prehlad || []).length) h += '<h3 class="stat-nadpis">Byty podľa počtu izieb</h3><div class="tab-wrap"><table class="ptr-tab"><thead><tr><th>Izby</th><th>Na trhu</th><th>Medián €/m²</th><th>Predaj trvá</th></tr></thead><tbody>' +
+      r.izby_prehlad.map(function (x) { return "<tr><td>" + (x.izby >= 4 ? "4 a viac" : x.izby + "-izbové") + "</td><td>" + nf.format(x.na_trhu) + "</td><td>" + (x.cena_m2 ? nf.format(x.cena_m2) + " €" : "–") +
+        "</td><td>" + (x.doba != null && x.doba_n >= 2 ? ptrDni(x.doba) + ' <small class="meta">(' + x.doba_n + ")</small>" : "–") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    h += ptrZoznamHtml("⏳ Najdlhšie na trhu – súkromní predajcovia", "Majitelia, ktorí predávajú dlho, často zvažujú pomoc makléra – oplatí sa im zavolať.", r.najdlhsie, true) +
+      ptrZoznamHtml("📉 Najviac zlacnené", "Ponuky, ktoré zlacneli najviac od zverejnenia.", r.zlacnene, false);
+    h += '<h3 class="stat-nadpis">Po mesiacoch</h3><div class="tab-wrap"><table class="ptr-tab"><thead><tr><th>Mesiac</th><th>Na trhu</th><th>Nové</th><th>Zmiznuté</th><th>Medián €/m²</th><th>Predaj trval</th><th>Zlacnené</th></tr></thead><tbody>' +
+      M.slice().reverse().map(function (m) {
+        return "<tr><td>" + esc(ptrMes(m.od)) + (m.neuplny ? ' <small class="meta">neúplný</small>' : "") + "</td><td>" + nf.format(m.na_trhu) + "</td><td>" + nf.format(m.nove) + "</td><td>" + nf.format(m.zmiznute) +
+          "</td><td>" + (m.cena_m2 ? nf.format(m.cena_m2) + " €" : "–") + "</td><td>" + (m.doba != null && m.doba_n ? ptrDni(m.doba) + ' <small class="meta">(' + m.doba_n + ")</small>" : "–") +
+          "</td><td>" + (m.zlacnene ? m.zlacnene + (m.zlacnene_pct != null ? ' <small class="meta">(' + nf.format(m.zlacnene_pct) + " %)</small>" : "") : "–") + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+      '<p class="meta ptr-pozn">Ide o ponukové ceny z realitných portálov, nie o skutočné predajné ceny. Zmiznutie inzerátu z portálu nemusí znamenať predaj – predajca ho mohol aj stiahnuť. ' +
+        "Inzeráty, ktoré boli na portáli už pri prvom načítaní okresu a nemajú dátum zverejnenia, sa do doby predaja nerátajú. Ten istý byt zverejnený znova (podľa fotiek) sa počíta od prvého inzerátu.</p>" +
+      (admin() ? '<label class="toggle"><input type="checkbox" data-ptr-pripominat' + (S.ptrPripominat !== false ? " checked" : "") + "> Pripomenúť mi 1. dňa v mesiaci, že je prehľad za minulý mesiac pripravený</label>" : "") + "</div>";
+    el.innerHTML = h;
+    napojPrehladTrhu(el);
+    if (S.ptrPrisp && mp) kresliPtrObrazok(r, mp, $("#ptr-obr")).catch(function () {});
+  }
+  function ptrZoznamHtml(nadpis, popis, L, dlho) {
+    if (!(L || []).length) return "";
+    return '<h3 class="stat-nadpis">' + nadpis + '</h3><p class="meta">' + popis + '</p><ul class="ptr-zoz">' + L.map(function (x) {
+      var zmena = x.zmena_pct != null ? ' <span class="ptr-zmena">' + (x.zmena_pct < 0 ? "▼ " : "▲ ") + nf.format(Math.abs(x.zmena_pct)) + " %</span>" : "";
+      return '<li><a href="#inzeraty/' + encodeURIComponent(x.id) + '" class="ptr-n">' + esc(x.nazov || "Inzerát") + "</a>" +
+        '<span class="meta">' + esc([x.obec, x.plocha ? nf.format(x.plocha) + " m²" : "", x.cena ? eur(x.cena) : ""].filter(Boolean).join(" · ")) + "</span>" +
+        '<span class="ptr-dni">' + (dlho ? (x.isty ? "" : "aspoň ") + ptrDni(x.dni) + (x.znova ? " · zverejnený znova" : "") + (x.zlacnel ? " · " + x.zlacnel + "× zlacnel" : "") :
+          "z " + eur(x.prva) + " · " + x.zlacnel + "× · na trhu " + ptrDni(x.dni) + (x.rk ? " · RK" : "")) + zmena + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  // graf: medián ceny za m² po mesiacoch (jedna čiara, os y nemusí začínať nulou)
+  function ptrGrafCeny(M) {
+    var B = M.filter(function (m) { return m.cena_m2; });
+    if (B.length < 2) return '<div class="graf"><div class="graf-hlava"><h4>Medián ceny za m²</h4></div><p class="meta">Na graf treba aspoň 2 mesiace údajov.</p></div>';
+    var hod = B.map(function (m) { return m.cena_m2; }), lo = Math.min.apply(null, hod), hi = Math.max.apply(null, hod), kr = Math.max(50, Math.pow(10, Math.floor(Math.log10(Math.max(1, hi - lo)))));
+    lo = Math.floor(lo * 0.97 / kr) * kr; hi = Math.ceil(hi * 1.03 / kr) * kr; if (hi === lo) hi = lo + kr;
+    var n = M.length, X = function (i) { return n === 1 ? 50 : (i + 0.5) / n * 100; }, Y = function (v) { return 100 - (v - lo) / (hi - lo) * 100; };
+    var body = M.map(function (m, i) { return m.cena_m2 ? [X(i), Y(m.cena_m2), m, i] : null; }).filter(Boolean);
+    return '<div class="graf"><div class="graf-hlava"><h4>Medián ceny za m²</h4><span class="meta">ponuky na trhu ku koncu mesiaca</span></div>' +
+      '<div class="gs ptr-gs"><div class="gs-os"><span>' + nf.format(hi) + "</span><span>" + nf.format(Math.round((hi + lo) / 2)) + "</span><span>" + nf.format(lo) + "</span></div>" +
+      '<div class="gs-plocha"><div class="gs-mriezka"><i></i><i></i><i></i></div>' +
+      '<svg class="ptr-ciara" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + body.map(function (b) { return b[0].toFixed(2) + "," + b[1].toFixed(2); }).join(" ") +
+        '" fill="none" vector-effect="non-scaling-stroke"/></svg>' +
+      body.map(function (b) { return '<i class="ptr-bod' + (b[2].neuplny ? " neupl" : "") + '" style="left:' + b[0].toFixed(2) + "%;top:" + b[1].toFixed(2) + '%"></i>'; }).join("") +
+      '<div class="gs-stlpce">' + M.map(function (m) {
+        return '<div class="gs-den" tabindex="-1" data-tip="' + esc("<b>" + ptrMes(m.od) + "</b>" + (m.neuplny ? " (neúplný)" : "") + "<br>" + (m.cena_m2 ? nf.format(m.cena_m2) + " €/m²" : "bez údajov") + "<br>" + nf.format(m.na_trhu) + " ponúk na trhu") + '"></div>'; }).join("") +
+      "</div></div></div>" + '<div class="gs-x">' + M.map(function (m) { return "<span>" + ptrMes(m.od, true) + "</span>"; }).join("") + "</div></div>";
+  }
+  // graf: nové a zmiznuté po mesiacoch (dva stĺpce vedľa seba, legenda)
+  function ptrGrafPohybu(M) {
+    var mx = pekneMax(Math.max.apply(null, M.map(function (m) { return Math.max(m.nove, m.zmiznute); }).concat([1])));
+    return '<div class="graf"><div class="graf-hlava"><h4>Nové a zmiznuté ponuky</h4><div class="graf-legenda"><span><i class="ptr-nove"></i>nové</span><span><i class="ptr-zmiz"></i>zmiznuté</span></div></div>' +
+      '<div class="gs ptr-gs"><div class="gs-os"><span>' + mx + "</span><span>" + mx / 2 + "</span><span>0</span></div>" +
+      '<div class="gs-plocha"><div class="gs-mriezka"><i></i><i></i><i></i></div><div class="gs-stlpce">' + M.map(function (m) {
+        return '<div class="gs-den" tabindex="-1" data-tip="' + esc("<b>" + ptrMes(m.od) + "</b>" + (m.neuplny ? " (neúplný)" : "") + "<br>nové: " + m.nove + "<br>zmiznuté: " + m.zmiznute +
+            (m.doba != null && m.doba_n ? "<br>predaj trval (medián): " + ptrDni(m.doba) : "")) + '"><div class="ptr-dva">' +
+          '<i class="ptr-nove' + (m.nove ? "" : " nula") + '" style="height:' + (m.nove / mx * 100) + '%"></i><i class="ptr-zmiz' + (m.zmiznute ? "" : " nula") + '" style="height:' + (m.zmiznute / mx * 100) + '%"></i></div></div>'; }).join("") +
+      "</div></div></div>" + '<div class="gs-x">' + M.map(function (m) { return "<span>" + ptrMes(m.od, true) + "</span>"; }).join("") + "</div></div>";
+  }
+  // príspevok na Facebook / Instagram za posledný celý mesiac
+  function ptrTextPrispevku(r, m) {
+    var t = ptrTyp(r.typ), zm = ptrZmenaCeny(r, m), mes = ptrMes(m.od).split(" ")[0], mk = S.me || {};
+    var co = r.izby ? (r.izby >= 4 ? "4 a viacizbové byty" : r.izby + "-izbové byty") : t[3];
+    return "📊 Ako sa v mesiaci " + mes + " predávali " + co + " v okrese " + r.okres + "?\n\n" +
+      "🏠 Na trhu " + ptrTvar(m.na_trhu, ["bola", "boli", "bolo"]) + " " + nf.format(m.na_trhu) + " " + ptrTvar(m.na_trhu, ["ponuka", "ponuky", "ponúk"]) +
+        (m.nove ? ", " + ptrTvar(m.nove, ["pribudla", "pribudli", "pribudlo"]) + " " + nf.format(m.nove) + " " + ptrTvar(m.nove, ["nová", "nové", "nových"]) : "") + ".\n" +
+      (m.cena_m2 ? "💶 Polovica ponúk mala cenu do " + nf.format(m.cena_m2) + " € za m²" + (zm != null && Math.abs(zm) >= 0.5 ? " (" + (zm > 0 ? "o " + nf.format(zm) + " % viac" : "o " + nf.format(Math.abs(zm)) + " % menej") + " ako mesiac predtým)" : "") + ".\n" : "") +
+      (m.doba != null && m.doba_n >= 3 ? "⏱️ Ponuky, ktoré z trhu zmizli, na ňom boli v strede " + ptrDni(m.doba) + ".\n" : "") +
+      (m.zlacnene ? "📉 " + ptrTvar(m.zlacnene, ["Zlacnela", "Zlacneli", "Zlacnelo"]) + " " + nf.format(m.zlacnene) + " " + ptrTvar(m.zlacnene, ["ponuka", "ponuky", "ponúk"]) + (m.zlacnene_pct != null ? ", v priemere o " + nf.format(Math.abs(m.zlacnene_pct)) + " %" : "") + ".\n" : "") +
+      "\nZaujíma vás, koľko má hodnotu vaša nehnuteľnosť? Ozvite sa mi – " + (rodMaklera(mk) === "zena" ? "rada" : "rád") + " poradím." + (mk.meno ? "\n📞 " + mk.meno + (mk.telefon ? ", " + mk.telefon : "") : "") +
+      "\n\n#reality #nehnutelnosti #" + String(r.okres).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+  }
+  function ptrPrispevokHtml(r, m) {
+    return '<div class="pd-panel ptr-prisp" id="ptr-prisp"><h4>📣 Príspevok za ' + esc(ptrMes(m.od)) + '</h4><div class="siete-grid"><div class="siete-nahlad"><canvas id="ptr-obr" aria-label="Obrázok príspevku"></canvas></div>' +
+      '<div class="siete-text"><label class="field"><span>Text príspevku</span><textarea id="ptr-text" rows="12">' + esc(ptrTextPrispevku(r, m)) + "</textarea></label>" +
+      '<div class="pd-zdiel-btns"><button type="button" class="btn primary" data-ptr="zdielat">📤 Zdieľať</button><button type="button" class="btn" data-ptr="obrazok">⬇️ Stiahnuť obrázok</button>' +
+      '<button type="button" class="btn ghost" data-ptr="text">📋 Kopírovať text</button></div>' +
+      '<p class="meta">V mobile „Zdieľať“ ponúkne Facebook aj Instagram s obrázkom; text si skopíruj. Čísla sú z ponúk na portáloch – v príspevku nepíšeme názvy portálov.</p></div></div></div>';
+  }
+  async function kresliPtrObrazok(r, m, canvas) {
+    if (!canvas) return;
+    var W = 1080, H = 1080, t = ptrTyp(r.typ), zm = ptrZmenaCeny(r, m), mk = S.me || {};
+    canvas.width = W; canvas.height = H;
+    try { await Promise.all([document.fonts.load("800 40px Montserrat"), document.fonts.load("600 26px 'Public Sans'")]); } catch (e) {}
+    var g = canvas.getContext("2d"), AKC = cssVar("--gold-strong") || "#db9522", logo = await nacitajObr(logoUrl());
+    g.fillStyle = "#24282e"; g.fillRect(0, 0, W, H);
+    g.fillStyle = AKC; g.fillRect(0, 0, W, 12); g.fillRect(0, H - 12, W, 12);
+    if (logo) { var lh = 76, lw = lh * logo.width / logo.height; g.drawImage(logo, 70, 62, Math.min(lw, 420), lh); }
+    g.textBaseline = "alphabetic"; g.fillStyle = "#c9c5bb"; g.font = "600 30px 'Public Sans', Arial, sans-serif";
+    g.fillText("PREHĽAD TRHU · " + ptrMes(m.od).toUpperCase(), 70, 230);
+    g.fillStyle = "#ffffff"; g.font = "800 64px Montserrat, Arial, sans-serif";
+    var co = r.izby ? (r.izby >= 4 ? "4+ izbové byty" : r.izby + "-izbové byty") : t[1];
+    g.fillText(co, 70, 310); g.fillStyle = AKC; g.fillText("okres " + r.okres, 70, 384);
+    var D = [[m.cena_m2 ? nf.format(m.cena_m2) + " €" : "–", "medián ceny za m²" + (zm != null && Math.abs(zm) >= 0.5 ? (zm > 0 ? "  ▲ " : "  ▼ ") + nf.format(Math.abs(zm)) + " %" : "")],
+      [nf.format(m.na_trhu), ptrTvar(m.na_trhu, ["ponuka", "ponuky", "ponúk"]) + " na trhu · " + nf.format(m.nove) + " " + ptrTvar(m.nove, ["nová", "nové", "nových"])],
+      [m.doba != null && m.doba_n >= 3 ? ptrDni(m.doba) : nf.format(m.zmiznute), m.doba != null && m.doba_n >= 3 ? "trvalo, kým ponuka zmizla z trhu" : ptrTvar(m.zmiznute, ["ponuka zmizla", "ponuky zmizli", "ponúk zmizlo"]) + " z trhu"],
+      [m.zlacnene ? nf.format(m.zlacnene) : "0", ptrTvar(m.zlacnene || 0, ["ponuka zlacnela", "ponuky zlacneli", "ponúk zlacnelo"]) + (m.zlacnene_pct != null ? " o " + nf.format(Math.abs(m.zlacnene_pct)) + " %" : "")]];
+    D.forEach(function (d, i) {
+      var x = 70 + (i % 2) * 480, y = 480 + Math.floor(i / 2) * 210;
+      g.fillStyle = "rgba(255,255,255,.06)"; g.fillRect(x, y, 450, 180);
+      g.fillStyle = AKC; g.fillRect(x, y, 8, 180);
+      g.fillStyle = "#ffffff"; g.font = "800 64px Montserrat, Arial, sans-serif"; g.fillText(d[0], x + 36, y + 90);
+      g.fillStyle = "#c9c5bb"; g.font = "600 26px 'Public Sans', Arial, sans-serif";
+      var slova = d[1].split(" "), riadok = "", yy = y + 134;
+      slova.forEach(function (s) { var tt = riadok ? riadok + " " + s : s; if (g.measureText(tt).width > 390 && riadok) { g.fillText(riadok, x + 36, yy); yy += 32; riadok = s; } else riadok = tt; });
+      g.fillText(riadok, x + 36, yy);
+    });
+    g.fillStyle = "#c9c5bb"; g.font = "600 28px 'Public Sans', Arial, sans-serif";
+    g.fillText((mk.meno || nazovKancelarie()) + (mk.telefon ? "  ·  " + mk.telefon : ""), 70, H - 84);
+    g.fillStyle = "#8f8a80"; g.font = "500 22px 'Public Sans', Arial, sans-serif"; g.fillText("Ponukové ceny z realitných portálov · " + nazovKancelarie(), 70, H - 46);
+  }
+  // PDF pre majiteľa: samostatná stránka na tlač (Uložiť ako PDF)
+  function ptrPdf(r) {
+    var T = r.teraz || {}, M = r.mesiace || [], mk = S.me || {}, okno = window.open("", "_blank");
+    if (!okno) return toast("Prehliadač zablokoval nové okno – povoľ okná pre Týpka.", true);
+    var B = M.filter(function (m) { return m.cena_m2; }), V = B.map(function (m) { return m.cena_m2; }), lo = V.length ? Math.min.apply(null, V) : 0, hi = V.length ? Math.max.apply(null, V) : 1;
+    lo = Math.floor(lo * 0.97 / 50) * 50; hi = Math.ceil(hi * 1.03 / 50) * 50; if (hi - lo < 100) { lo -= 50; hi += 50; }
+    var n = M.length, svg = B.length >= 2 ? '<svg viewBox="0 0 600 200" width="100%" height="200"><line x1="40" y1="180" x2="590" y2="180" stroke="#c9c3b6"/>' +
+      '<text x="36" y="18" font-size="11" text-anchor="end" fill="#4a6074">' + nf.format(Math.round(hi)) + '</text><text x="36" y="182" font-size="11" text-anchor="end" fill="#4a6074">' + nf.format(Math.round(lo)) + "</text>" +
+      '<polyline fill="none" stroke="#2a78d6" stroke-width="2" points="' + M.map(function (m, i) { return m.cena_m2 ? (40 + (i + 0.5) / n * 550).toFixed(1) + "," + (180 - (m.cena_m2 - lo) / (hi - lo) * 165).toFixed(1) : null; }).filter(Boolean).join(" ") + '"/>' +
+      M.map(function (m, i) { var x = 40 + (i + 0.5) / n * 550; return (m.cena_m2 ? '<circle cx="' + x.toFixed(1) + '" cy="' + (180 - (m.cena_m2 - lo) / (hi - lo) * 165).toFixed(1) + '" r="4" fill="#2a78d6"/>' : "") +
+        '<text x="' + x.toFixed(1) + '" y="196" font-size="10" text-anchor="middle" fill="#4a6074">' + ptrMes(m.od, true) + "</text>"; }).join("") + "</svg>" : "";
+    var html = '<!doctype html><html lang="sk"><head><meta charset="utf-8"><title>Prehľad trhu – ' + esc(ptrPopisFiltra(r)) + "</title><style>" +
+      "body{font-family:Arial,sans-serif;color:#1e2a35;margin:0;padding:24px}main{max-width:760px;margin:0 auto}h1{font-size:22px;margin:0}h2{font-size:15px;margin:22px 0 8px;color:#8a5a2b;text-transform:uppercase;letter-spacing:.05em}" +
+      ".hl{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid #db9522;padding-bottom:10px}.m{color:#4a6074;font-size:13px}.dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}" +
+      ".dl div{background:#f7f5ef;border-top:3px solid #db9522;padding:10px}.dl b{display:block;font-size:22px}.dl span{font-size:12px;color:#4a6074}table{width:100%;border-collapse:collapse;font-size:12px}" +
+      "th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #e3dccd}th{color:#4a6074;font-weight:600}.p{font-size:11px;color:#4a6074;margin-top:18px}" +
+      "@media print{body{padding:0}.tlac{display:none}}.tlac{position:sticky;top:0;background:#1e2a35;padding:10px;text-align:center;margin:-24px -24px 20px}.tlac button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 18px;background:#db9522;cursor:pointer}" +
+      '</style></head><body><div class="tlac"><button onclick="print()">Tlačiť / Uložiť ako PDF</button></div><main>' +
+      '<div class="hl"><div><h1>Prehľad trhu</h1><div class="m">' + esc(ptrPopisFiltra(r)) + " · " + esc(new Date().toLocaleDateString("sk-SK")) + "</div></div>" +
+      '<div class="m" style="text-align:right"><b>' + esc(nazovKancelarie()) + "</b><br>" + esc(mk.meno || "") + (mk.telefon ? "<br>" + esc(mk.telefon) : "") + (mk.email ? "<br>" + esc(mk.email) : "") + "</div></div>" +
+      "<h2>Teraz</h2><div class=\"dl\"><div><b>" + nf.format(T.na_trhu || 0) + "</b><span>ponúk na trhu</span></div><div><b>" + (T.cena_m2 ? nf.format(T.cena_m2) + " €" : "–") + "</b><span>medián ceny za m²</span></div>" +
+      "<div><b>" + (T.doba_90 != null && T.doba_90_n >= 3 ? ptrDni(T.doba_90) : "–") + "</b><span>kým ponuka zmizne z trhu (medián, posledné 3 mesiace)</span></div></div>" +
+      (svg ? "<h2>Medián ceny za m² po mesiacoch</h2>" + svg : "") +
+      ((r.izby_prehlad || []).length ? "<h2>Podľa počtu izieb</h2><table><tr><th>Izby</th><th>Na trhu</th><th>Medián €/m²</th><th>Kým zmizne z trhu</th></tr>" + r.izby_prehlad.map(function (x) {
+        return "<tr><td>" + (x.izby >= 4 ? "4 a viac" : x.izby + "-izbové") + "</td><td>" + x.na_trhu + "</td><td>" + (x.cena_m2 ? nf.format(x.cena_m2) + " €" : "–") + "</td><td>" + (x.doba != null && x.doba_n >= 2 ? ptrDni(x.doba) : "–") + "</td></tr>"; }).join("") + "</table>" : "") +
+      "<h2>Po mesiacoch</h2><table><tr><th>Mesiac</th><th>Na trhu</th><th>Nové</th><th>Zmiznuté</th><th>Medián €/m²</th><th>Kým zmizne z trhu</th><th>Zlacnené</th></tr>" + M.slice().reverse().map(function (m) {
+        return "<tr><td>" + esc(ptrMes(m.od)) + (m.neuplny ? " (neúplný)" : "") + "</td><td>" + m.na_trhu + "</td><td>" + m.nove + "</td><td>" + m.zmiznute + "</td><td>" + (m.cena_m2 ? nf.format(m.cena_m2) + " €" : "–") +
+          "</td><td>" + (m.doba != null && m.doba_n ? ptrDni(m.doba) : "–") + "</td><td>" + (m.zlacnene || "–") + "</td></tr>"; }).join("") + "</table>" +
+      '<p class="p">Údaje sú z ponúk na realitných portáloch, ktoré sleduje Realitný týpek' + (r.od ? " (od " + esc(new Date(r.od + "T12:00:00").toLocaleDateString("sk-SK")) + ")" : "") + ". Ide o ponukové ceny, nie o skutočné predajné ceny. " +
+      "Zmiznutie ponuky z portálu nemusí znamenať predaj. Medián = polovica ponúk je pod touto hodnotou a polovica nad ňou.</p></main></body></html>";
+    okno.document.open(); okno.document.write(html); okno.document.close();
+  }
+  function napojPrehladTrhu(el) {
+    el.querySelectorAll("[data-ptrf]").forEach(function (s) {
+      s.onchange = function () {
+        var F = S.ptrF; F[s.dataset.ptrf] = s.value; if (s.dataset.ptrf === "typ" && s.value !== "byt") F.izby = "";
+        vykresliPrehladTrhu();
+      };
+    });
+    var pr = el.querySelector("[data-ptr-pripominat]");
+    if (pr) pr.onchange = function () { rpc("trh_pripominat", { p_zapnute: pr.checked }).then(function (v) { S.ptrPripominat = v; toast(v ? "1. dňa v mesiaci ti pripomeniem nový prehľad." : "Pripomienka prehľadu trhu je vypnutá."); }, function (e) { toast(chybaText(e), true); pr.checked = !pr.checked; }); };
+    el.querySelectorAll("[data-ptr]").forEach(function (b) {
+      b.onclick = async function () {
+        var a = b.dataset.ptr, r = S.ptr, mp = r && ptrMesiacPrispevku(r);
+        if (a === "prispevok") { S.ptrPrisp = !S.ptrPrisp; vykresliPrehladTrhu(); var p = $("#ptr-prisp"); if (p) p.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+        if (a === "pdf") return ptrPdf(r);
+        if (a === "text") return kopiruj($("#ptr-text").value, "Text príspevku je skopírovaný.");
+        var cv = $("#ptr-obr"); if (!cv) return;
+        var blob = await new Promise(function (ok) { cv.toBlob(ok, "image/png"); }), meno = "prehlad-trhu-" + (mp ? mp.od.slice(0, 7) : "") + ".png";
+        if (a === "zdielat") {
+          var subor = new File([blob], meno, { type: "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [subor] })) {
+            kopiruj($("#ptr-text").value, "Text je skopírovaný – vlož ho do príspevku.");
+            return navigator.share({ files: [subor], text: $("#ptr-text").value }).catch(function () {});
+          }
+          toast("Zdieľanie s obrázkom ide v mobile. Tu si obrázok stiahni a text skopíruj.");
+        }
+        var u = URL.createObjectURL(blob), aa = document.createElement("a"); aa.href = u; aa.download = meno; document.body.appendChild(aa); aa.click(); aa.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      };
+    });
   }
   // bublina s údajmi pri grafe (myš aj dotyk)
   (function () {

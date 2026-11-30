@@ -3586,3 +3586,65 @@ input[type="checkbox"]:focus, input[type="radio"]:focus, input[type="range"]:foc
 .mk-prev .mk-prev-limit input { width: 100% }
 .mk-prev-zn { white-space: nowrap }
 @media (max-width: 600px) { .prev-limit { padding: 10px 12px } .prev-limit-c { font-size: 20px } .mk-prev .mk-prev-limit { flex: 1 1 100% } }
+
+/* ---------- podpis na diaľku (ponuka a obchod) */
+.podpis-ludia { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 8px }
+.podpis-ludia > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; align-items: start }
+.podpis-ludia > li > div { min-width: 0; overflow-wrap: anywhere }
+.podpis-ludia .pd-zdiel-btns { margin-top: 6px }
+.podpis-ik { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--bg); border: 1px solid var(--line); color: var(--muted) }
+.podpis-ludia > li.ano .podpis-ik { background: var(--good-soft, #e1f3e8); color: var(--good, #1a8a4a); border-color: transparent; font-weight: 700 }
+.podpis-zaznam { margin: 4px 0 0; padding: 8px 12px; list-style: none; background: var(--bg); border-radius: 12px; display: grid; gap: 3px; font-size: 13px }
+.podpis-zaznam li { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline }
+.podpis-zaznam li .meta { display: inline }
+.podpis-strana { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 34px 10px 10px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px }
+.podpis-strana-x { position: absolute; top: 6px; right: 6px }
+.podpis-tip { margin-top: -4px }
+.podpis-karta .chyba-txt { color: var(--bad, #b4462b); font-weight: 600 }
+@media (max-width: 640px) {
+  .podpis-strana { grid-template-columns: minmax(0, 1fr) }
+}
+
+/* ---------- konanie o vklade na katastri (karta obchodu) */
+.obch-konanie { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-top: 8px }
+.obch-konanie-hl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.obch-konanie-polia { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px }
+@media (max-width: 640px) { .obch-konanie-polia { grid-template-columns: minmax(0, 1fr) } }
+
+/* ---------- Trh: mesačný prehľad zo skenera */
+.ptr-hl { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap }
+.ptr-hl h2 { margin: 0 }
+.ptr-filtre { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px }
+.ptr-filtre .field { min-width: 150px }
+.ptr-dlazdice { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0 }
+.ptr-dl { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px }
+.ptr-dl b { font-family: var(--display); font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums }
+.ptr-dl span { font-size: 13px; color: var(--muted) }
+.ptr-dl small { font-size: 12px; color: var(--muted) }
+.ptr-gs .gs-plocha { overflow: visible }
+.ptr-ciara { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none }
+.ptr-ciara polyline { stroke: var(--s1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.ptr-bod { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--s1); box-shadow: 0 0 0 2px var(--surface); pointer-events: none }
+.ptr-bod.neupl { background: var(--surface); border: 2px solid var(--s1); width: 8px; height: 8px }
+.ptr-dva { display: flex; gap: 2px; align-items: flex-end; height: 100%; width: min(70%, 40px) }
+.ptr-dva i { flex: 1 1 0; display: block; min-height: 2px; border-radius: 4px 4px 0 0 }
+i.ptr-nove { background: var(--s1) }
+i.ptr-zmiz { background: var(--s2) }
+.ptr-tab { width: 100%; border-collapse: collapse; font-size: 14px }
+.ptr-tab th, .ptr-tab td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap }
+.ptr-tab th { font-size: 12px; color: var(--muted); font-weight: 600 }
+.ptr-tab td { font-variant-numeric: tabular-nums }
+.ptr-zoz { list-style: none; margin: 6px 0 14px; padding: 0; display: grid; gap: 6px }
+.ptr-zoz li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface) }
+.ptr-zoz .ptr-n { font-weight: 700; overflow-wrap: anywhere }
+.ptr-zoz .meta { grid-column: 1 }
+.ptr-zoz .ptr-dni { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; font-size: 13px }
+.ptr-zmena { font-weight: 700 }
+.ptr-pozn { margin-top: 14px }
+@media (max-width: 640px) {
+  .ptr-zoz li { grid-template-columns: minmax(0, 1fr) }
+  .ptr-zoz .ptr-dni { grid-column: 1; grid-row: auto; text-align: left }
+  .ptr-grafy { grid-template-columns: minmax(0, 1fr) }
+}
+.ptr .tab-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 8px }
+.ptr-dva i.nula { min-height: 0; height: 0 !important }
