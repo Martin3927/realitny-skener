@@ -1713,22 +1713,25 @@
   function nacitajMojePrev() {
     if (!S.me || admin()) { S.mojePrev = null; return Promise.resolve(); }
     return rpc("moje_prevzatia", {}).then(function (v) {
-      var pred = JSON.stringify(S.mojePrev || null); S.mojePrev = v || null;
-      if (pred === JSON.stringify(S.mojePrev)) return;
+      var pred = JSON.stringify(S.mojePrev || null), blokPred = prevziatBlok(); S.mojePrev = v || null;
+      if (pred === JSON.stringify(S.mojePrev) || S.tab !== "inzeraty") return;
       var box = $("#prev-limit"), nove = limitPrevziatHtml();
-      if (box && nove) box.outerHTML = nove;
-      else if (S.tab === "inzeraty" && !S.formOpen) vykresliZoznam();
+      if (box && nove) box.outerHTML = nove; else if (box || nove) return vykresliZoznam();
+      // limit sa práve vyčerpal (alebo uvoľnil): voľné karty dostanú správne tlačidlo, rozpísané formuláre ostanú
+      if (blokPred !== prevziatBlok()) document.querySelectorAll("#obsah .card[data-id]").forEach(function (k) {
+        var pv = S.prev[k.dataset.id]; if (!(pv && pv.makler_id)) prekresliKartu(k.dataset.id);
+      });
     }, function () { /* bez limitu, ak sa nedá zistiť – server ho aj tak stráži */ });
   }
   function prevziatBlok() {
     var p = S.mojePrev; if (!p || admin()) return "";
-    if (p.stop) return "stop";
+    if (p.stop || p.limit === 0) return "stop";
     if (p.limit != null && p.pocet >= p.limit) return "limit";
     return "";
   }
   function limitPrevziatHtml() {
     var p = S.mojePrev; if (!p || admin() || (!p.stop && p.limit == null)) return "";
-    if (p.stop) return '<div class="box prev-limit stop" id="prev-limit" role="status"><span class="prev-limit-ik" aria-hidden="true">⛔</span><div><b>Preberanie inzerátov máte vypnuté</b>' +
+    if (p.stop || p.limit === 0) return '<div class="box prev-limit stop" id="prev-limit" role="status"><span class="prev-limit-ik" aria-hidden="true">⛔</span><div><b>Preberanie inzerátov máte vypnuté</b>' +
       "<small>Inzeráty vidíte, ale prevziať ich nemôžete. Zapnúť to môže administrátor.</small></div></div>";
     var zost = Math.max(0, p.limit - p.pocet), plne = Math.min(100, p.limit ? Math.round(p.pocet / p.limit * 100) : 100);
     return '<div class="box prev-limit' + (zost ? "" : " plne") + '" id="prev-limit" role="status"><span class="prev-limit-ik" aria-hidden="true">🙋</span><div>' +
