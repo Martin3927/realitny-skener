@@ -1768,17 +1768,20 @@
       o[x.inzerat_id] = Object.assign(o[x.inzerat_id] || { inzerat_id: x.inzerat_id },
         { hovor: x.hovor, sms: x.sms, hovor_vytvoril: S.me.id, hovor_vytvorene: x.hovor_vytvorene });
     });
-    S.ai = o;
+    S.ai = o; S.aiCas = Date.now();
   }
   async function nacitajOznacenia() {
     var rows = await vsetkyRiadky("oznacenia", "*", "inzerat_id");
     var o = {}; rows.forEach(function (x) { if (x.predajca_typ) o[x.inzerat_id] = x; }); S.ozn = o;
   }
   // telefóny pri súkromných inzerátoch: číslo zadané maklérom má prednosť pred číslom z textu inzerátu
-  async function nacitajTelefony() {
+  // sArchivom === false: len čísla zadané maklérmi (malá tabuľka); čísla z textov inzerátov sa vezmú z poslednej kópie
+  async function nacitajTelefony(sArchivom) {
+    var cele = sArchivom !== false || !S.telArch;
     var w = await Promise.all([
-      vsetkyRiadky("archiv", "inzerat_id, telefon", "inzerat_id", function (q) { return q.not("telefon", "is", null); }),
+      cele ? vsetkyRiadky("archiv", "inzerat_id, telefon", "inzerat_id", function (q) { return q.not("telefon", "is", null); }) : Promise.resolve(S.telArch),
       vsetkyRiadky("telefony", "*", "inzerat_id")]);
+    if (cele) { S.telArch = w[0]; S.telArchCas = Date.now(); }
     var zText = w[0], ruc = w[1];
     var t = {};
     zText.forEach(function (x) { if (x.telefon) t[x.inzerat_id] = { telefon: x.telefon, zdroj: "text" }; });
@@ -1924,21 +1927,32 @@
   // stav skenera (posledná kontrola, chyby) – pri štarte aj priebežne, inak by otvorená aplikácia po pár hodinách hlásila, že skener stojí
   function nacitajMeta() {
     return sb.from("stav_skenera").select("meta, upravene").maybeSingle()
-      .then(function (r) { if (!r.error) S.meta = (r.data && r.data.meta) || {}; }, function () { /* posledný známy stav */ });
+      .then(function (r) { if (!r.error) { S.meta = (r.data && r.data.meta) || {}; S.metaUpr = r.data && r.data.upravene; } }, function () { /* posledný známy stav */ });
   }
   var obnovuje = false;
+  // Obnova raz za minútu (30. 11. 2026 odľahčená – databáza bola preťažená, keď sa naraz obnovovali všetky otvorené Týpky):
+  //  • telefóny z archívu len po novom behu skenera (alebo raz za 10 min), AI označenia raz za 10 min (AI kontroluje tiež
+  //    raz za 10 min), predávajúci raz za 5 min – po vlastnej akcii makléra sa načítajú hneď ako doteraz,
+  //  • aplikácia na pozadí (iná karta, zamknutý mobil) kontroluje každú minútu len chat, ostatné raz za 5 min;
+  //    po návrate do aplikácie sa obnoví všetko hneď.
   async function obnov() {
     if (obnovuje || !S.me) return;
-    obnovuje = true;
+    var t = Date.now();
+    if (document.hidden && t - (S.obnovaCela || 0) < 5 * 60000) { chatNove(); return; }
+    obnovuje = true; S.obnovaCela = t;
     try {
-      var uloha = [nacitajLicenciu(), nacitajMeta(), nacitajPrevzatia(), nacitajMaklerov(), nacitajSchrankovanie(), nacitajPripomienky(), nacitajOznacenia(), nacitajAi(), nacitajTelefony(), chatNove(), inzeratyNoveNacitaj().catch(function () {})];
+      var predMeta = S.metaUpr, meta = nacitajMeta();
+      var uloha = [nacitajLicenciu(), meta, nacitajPrevzatia(), nacitajMaklerov(), nacitajSchrankovanie(), nacitajPripomienky(), nacitajOznacenia(),
+        t - (S.aiCas || 0) > 10 * 60000 ? nacitajAi() : Promise.resolve(),
+        meta.then(function () { return nacitajTelefony(S.metaUpr !== predMeta || t - (S.telArchCas || 0) > 10 * 60000); }),
+        chatNove(), inzeratyNoveNacitaj().catch(function () {})];
       // celý zoznam inzerátov raz za hodinu, medzitým len zmenené (bez databázovej zmeny 075 ako doteraz každých 10 min)
       if (Date.now() - S.lastInzLoad > (S.zmenyOd ? 60 : 10) * 60000) uloha.push(nacitajInzeraty(), nacitajOdhady());
       else if (S.zmenyOd) uloha.push(nacitajZmeny().catch(function () {}));
       uloha.push(nacitajNastavenia().catch(function () {}), nacitajPrihlasenia(), nacitajOsobne(), nacitajOslavy(), nacitajStrazcu(), nacitajHistoriuPrevzati().catch(function () {}));
       if (S.ponuky && !S.ponukaEdit) uloha.push(nacitajPonuky().catch(function () {}));
       else if (S.dopyty && !S.dopytEdit) uloha.push(nacitajDopyty().catch(function () {}));
-      if (S.tab === "inzeraty" || S.tab === "klienti") uloha.push(nacitajPredajcov().catch(function () {}));
+      if ((S.tab === "inzeraty" || S.tab === "klienti") && t - (S.predNacitane || 0) > 5 * 60000) uloha.push(nacitajPredajcov().catch(function () {}));
       if (S.mp || S.tab === "matterport") uloha.push(nacitajMatterport().catch(function () {}));
       somTu();
       await Promise.all(uloha);
