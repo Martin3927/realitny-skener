@@ -1707,6 +1707,38 @@
   async function nacitajPrevzatia() {
     var rows = await vsetkyRiadky("prevzatia", "*", "inzerat_id");
     var p = {}; rows.forEach(function (x) { p[x.inzerat_id] = x; }); S.prev = p;
+    nacitajMojePrev();
+  }
+  // Preberanie inzerátov: administrátor ho maklérovi môže vypnúť alebo obmedziť počtom za týždeň (po–ne).
+  // Maklér vidí v skeneri, koľko prevzal a koľko ešte môže; server limit stráži pri každom prevzatí.
+  function nacitajMojePrev() {
+    if (!S.me || admin()) { S.mojePrev = null; return Promise.resolve(); }
+    return rpc("moje_prevzatia", {}).then(function (v) {
+      var pred = JSON.stringify(S.mojePrev || null), blokPred = prevziatBlok(); S.mojePrev = v || null;
+      if (pred === JSON.stringify(S.mojePrev) || S.tab !== "inzeraty") return;
+      var box = $("#prev-limit"), nove = limitPrevziatHtml();
+      if (box && nove) box.outerHTML = nove; else if (box || nove) return vykresliZoznam();
+      // limit sa práve vyčerpal (alebo uvoľnil): voľné karty dostanú správne tlačidlo, rozpísané formuláre ostanú
+      if (blokPred !== prevziatBlok()) document.querySelectorAll("#obsah .card[data-id]").forEach(function (k) {
+        var pv = S.prev[k.dataset.id]; if (!(pv && pv.makler_id)) prekresliKartu(k.dataset.id);
+      });
+    }, function () { /* bez limitu, ak sa nedá zistiť – server ho aj tak stráži */ });
+  }
+  function prevziatBlok() {
+    var p = S.mojePrev; if (!p || admin()) return "";
+    if (p.stop || p.limit === 0) return "stop";
+    if (p.limit != null && p.pocet >= p.limit) return "limit";
+    return "";
+  }
+  function limitPrevziatHtml() {
+    var p = S.mojePrev; if (!p || admin() || (!p.stop && p.limit == null)) return "";
+    if (p.stop || p.limit === 0) return '<div class="box prev-limit stop" id="prev-limit" role="status"><span class="prev-limit-ik" aria-hidden="true">⛔</span><div><b>Preberanie inzerátov máte vypnuté</b>' +
+      "<small>Inzeráty vidíte, ale prevziať ich nemôžete. Zapnúť to môže administrátor.</small></div></div>";
+    var zost = Math.max(0, p.limit - p.pocet), plne = Math.min(100, p.limit ? Math.round(p.pocet / p.limit * 100) : 100);
+    return '<div class="box prev-limit' + (zost ? "" : " plne") + '" id="prev-limit" role="status"><span class="prev-limit-ik" aria-hidden="true">🙋</span><div>' +
+      "<b>Tento týždeň ste prevzali " + p.pocet + " z " + p.limit + " " + (p.limit === 1 ? "inzerátu" : "inzerátov") + "</b>" +
+      "<small>" + (zost ? "Môžete prevziať ešte " + zost + ". " : "Limit je vyčerpaný – ďalšie môžete prevziať od pondelka. ") + "Limit nastavuje administrátor, počíta sa od pondelka do nedele.</small>" +
+      '<span class="prev-limit-bar" aria-hidden="true"><i style="width:' + plne + '%"></i></span></div><span class="prev-limit-c" aria-hidden="true">' + p.pocet + "<small>/" + p.limit + "</small></span></div>";
   }
   async function nacitajMaklerov(dotaz) {
     var r = await (dotaz || sb.from("makleri").select("*").order("meno"));
@@ -2970,7 +3002,7 @@
     if (S.f.okolie && !S.poloha && !S.polohaChyba && !S.jedenId) zistiPolohu();
     var r = filtruj(), out = r.out;
     document.querySelectorAll("[data-n]").forEach(function (n) { n.textContent = nf.format(r.pocty[n.dataset.n] || 0); });
-    var h = bannerSkenera() + mojaPracaHtml() + okolieHtml(out.length) + (S.jedenId ? '<div class="note" style="margin-bottom:10px">Zobrazený je jeden inzerát. <button class="btn" type="button" id="vsetky-inz">Zobraziť všetky inzeráty</button></div>' : "");
+    var h = bannerSkenera() + (S.jedenId ? "" : limitPrevziatHtml()) + mojaPracaHtml() + okolieHtml(out.length) + (S.jedenId ? '<div class="note" style="margin-bottom:10px">Zobrazený je jeden inzerát. <button class="btn" type="button" id="vsetky-inz">Zobraziť všetky inzeráty</button></div>' : "");
     h += '<div class="bar"><span>' + nf.format(out.length) + (out.length === 1 ? " inzerát" : out.length > 1 && out.length < 5 ? " inzeráty" : " inzerátov") + "</span>" +
       (S.canUnder ? "<span>Porovnanie: cena/m² oproti mediánu podobných aktuálnych ponúk</span>" : "") + "</div>";
     h += out.length ? '<div class="list" id="list">' + out.slice(0, S.shown).map(karta).join("") + "</div>" :
@@ -3162,7 +3194,10 @@
       esc(todoKratko(tdz.sort(pozPoradie)[0].text, 60)) + (tdz.length > 1 ? " +" + (tdz.length - 1) : "") + "</button>");
     if (znacky.length) h += '<div class="marks">' + znacky.join(" · ") + "</div>";
     h += '<div class="actions">';
-    if (!maj) h += '<button class="btn primary" type="button" data-act="prevziat">Prevziať</button>';
+    var blok = maj ? "" : prevziatBlok();
+    if (!maj) h += blok ? '<button class="btn primary" type="button" disabled title="' + (blok === "stop" ? "Preberanie inzerátov vám vypol administrátor." : "Tento týždeň ste vyčerpali limit prevzatí – ďalšie od pondelka.") + '">' +
+      (blok === "stop" ? "⛔ Preberanie vypnuté" : "Prevziať – limit vyčerpaný") + "</button>" :
+      '<button class="btn primary" type="button" data-act="prevziat">Prevziať</button>';
     var smsMozna = mozeUpravit && S.tel[z.id] && ptyp(z) !== "rk" && !(S.predInz && S.predInz[z.id] && S.predInz[z.id].nevolat);
     var volal = uzVolali(z.id);
     if (smsMozna && volal) h += '<a class="btn sms-btn" href="' + esc(smsOdkaz(z)) + '" data-act="sms-posli">💬 Poslať SMS</a>';
@@ -4006,7 +4041,8 @@
         '<span class="mk-r-meno"><b>' + esc(m.meno || m.email) + (m.id === S.me.id ? ' <small class="meta">(vy)</small>' : "") + '</b><small class="meta">' + esc(m.email || "") + "</small></span>" +
         '<span class="mk-r-rola"><span class="chip' + (m.rola === "admin" ? " chip-admin" : "") + '">' + (m.rola === "admin" ? "Administrátor" : rodMaklera(m) === "zena" ? "Maklérka" : "Maklér") + "</span>" +
           (m.aktivny ? "" : '<span class="chip chip-off">Deaktivovaný</span>') + "</span>" +
-        '<span class="mk-r-stat"><b>' + (prevzate[m.id] || 0) + '</b><small>prevzatých</small></span>' +
+        '<span class="mk-r-stat"><b>' + (prevzate[m.id] || 0) + '</b><small>prevzatých' + (m.rola !== "admin" && m.prevzatia_stop ? ' · <span class="mk-prev-zn">⛔ nepreberá</span>' :
+          m.rola !== "admin" && m.prevzatia_limit != null ? ' · <span class="mk-prev-zn">' + (S.prevTyzden && S.prevTyzden[m.id] != null ? S.prevTyzden[m.id] + "/" : "max ") + m.prevzatia_limit + " za týždeň</span>" : "") + "</small></span>" +
         '<span class="mk-r-stat"><b>' + sek + "/" + vsetky + '</b><small>sekcií</small></span>' +
         '<span class="mk-r-online meta">' + o.html + "</span>" +
         '<span class="mk-r-upravit">Upraviť ›</span></button>';
@@ -4071,6 +4107,40 @@
       };
     });
   }
+  // Preberanie súkromnej inzercie v skeneri – vypnutie a týždenný limit (detail makléra)
+  function prevzatiaNastHtml(m) {
+    if (m.rola === "admin") return '<div class="mk-prev" data-nestrazit><div><b>🙋 Preberanie inzerátov v skeneri</b><small class="meta">Administrátor preberá bez obmedzenia.</small></div></div>';
+    var tyz = S.prevTyzden && S.prevTyzden[m.id] != null ? S.prevTyzden[m.id] : null;
+    return '<div class="mk-prev" data-nestrazit><div><b>🙋 Preberanie inzerátov v skeneri</b><small class="meta">' +
+      (m.prevzatia_stop ? "Vypnuté – inzeráty vidí, ale prevziať ich nemôže." : m.prevzatia_limit != null ? "Najviac " + m.prevzatia_limit + " za týždeň (po–ne). Počet vidí v skeneri." : "Bez obmedzenia.") +
+      (tyz != null ? " Tento týždeň prevzal" + (rodMaklera(m) === "zena" ? "a" : "") + " <b>" + tyz + "</b>." : "") + "</small></div>" +
+      '<label class="toggle"><input type="checkbox" data-prev-smie' + (m.prevzatia_stop ? "" : " checked") + "> Môže preberať</label>" +
+      '<label class="field mk-prev-limit"><span>Najviac za týždeň</span><input type="number" min="0" max="500" step="1" inputmode="numeric" data-prev-limit placeholder="bez limitu" value="' +
+        (m.prevzatia_limit != null ? m.prevzatia_limit : "") + '"' + (m.prevzatia_stop ? " disabled" : "") + "></label></div>";
+  }
+  async function ulozPrevzatiaMaklera(karta) {
+    var id = karta.dataset.m, m = S.mById[id]; if (!m) return;
+    var ch = karta.querySelector("[data-prev-smie]"), inp = karta.querySelector("[data-prev-limit]");
+    var stop = !ch.checked, t = inp.value.trim(), limit = t === "" ? null : Math.round(Number(t));
+    if (limit != null && (!isFinite(limit) || limit < 0 || limit > 500)) { inp.setAttribute("aria-invalid", "true"); return toast("Limit zadajte od 0 do 500, alebo nechajte prázdne (bez limitu).", true); }
+    inp.removeAttribute("aria-invalid");
+    if (stop === !!m.prevzatia_stop && limit === (m.prevzatia_limit != null ? m.prevzatia_limit : null)) return;
+    ch.disabled = true; inp.disabled = true;
+    try {
+      await rpc("nastavit_prevzatia_maklera", { p_id: id, p_stop: stop, p_limit: limit });
+      m.prevzatia_stop = stop; m.prevzatia_limit = limit;
+      var kto = m.meno || "Maklér";
+      toast(stop ? "⛔ " + kto + " už nemôže preberať inzeráty v skeneri." :
+        limit != null ? "🙋 " + kto + " môže prevziať najviac " + limit + (limit === 1 ? " inzerát" : limit >= 2 && limit <= 4 ? " inzeráty" : " inzerátov") + " za týždeň." : "🙋 " + kto + " preberá inzeráty bez obmedzenia.");
+      var box = karta.querySelector(".mk-prev"); if (box) box.outerHTML = prevzatiaNastHtml(m);
+    } catch (err) { toast(chybaText(err), true); ch.checked = !m.prevzatia_stop; inp.value = m.prevzatia_limit != null ? m.prevzatia_limit : ""; ch.disabled = false; inp.disabled = !!m.prevzatia_stop; }
+  }
+  // preberanie inzerátov – ukladá sa hneď (prepínač po kliku, limit po opustení poľa alebo Enter)
+  document.addEventListener("change", function (e) {
+    var t = e.target; if (!t.matches || !t.matches("#obsah [data-prev-smie], #obsah [data-prev-limit]")) return;
+    var karta = t.closest("[data-m]"); if (karta) ulozPrevzatiaMaklera(karta);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.matches && e.target.matches("#obsah [data-prev-limit]")) { e.preventDefault(); e.target.blur(); } });
   function vykresliMaklerov() {
     var el = $("#obsah"); if (!el || !admin()) return;
     var prevzate = {}, hovory = {};
@@ -4142,7 +4212,7 @@
             '<label class="field mk-meno"><span>Meno a priezvisko</span><input type="text" data-f="meno" value="' + esc(m.meno) + '"></label>' +
             '<label class="field mk-titul"><span>Titul za</span><input type="text" data-f="titul_za" maxlength="40" value="' + esc(m.titul_za || "") + '" placeholder="PhD."></label></div>' +
           '<div class="meta">' + esc(m.email || "") +
-          " · prevzatých " + (prevzate[m.id] || 0) + '</div><div class="meta mk-online">' + onlineStav(m.id).html + "</div></div>" +
+          " · teraz má prevzatých " + (prevzate[m.id] || 0) + (S.prevTyzden && S.prevTyzden[m.id] != null ? " · tento týždeň prevzal " + S.prevTyzden[m.id] : "") + '</div><div class="meta mk-online">' + onlineStav(m.id).html + "</div></div>" +
           '<div class="mk-prava"><select data-f="pohlavie" aria-label="Rod (pre text SMS)"><option value="muz"' + (rodMaklera(m) === "muz" ? " selected" : "") + '>Muž</option><option value="zena"' + (rodMaklera(m) === "zena" ? " selected" : "") + ">Žena</option></select>" +
           '<select data-f="rola"' + (ja ? " disabled" : "") + ' aria-label="Rola"><option value="makler"' + (m.rola === "makler" ? " selected" : "") + '>Maklér</option><option value="admin"' + (m.rola === "admin" ? " selected" : "") + ">Administrátor</option></select>" +
           '<label class="toggle"><input type="checkbox" data-f="aktivny"' + (m.aktivny ? " checked" : "") + (ja ? " disabled" : "") + "> Aktívny</label>" +
@@ -4155,6 +4225,7 @@
             (m.rola === "admin" || (m.pristup || []).indexOf("obchody") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Prebiehajúce obchody</label>" : "") +
           (licDovoli("odhady") ? '<label class="toggle" data-nestrazit title="Môže preberať platené kontakty z odhadov hodnoty (Odhady → Kontakty na predaj) – platí sa z kreditu kancelárie. Dostáva aj upozornenia na nové kontakty. Ukladá sa hneď."><input type="checkbox" data-pravo="kontakty"' +
             (m.rola === "admin" || (m.pristup || []).indexOf("kontakty") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Preberá platené kontakty</label>" : "") + "</div>" +
+          prevzatiaNastHtml(m) +
           '<div class="mk-pristup"><span class="meta">Vidí sekcie</span><div class="cipy">' + (m.rola === "admin" ? '<span class="meta">Administrátor vidí všetko vrátane Výkonu a Maklérov.</span>' :
             SEKCIE.filter(function (x) { return x[0] !== "asistent"; }).map(function (x) { return '<button type="button" class="cip" data-pristup="' + x[0] + '" aria-pressed="' + ((m.pristup || []).indexOf(x[0]) >= 0) + '">' + x[1] + "</button>"; }).join("")) + "</div></div>" +
           '<div class="mk-heslo"><span class="meta">Heslo</span>' + bunkaHeslo(m) + "</div>" +
@@ -4274,6 +4345,11 @@
         b.disabled = false;
       };
     });
+    if (admin() && !S.prevTyzdenNac) {
+      S.prevTyzdenNac = true;
+      rpc("prevzatia_tyzden_maklerov", {}).then(function (v) { S.prevTyzden = v || {}; if (S.tab === "makleri") vykresliMaklerov(); }, function () { /* počet za týždeň sa len neukáže */ })
+        .then(function () { setTimeout(function () { S.prevTyzdenNac = false; }, 60000); });
+    }
     // práva makléra (FB a IG kancelárie, AI) – ukladajú sa hneď (ako sekcie), nie tlačidlom Uložiť
     var PRAVA = { siete: [" teraz môže zverejňovať svoje ponuky na Facebook a Instagram kancelárie.", " už nemôže zverejňovať na Facebook a Instagram kancelárie."],
       asistent: [" teraz môže používať AI (asistent, texty, návrhy hovorov).", " už nemôže používať AI (hodnotenie AI v skeneri vidí ďalej)."],
@@ -4878,7 +4954,7 @@
       var kto = admin() && x.makler_id && x.makler_id !== S.me.id ? " · " + meno(x.makler_id) : "";
       Object.keys(x.terminy || {}).forEach(function (k) {
         var tm = x.terminy[k], c = tm && tm.cas ? new Date(tm.cas).getTime() : 0;
-        if (c && c > t - 3600e3 && c < t + 7 * 864e5) R.push({ p: 1, c: c, x: x, t: "📅 " + (k === "podpis_kz" ? "Podpis zmluvy" : "Odovzdanie") + " " + datum(tm.cas, true) + (tm.miesto ? " · " + tm.miesto : "") + " – " + x.nazov + kto });
+        if (c && c > t - 3600e3 && c < t + 7 * 864e5) R.push({ p: 1, c: c, x: x, t: "📅 " + (k === "podpis_kz" ? "Podpis zmluvy" : k === "rezervacna" ? "Podpis rezervačnej dohody" : "Odovzdanie") + " " + datum(tm.cas, true) + (tm.miesto ? " · " + tm.miesto : "") + " – " + x.nazov + kto });
       });
       var L = obchLehota(x);
       if (L && !(x.kroky || {}).kataster) { var n = obchDniDo(L); if (n <= 3) R.push({ p: n < 0 ? 0 : 2, c: n, x: x, t: "⏳ " + (n < 0 ? "Lehota katastra uplynula " + datum(L) : n === 0 ? "Dnes uplýva lehota katastra" : "Kataster rozhodne do " + datum(L)) + " – " + x.nazov + kto }); }
@@ -10890,7 +10966,7 @@
   }
   function obchDniText(n) { n = Math.abs(n); return n + (n === 1 ? " deň" : n >= 2 && n <= 4 ? " dni" : " dní"); }
   function obchLokalnyCas(iso) { var d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
-  var OBCH_TERMIN = { podpis_kz: "Podpis zmluvy", odovzdanie: "Odovzdanie nehnuteľnosti" };
+  var OBCH_TERMIN = { rezervacna: "Podpis rezervačnej dohody", podpis_kz: "Podpis zmluvy", odovzdanie: "Odovzdanie nehnuteľnosti" };
   function obchKontaktHtml(n, m, t, e) {
     if (!m && !t && !e) return '<div><span class="meta">' + n + '</span><span class="meta">nezadaný</span></div>';
     return '<div><span class="meta">' + n + "</span><b>" + esc(m || "—") + "</b>" + (t ? telOdkaz(t) : "") + (e ? '<a href="mailto:' + esc(e) + '">' + esc(e) + "</a>" : "") + "</div>";
@@ -11001,6 +11077,14 @@
         catch (err) { toast(chybaText(err), true); }
       };
     }
+    el.querySelectorAll("[data-obch-rez-do]").forEach(function (i) {
+      i.onchange = function () {
+        var x = obchNajdi(i.closest("[data-obch-kroky]").dataset.obchKroky), v = i.value || null;
+        rpc("ulozit_obchod", { p: { id: x.id, rezervacna_do: v || "" } }).then(function () {
+          x.rezervacna_do = v; toast(v ? "Rezervačná dohoda platí do " + datum(v) + " – pred koncom ti ju pripomeniem." : "Dátum platnosti rezervačnej dohody je zrušený."); prekresli();
+        }, function (err) { toast(chybaText(err), true); prekresli(); });
+      };
+    });
     // lehota katastra: dátum podania a 20 / 30 dní
     function ulozVklad(box) {
       var x = obchNajdi(box.closest("[data-obch-kroky]").dataset.obchKroky), d = box.querySelector("[data-obch-vklad-datum]"), rch = box.querySelector("[data-obch-vklad-rychly]");
@@ -11046,7 +11130,7 @@
     var tm = (x.terminy || {})[T.krok] || {};
     return '<div class="obch-termin-form" data-obch-termin-form><b>📅 ' + esc(T.krok === "podpis_kz" ? "Podpis " + (x.transakcia === "prenajom" ? "nájomnej" : "kúpnej") + " zmluvy" : OBCH_TERMIN[T.krok]) + '</b>' +
       '<label class="field"><span>Dátum a čas</span><input type="datetime-local" data-ot-cas value="' + esc(tm.cas ? obchLokalnyCas(tm.cas) : "") + '"></label>' +
-      '<label class="field"><span>Miesto</span><input type="text" data-ot-miesto maxlength="200" value="' + esc(tm.miesto || "") + '" placeholder="' + (T.krok === "podpis_kz" ? "napr. notár, advokát, banka" : "napr. adresa nehnuteľnosti") + '"></label>' +
+      '<label class="field"><span>Miesto</span><input type="text" data-ot-miesto maxlength="200" value="' + esc(tm.miesto || "") + '" placeholder="' + (T.krok === "podpis_kz" ? "napr. notár, advokát, banka" : T.krok === "rezervacna" ? "napr. kancelária" : "napr. adresa nehnuteľnosti") + '"></label>' +
       '<div class="obch-termin-akcie"><button type="button" class="btn primary" data-ot-ulozit>Uložiť do kalendára</button>' +
       (tm.cas ? '<button type="button" class="btn ghost zle-text" data-ot-zrusit>Zrušiť termín</button>' : "") + '<button type="button" class="btn ghost" data-ot-zavri>Zavrieť</button></div>' +
       '<small class="meta">Termín sa zapíše do kalendára makléra obchodu a pripomenie sa deň vopred o 18:00 a ráno.</small></div>';
@@ -11067,6 +11151,12 @@
           if (tm && tm.cas) ext = (aktivne ? '<button type="button" class="linka obch-krok-ext obch-termin-cip" data-obch-termin="' + q[0] + '">' : '<span class="obch-krok-ext obch-termin-cip">') +
             "📅 " + esc(datum(tm.cas, true)) + (tm.miesto ? " · " + esc(tm.miesto) : "") + (aktivne ? "</button>" : "</span>") + ext;
           else if (aktivne && !d) ext = '<button type="button" class="linka obch-krok-ext" data-obch-termin="' + q[0] + '">📅 termín</button>' + ext;
+        }
+        // rezervačná dohoda: do kedy platí (ukladá sa hneď; stráži ju pripomienka 7, 3, 1 deň vopred a v deň konca)
+        if (q[0] === "rezervacna") {
+          var rd = x.rezervacna_do ? obchDniDo(x.rezervacna_do) : null;
+          ext += aktivne ? '<label class="obch-krok-ext obch-rez-do' + (rd !== null && rd < 0 ? " zle" : rd !== null && rd <= 7 ? " pozor" : "") + '"><span class="meta">platí do</span><input type="date" data-obch-rez-do value="' + esc(x.rezervacna_do || "") + '"></label>' :
+            x.rezervacna_do ? '<span class="obch-krok-ext meta">platí do ' + esc(datum(x.rezervacna_do)) + "</span>" : "";
         }
         var pred = OBCH_PRED[q[0]], zamok = bezi && !d && pred && !k[pred] ? nazovKroku(pred) : "";
         var obsah = '<span class="obch-krok-box" aria-hidden="true">' + (d ? "✓" : zamok ? "🔒" : "") + '</span><span class="obch-krok-t">' + q[1] +
@@ -11544,6 +11634,7 @@
       // dohody odkliknuté na karte sa prenesú aj do formulára, aby ich uloženie nevrátilo späť
       if (x.sprostredkovanie !== o.sprostredkovanie) { x.sprostredkovanie = o.sprostredkovanie; f.sprostredkovanie.checked = !!o.sprostredkovanie; }
       if (x.rezervacna !== o.rezervacna) { x.rezervacna = o.rezervacna; f.rezervacna.checked = !!o.rezervacna; if (o.rezervacna_datum && !f.rezervacna_datum.value) f.rezervacna_datum.value = o.rezervacna_datum; }
+      if ((x.rezervacna_do || null) !== (o.rezervacna_do || null)) { x.rezervacna_do = o.rezervacna_do; f.rezervacna_do.value = o.rezervacna_do || ""; }
       if (f.stav.value !== o.stav && f.stav.value !== "zruseny") f.stav.value = o.stav;
       var fo = panel.querySelector("[data-obch-termin-form] [data-ot-cas]"); if (fo) fo.focus({ preventScroll: true });
     }

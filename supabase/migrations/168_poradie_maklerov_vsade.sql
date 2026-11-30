@@ -1,4 +1,4 @@
--- 166: poradie maklérov z Týpka platí všade – web kancelárie ho dostane pri každom maklérovi (má prednosť pred poradím v editore webu)
+-- 168: poradie maklérov z Týpka platí všade – web kancelárie ho dostane pri každom maklérovi (má prednosť pred poradím v editore webu)
 -- a „Vyhľadajte makléra“ na Týpkových nehnuteľnostiach radí maklérov podľa neho (potom podľa počtu ponúk)
 CREATE OR REPLACE FUNCTION public._verejny_web_kancelarie(w weby, v_obsah jsonb, v_nahlad boolean)
  RETURNS jsonb

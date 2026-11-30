@@ -1902,6 +1902,10 @@ button.obch-krok-btn:focus-visible { outline: 2px solid var(--gold-strong); outl
 .obch-uzavriet { grid-column: 1 / -1; justify-self: start; margin-top: 2px }
 .obch-uzavrety { grid-column: 1 / -1; font-weight: 700; color: var(--good) }
 .obch-termin-cip { font-weight: 600 }
+.obch-rez-do { display: inline-flex; align-items: center; gap: 6px }
+.obch-rez-do input { min-height: 34px; padding: 4px 8px; font-size: 13.5px }
+.obch-rez-do.pozor input { border-color: var(--gold-strong) }
+.obch-rez-do.zle input { border-color: var(--bad); color: var(--bad) }
 .obch-detail { display: grid; gap: 10px; margin-bottom: 14px }
 .pf-povinne { color: var(--bad); font-weight: 700 }
 .pf-chyba { border-color: var(--bad) !important; box-shadow: 0 0 0 3px var(--bad-soft) }
@@ -3557,3 +3561,23 @@ input[type="checkbox"]:focus, input[type="radio"]:focus, input[type="range"]:foc
 .empty::before, .prazdne:not(:has(.kto-av, img, svg))::before { content: ""; display: block; width: 84px; height: 84px; margin: 0 auto 10px; background: url(typek-postava.png?v=202611291800) center / contain no-repeat }
 .empty { border-style: solid; border-radius: 16px; padding: 28px 20px; box-shadow: var(--karta-tien) }
 
+
+/* preberanie inzerátov v skeneri – limit za týždeň (skener) a nastavenie v Makléroch */
+.prev-limit { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 12px; background: rgb(var(--accent-rgb) / .07) }
+.prev-limit > div { flex: 1; min-width: 0; display: grid; gap: 2px }
+.prev-limit small { color: var(--muted); font-size: 13px }
+.prev-limit-ik { font-size: 22px; line-height: 1 }
+.prev-limit-c { font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--gold-strong); white-space: nowrap }
+.prev-limit-c small { font-size: 15px; color: var(--muted); font-weight: 600 }
+.prev-limit-bar { display: block; height: 6px; margin-top: 6px; border-radius: 999px; background: rgb(var(--accent-rgb) / .15); overflow: hidden }
+.prev-limit-bar i { display: block; height: 100%; border-radius: 999px; background: var(--gold-strong); transition: width .3s }
+.prev-limit.plne { background: rgb(192 97 43 / .08) }
+.prev-limit.plne .prev-limit-bar i { background: #c0612b }
+.prev-limit.plne .prev-limit-c { color: #c0612b }
+.prev-limit.stop { background: rgb(180 35 44 / .07) }
+.mk-prev { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 14px; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2) }
+.mk-prev > div { flex: 1 1 240px; display: grid; gap: 2px }
+.mk-prev .mk-prev-limit { margin: 0; flex: 0 0 150px }
+.mk-prev .mk-prev-limit input { width: 100% }
+.mk-prev-zn { white-space: nowrap }
+@media (max-width: 600px) { .prev-limit { padding: 10px 12px } .prev-limit-c { font-size: 20px } .mk-prev .mk-prev-limit { flex: 1 1 100% } }
