@@ -1341,7 +1341,7 @@
     if (!S.me || maNeulozene() || S.pwdOpen || (S.zvonOpen && S.pripForm)) return false;
     // rozpísaný formulár v aktuálnej sekcii – obnovíme až nabudúce
     var t = S.tab, form = (t === "nehnutelnosti" && S.ponukaEdit) || (t === "klienti" && S.dopytEdit) || (t === "kalendar" && S.kalForm) ||
-      (t === "recenzie" && S.recForm) || (t === "provizie" && S.provForm) || (t === "obchody" && (S.obchForm || (S.obchStat && S.obchStat.ciele))) || (t === "schrankovanie" && (S.schEdit || S.sidForm)) ||
+      (t === "recenzie" && S.recForm) || (t === "provizie" && S.provForm) || (t === "obchody" && (S.obchForm || (S.obchStat && S.obchStat.ciele))) || (t === "dokumenty" && (S.dokCitam || S.dokRubForm || S.dokUprav || S.dokNahrava)) || (t === "schrankovanie" && (S.schEdit || S.sidForm)) ||
       (t === "inzeraty" && Object.keys(S.open).some(function (k) { return ["hovor", "zvon", "tel"].indexOf(S.open[k]) >= 0; }));
     if (form) return false;
     var a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) return false;
@@ -1374,7 +1374,7 @@
   });
 
   // ---------- navigácia: každá sekcia je krok v histórii prehliadača (funguje tlačidlo Späť)
-  var TABY = ["domov", "inzeraty", "schrankovanie", "nehnutelnosti", "klienti", "odhady", "kalendar", "chat", "matterport", "mapa", "kataster", "asistent", "web", "recenzie", "provizie", "vykon", "makleri", "vzhlad", "historia", "poznamky", "obchody"];
+  var TABY = ["domov", "inzeraty", "schrankovanie", "nehnutelnosti", "klienti", "odhady", "kalendar", "chat", "matterport", "mapa", "kataster", "asistent", "web", "recenzie", "provizie", "vykon", "makleri", "vzhlad", "historia", "poznamky", "obchody", "dokumenty"];
   var SEKCIE = [["inzeraty", "Realitný skener", "skener"], ["schrankovanie", "Schránkovanie", "sch"], ["nehnutelnosti", "Nehnuteľnosti", "nehn"], ["klienti", "Klienti", "klienti"],
     ["kalendar", "Kalendár", "kal"], ["chat", "Chat", "chat"], ["matterport", "Matterport", "matterport"], ["mapa", "Realitná mapa", "mapa"], ["kataster", "Kataster", "kataster"], ["asistent", "AI asistent", "ai"], ["web", "Osobný web", "web"], ["recenzie", "Recenzie", "hviezda"], ["provizie", "Provízie", "euro"], ["odhady", "Odhady", "odhad"]];
   var HLAVNE_SEKCIE = ["inzeraty", "schrankovanie", "nehnutelnosti", "klienti", "kalendar", "chat"];
@@ -1391,7 +1391,7 @@
   function smieTodo() { return admin() || !!(S.me && (S.me.pristup || []).indexOf("todo") >= 0); }
   function tabPovoleny(t) {
     if (TABY.indexOf(t) < 0) return false;
-    if (t === "domov") return true;
+    if (t === "domov" || t === "dokumenty") return true;   // Dokumenty čítajú všetci makléri kancelárie
     if (t === "poznamky") return smieTodo();
     if (t === "obchody") return smieObchody();
     if (t === "makleri") return admin() && !samostatny();   // samostatný maklér nemá tím
@@ -1405,6 +1405,7 @@
   function prejdi(tab, jeden) {
     if (!tabPovoleny(tab)) tab = "domov";
     if ((tab !== S.tab || jeden) && !odistBezUlozenia()) return;
+    if (tab === "dokumenty" && tab !== S.tab) { S.dokRub = null; S.dokCitam = null; S.dokRubForm = null; S.dokUprav = null; }   // z inej sekcie vždy na prehľad dokumentov
     if (tab === S.tab && !jeden && !S.jedenId) { S.pwdOpen = false; S.zvonOpen = false; vykresliHeslo(); vykresliZvoncek(); prekresliObsah(); window.scrollTo(0, 0); return; }
     S.tab = tab; S.jedenId = jeden || null; S.shown = 100;
     if (tab === "vykon") S.vykon = null;
@@ -1505,6 +1506,7 @@
     if (S.tab === "makleri") S.mkPohlad = st.mk || null;
     if (S.tab === "obchody" && !st.obchod) { S.obchForm = null; S.obchCitaj = null; S.obchStat = null; S.obchTermin = null; S.obchZrusit = false; }
     if (S.tab === "odhady") { S.odhadDetail = st.odhad || null; S.odhTrh = !!st.trh; }
+    if (S.tab === "dokumenty") { S.dokRub = st.rub || null; S.dokCitam = st.dok || null; S.dokRubForm = null; S.dokUprav = null; }
     S.pwdOpen = false; S.zvonOpen = false;
     vykresli(); window.scrollTo(0, 0);
   });
@@ -1977,10 +1979,13 @@
     // prechod do inej sekcie zatvorí zvonček aj Môj profil – inak by ostali hore a novú sekciu by zakryli
     if (S.vykreslenaSekcia && S.vykreslenaSekcia !== S.tab) { S.pwdOpen = false; S.zvonOpen = false; S.pripForm = null; }
     S.vykreslenaSekcia = S.tab;
+    if (S.tab !== "dokumenty") dokZavriPdf();
+    dokTelo();
     if (S.tab !== "vzhlad" && S.vzhladDraft) { S.vzhladDraft = null; aplikujVzhlad(vzhladPreMna()); }
     var tabs = SEKCIE.filter(function (x) { return maSekciu(x[0]); }).map(function (x) { return x[0] === "provizie" && !admin() ? ["provizie", "Moje provízie", "euro"] : x; });
     if (smieObchody()) tabs.push(["obchody", "Prebiehajúce obchody", "obchod"]);
     if (smieTodo()) tabs.push(["poznamky", "ToDo List", "poznamky"]);
+    tabs.push(["dokumenty", "Dokumenty", "dokumenty"]);
     if (admin()) tabs.push(["vykon", "Výkon", "vykon"]);
     if (admin() && !samostatny()) tabs.push(["makleri", "Makléri", "makleri"]);
     if (admin()) tabs.push(["vzhlad", "Vzhľad", "farby"], ["historia", "História zmien", "historia"]);
@@ -2021,6 +2026,7 @@
         if (t.dataset.tab === "nehnutelnosti" && !S.ponukaEdit) { S.ponukaDetail = null; S.ponukaExport = false; if (S.tab === "nehnutelnosti") { zatvorPanely(); history.pushState({ tab: "nehnutelnosti" }, "", "#nehnutelnosti"); vykresliNehnutelnosti(); window.scrollTo(0, 0); return; } }
         if (t.dataset.tab === "provizie") S.provForm = null;
         if (t.dataset.tab === "obchody") { S.obchForm = null; S.obchStat = null; }
+        if (t.dataset.tab === "dokumenty" && S.tab === "dokumenty") { if (!odistBezUlozenia()) return; zatvorPanely(); dokPrejdi(null); return; }
         if (t.dataset.tab === "odhady") { S.odhadDetail = null; S.odhTrh = null; if (S.tab === "odhady") { zatvorPanely(); history.pushState({ tab: "odhady" }, "", "#odhady"); vykresliOdhady(); window.scrollTo(0, 0); return; } }
         if (t.dataset.tab === "historia" && S.tab === "historia") { zatvorPanely(); vykresliHistoriu(); window.scrollTo(0, 0); return; }
         if (t.dataset.tab === "klienti" && !S.dopytEdit) { S.dopytDetail = null; S.predDetail = null; if (S.tab === "klienti") { zatvorPanely(); history.pushState({ tab: "klienti" }, "", "#klienti"); vykresliKlientov(); window.scrollTo(0, 0); return; } }
@@ -2077,7 +2083,7 @@
   }
 
   // menu z dlaždíc – na počítači bočný panel, na mobile/tablete rozbaľovacia plocha
-  var SKUPINY_MENU = [["Práca", ["domov", "inzeraty", "schrankovanie", "nehnutelnosti", "obchody", "klienti", "odhady", "kalendar", "poznamky", "provizie"]], ["Tím", ["chat", "matterport", "recenzie"]],
+  var SKUPINY_MENU = [["Práca", ["domov", "inzeraty", "schrankovanie", "nehnutelnosti", "obchody", "klienti", "odhady", "kalendar", "poznamky", "provizie"]], ["Tím", ["chat", "matterport", "recenzie", "dokumenty"]],
     ["Nástroje", ["mapa", "kataster", "asistent", "web"]], ["Správa", ["vykon", "makleri", "vzhlad", "historia"]]];
   function menuDlazdice(tabs) {
     var podla = { domov: ["domov", "Prehľad", "domov"] }; tabs.forEach(function (t) { podla[t[0]] = t; });
@@ -2167,6 +2173,7 @@
     else if (S.tab === "provizie") { if (!$(".prov-form") && !$(".prov-box")) vykresliProvizie(); }
     else if (S.tab === "obchody") { if (!$(".obch-form") && !$(".obch-box") && !$(".obch-ciele")) vykresliObchody(); }
     else if (S.tab === "historia") { if (!$(".hist-box")) vykresliHistoriu(); }
+    else if (S.tab === "dokumenty") { if (!$(".dok-box") && !$(".dok-citac")) vykresliDokumenty(); else dokObnovTicho(); }
     else if (S.tab === "asistent") { if (!$("#ai-spravy")) vykresliAsistenta(); }
     else if (S.tab === "web") { if (!$(".web-box")) vykresliWeb(); }
     else if (S.tab === "recenzie") { if (!S.recForm) vykresliRecenzie(); }
@@ -4461,6 +4468,7 @@
       euro: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8"/><path d="M7.5 10.8h5.5M7.5 13.2h5.5"/>',
       historia: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9h4.5"/><path d="M12 7.5V12l3 2"/>',
       odhad: '<path d="M3 11 12 3.5 21 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M14.6 12.3a2.7 2.7 0 1 0 0 3.9"/><path d="M9.4 13.6h3.6M9.4 15.1h3.6"/>',
+      dokumenty: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>',
       klienti: '<circle cx="9" cy="8" r="3.6"/><path d="M2.5 20.5a6.5 6.5 0 0 1 9.6-5.7"/><circle cx="17" cy="15.5" r="3.4"/><path d="m19.5 18 2.3 2.3"/>',
     };
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[nazov] + "</svg>";
@@ -4599,10 +4607,11 @@
       ["asistent", "ai", "AI asistent", "Popisy, príspevky, SMS a odpovede klientom", "", "", ""],
       ["recenzie", "hviezda", "Recenzie", "Hodnotenia klientov – zbierajte ich jedným odkazom", "", "", ""],
       ["web", "web", "Osobný web", "Vaša stránka s ponukami a recenziami", "", "", ""],
+      ["dokumenty", "dokumenty", "Dokumenty", "Manuály a podklady pre maklérov – len na čítanie", S.dok && S.dok.dokumenty.length ? dokPocet(S.dok.dokumenty.length) : "", "", ""],
       ["zvon", "zvon", "Pripomienky", "Komu a kedy zavolať, upozornenia na zníženie ceny", prip ? prip + " čaká na vás" : pripVsetky ? pripVsetky + " naplánovaných" : "Nič nečaká", "", ""],
       ["profil", "profil", "Môj profil", "Fotka, text SMS, heslo, skener na ploche mobilu", "", "", ""],
     ];
-    dlazdice = dlazdice.filter(function (d) { return ["zvon", "profil"].indexOf(d[0]) >= 0 || (d[0] === "poznamky" ? smieTodo() : maSekciu(d[0])); });
+    dlazdice = dlazdice.filter(function (d) { return ["zvon", "profil", "dokumenty"].indexOf(d[0]) >= 0 || (d[0] === "poznamky" ? smieTodo() : maSekciu(d[0])); });
     var pozPo = S.poz ? pozOtvorene().filter(pozPoTermine).length : 0;
     // počet poznámok na dlaždici – načíta sa raz potichu na pozadí
     pozZaistiNacitanie();
@@ -11679,6 +11688,428 @@
       catch (err) { toast(chybaText(err), true); btn.disabled = false; }
     };
   }
+
+  // ------------------------------------------------------------ DOKUMENTY (manuály a podklady kancelárie, len na čítanie – migrácia 173)
+  // Podrubriky (napr. Manuál Týpka – Realitný skener, Telefonáty pre maklérov) a v nich PDF. Čítajú všetci makléri kancelárie.
+  // PDF sa v aplikácii vykreslí do obrázkov (pdf.js) – nie je odkaz na stiahnutie, text sa nedá označiť a tlač je vypnutá.
+  // Podrubriky a PDF pridáva, mení, presúva a maže len administrátor. Súbory: súkromné úložisko dokumenty/<kancelária>/<kľúč>.pdf.
+  var DOK_MAX_MB = 50;
+  var DOK_IKONY = {
+    dokument: ['<path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/>', "Dokument"],
+    kniha: ['<path d="M4.5 5.5a2 2 0 0 1 2-2h13v14h-13a2 2 0 0 0-2 2z"/><path d="M4.5 19.5a2 2 0 0 0 2 2h13v-4"/><path d="M9 8h6M9 11h4"/>', "Manuál"],
+    telefon: ['<path d="M5.5 3.5h3l1.6 4.2-2.1 1.5a11.5 11.5 0 0 0 6.8 6.8l1.5-2.1 4.2 1.6v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 3.5 5.7a2 2 0 0 1 2-2.2z"/>', "Telefonáty"],
+    zmluva: ['<path d="M6.5 3.5h11v17h-11z"/><path d="M9.5 8h5M9.5 11.5h5"/><path d="M9 17c1-1.5 1.8-1.5 2.4 0s1.5 1.4 2.8-.4"/>', "Zmluvy"],
+    skola: ['<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11v4.5c1.5 1.5 3.5 2 5.5 2s4-.5 5.5-2V11"/><path d="M21.5 9v5"/>', "Školenie"],
+    ziarovka: ['<path d="M9.5 17.5h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2v1.5h5V16c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>', "Tipy"],
+    dom: ['<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>', "Nehnuteľnosti"],
+    paragraf: ['<path d="M14.6 6c-.5-1.5-1.6-2.5-3.1-2.5-1.8 0-3 1.1-3 2.6 0 3.6 7 3 7 7 0 1.4-1 2.4-2.6 2.6"/><path d="M9.4 18c.5 1.5 1.6 2.5 3.1 2.5 1.8 0 3-1.1 3-2.6 0-3.6-7-3-7-7 0-1.4 1-2.4 2.6-2.6"/>', "Právo"],
+  };
+  var DOK_ZOOM = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+  function dokIkona(k) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (DOK_IKONY[k] || DOK_IKONY.dokument)[0] + "</svg>";
+  }
+  // pri otvorenom dokumente: tlač je vypnutá (styles.css @media print)
+  function dokTelo() { document.body.classList.toggle("dok-citam", S.tab === "dokumenty" && !!S.dokCitam); }
+  function dokRubriky() { return ((S.dok && S.dok.rubriky) || []).slice().sort(function (a, b) { return a.poradie - b.poradie || a.id - b.id; }); }
+  function dokVRubrike(r) {
+    return ((S.dok && S.dok.dokumenty) || []).filter(function (d) { return d.rubrika_id === r; }).sort(function (a, b) { return a.poradie - b.poradie || a.id - b.id; });
+  }
+  function dokRub(id) { return ((S.dok && S.dok.rubriky) || []).find(function (r) { return r.id === id; }) || null; }
+  function dokDok(id) { return ((S.dok && S.dok.dokumenty) || []).find(function (d) { return d.id === id; }) || null; }
+  function dokPocet(n) { return pocetText(n, "dokument", "dokumenty", "dokumentov"); }
+  function dokKluc() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* starší prehliadač */ }
+    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+  }
+  function dokNazovZoSuboru(n) {
+    var t = String(n || "").replace(/\.pdf$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : "Dokument";
+  }
+  async function nacitajDokumenty() {
+    var v = await Promise.all([vsetkyRiadky("dokumenty_rubriky", "*", "poradie"), vsetkyRiadky("dokumenty", "*", "poradie")]);
+    var zmena = !S.dok || JSON.stringify(v) !== JSON.stringify([S.dok.rubriky, S.dok.dokumenty]);
+    S.dok = { rubriky: v[0], dokumenty: v[1], kedy: Date.now() };
+    return zmena;
+  }
+  // tichá obnova zoznamu (pri minútovej obnove), keď sa práve nič nepíše ani nenahráva
+  function dokObnovTicho() {
+    if (!S.dok || Date.now() - S.dok.kedy < 60000 || S.dokCitam || S.dokRubForm || S.dokUprav || S.dokNahrava) return;
+    S.dok.kedy = Date.now();
+    nacitajDokumenty().then(function (zmena) {
+      if (zmena && S.tab === "dokumenty" && !S.dokCitam && !S.dokRubForm && !S.dokUprav && !S.dokNahrava && !maNeulozene()) vykresliDokumenty();
+    }, function () {});
+  }
+  function dokPrejdi(rub, dok) {
+    S.dokRub = rub || null; S.dokCitam = dok || null; S.dokRubForm = null; S.dokUprav = null;
+    var st = { tab: "dokumenty" }; if (S.dokRub) st.rub = S.dokRub; if (S.dokCitam) st.dok = S.dokCitam;
+    history.pushState(st, "", "#dokumenty");
+    vykresliDokumenty(); window.scrollTo(0, 0);
+  }
+
+  function vykresliDokumenty() {
+    var el = $("#obsah"); if (!el) return;
+    dokTelo();
+    if (!S.dok) {
+      el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam dokumenty…</div></div>';
+      nacitajDokumenty().then(function () { if (S.tab === "dokumenty") vykresliDokumenty(); }, function (e) {
+        S.dok = { rubriky: [], dokumenty: [], kedy: Date.now() }; toast(chybaText(e), true); if (S.tab === "dokumenty") vykresliDokumenty();
+      });
+      return;
+    }
+    if (S.dokCitam && !dokDok(S.dokCitam)) S.dokCitam = null;
+    if (S.dokCitam) { vykresliCitacku(); return; }
+    dokZavriPdf();
+    if (S.dokRub && !dokRub(S.dokRub)) S.dokRub = null;
+    if (S.dokRub) { vykresliRubriku(el); return; }
+    var rub = dokRubriky(), ja = admin();
+    var h = '<div class="box dok-box"><div class="vykon-hlava"><div class="mp-titul"><span class="mp-ik">' + ikona("dokumenty") + '</span><div><h3>Dokumenty</h3>' +
+      '<span class="meta">Manuály a podklady pre maklérov. Dajú sa len čítať – nedajú sa stiahnuť ani vytlačiť.</span></div></div>' +
+      (ja && !S.dokRubForm ? '<button class="btn primary" type="button" data-dok="nova-rub">+ Nová podrubrika</button>' : "") + "</div>" +
+      (ja && S.dokRubForm && !S.dokRubForm.id ? dokRubFormHtml(S.dokRubForm) : "");
+    if (!rub.length) {
+      h += '<div class="prazdne"><b>Zatiaľ tu nie sú žiadne dokumenty</b><span class="meta">' +
+        (ja ? "Pridaj prvú podrubriku, napríklad manuál alebo podklady k telefonátom, a nahraj do nej PDF." : "Keď administrátor pridá manuál alebo podklady, nájdeš ich tu.") + "</span></div>";
+    } else {
+      h += '<div class="dok-rubriky">' + rub.map(function (r, i) {
+        var n = dokVRubrike(r.id).length;
+        return '<div class="dok-rub" data-id="' + r.id + '"><button type="button" class="dok-rub-otvor" data-dok-rub="' + r.id + '">' +
+          '<span class="dok-rub-ik">' + dokIkona(r.ikona) + '</span><span class="dok-rub-t"><b>' + esc(r.nazov) + "</b>" +
+          (r.popis ? "<small>" + esc(r.popis) + "</small>" : "") + '<span class="dok-rub-n">' + (n ? dokPocet(n) : "Zatiaľ prázdne") + "</span></span>" +
+          '<span class="dok-sipka" aria-hidden="true">›</span></button>' +
+          (ja && rub.length > 1 ? '<div class="dok-rub-adm"><button class="btn ghost dok-mini" type="button" data-dok-posun="-1" data-id="' + r.id + '" title="Posunúť dopredu" aria-label="Posunúť dopredu"' + (i ? "" : " disabled") + ">↑</button>" +
+            '<button class="btn ghost dok-mini" type="button" data-dok-posun="1" data-id="' + r.id + '" title="Posunúť dozadu" aria-label="Posunúť dozadu"' + (i < rub.length - 1 ? "" : " disabled") + ">↓</button></div>" : "") + "</div>";
+      }).join("") + "</div>";
+    }
+    if (ja) h += '<p class="meta">Makléri dokumenty len čítajú – tlačidlá na pridávanie a úpravy vidíš len ty ako administrátor.</p>';
+    el.innerHTML = h + "</div>";
+    dokNapoj(el.firstElementChild, null);
+  }
+
+  function dokRubFormHtml(f) {
+    var ik = f.ikona || "dokument";
+    return '<form class="dok-form" data-dok-form="rub" data-strazit><b>' + (f.id ? "Upraviť podrubriku" : "Nová podrubrika") + "</b>" +
+      '<div class="form-grid"><label class="field"><span>Názov</span><input name="nazov" maxlength="120" required value="' + esc(f.nazov || "") + '" placeholder="napr. Manuál Týpka – Realitný skener"></label>' +
+      '<label class="field"><span>Krátky popis (nepovinné)</span><input name="popis" maxlength="300" value="' + esc(f.popis || "") + '" placeholder="napr. Ako pracovať v skeneri"></label></div>' +
+      '<fieldset class="dok-ikony"><legend>Ikona</legend>' + Object.keys(DOK_IKONY).map(function (k) {
+        return '<label title="' + esc(DOK_IKONY[k][1]) + '"><input type="radio" name="ikona" value="' + k + '"' + (k === ik ? " checked" : "") + ' aria-label="' + esc(DOK_IKONY[k][1]) + '">' + dokIkona(k) + "</label>";
+      }).join("") + "</fieldset>" +
+      '<div class="form-actions"><button class="btn primary" type="submit">Uložiť</button><button class="btn ghost" type="button" data-dok="zrus">Zrušiť</button></div></form>';
+  }
+
+  function vykresliRubriku(el) {
+    var r = dokRub(S.dokRub), ja = admin(), docs = dokVRubrike(r.id), vsetky = dokRubriky();
+    var h = '<div class="box dok-box dok-rub-detail"><div class="pd-hlava"><button class="btn ghost" type="button" data-dok="spat">← Dokumenty</button>' +
+      (ja && !S.dokRubForm ? '<div class="dok-adm"><label class="btn primary' + (S.dokNahrava ? " disabled" : "") + '">📎 Nahrať PDF<input type="file" accept="application/pdf,.pdf" multiple hidden data-dok-nahraj' + (S.dokNahrava ? " disabled" : "") + "></label>" +
+        '<button class="btn" type="button" data-dok="uprav-rub">✏️ Upraviť</button><button class="btn ghost danger" type="button" data-dok="zmaz-rub">Zmazať</button></div>' : "") + "</div>" +
+      (ja && S.dokRubForm && S.dokRubForm.id === r.id ? dokRubFormHtml(S.dokRubForm) :
+        '<div class="mp-titul"><span class="mp-ik">' + dokIkona(r.ikona) + '</span><div><h3>' + esc(r.nazov) + "</h3>" +
+        '<span class="meta">' + (r.popis ? esc(r.popis) + " · " : "") + (docs.length ? dokPocet(docs.length) : "zatiaľ prázdne") + "</span></div></div>") +
+      (S.dokNahrava ? '<div class="dok-nahrava" role="status"><span class="dok-koliesko" aria-hidden="true"></span>' + esc(S.dokNahrava) + "</div>" : "");
+    if (!docs.length) {
+      h += '<div class="prazdne"><b>' + (ja ? "Nahraj sem prvé PDF" : "Dokumenty sem čoskoro pribudnú") + '</b><span class="meta">' +
+        (ja ? "Tlačidlom 📎 Nahrať PDF (aj viac naraz, do " + DOK_MAX_MB + " MB). Makléri ho uvidia hneď – len na čítanie." : "Administrátor ich sem nahrá. Budú sa dať len čítať.") + "</span></div>";
+    } else {
+      h += '<div class="dok-zoznam">' + docs.map(function (d, i) {
+        var info = [d.strany ? pocetText(d.strany, "strana", "strany", "strán") : "", "nahraté " + datum(d.nahrane)].filter(Boolean).join(" · ");
+        return '<div class="dok-pol" data-id="' + d.id + '"><button type="button" class="dok-pol-otvor" data-dok-citaj="' + d.id + '">' +
+          '<span class="dok-pdf" aria-hidden="true">PDF</span><span class="dok-pol-t"><b>' + esc(d.nazov) + "</b>" + (d.popis ? "<small>" + esc(d.popis) + "</small>" : "") +
+          '<span class="dok-pol-info">' + esc(info) + '</span></span><span class="dok-citaj-t">Čítať ›</span></button>' +
+          (ja ? (S.dokUprav === d.id ? dokFormHtml(d, vsetky) :
+            '<div class="dok-pol-adm">' +
+            (docs.length > 1 ? '<button class="btn ghost dok-mini" type="button" data-dok-posun="-1" data-id="' + d.id + '" title="Posunúť vyššie" aria-label="Posunúť vyššie"' + (i ? "" : " disabled") + ">↑</button>" +
+              '<button class="btn ghost dok-mini" type="button" data-dok-posun="1" data-id="' + d.id + '" title="Posunúť nižšie" aria-label="Posunúť nižšie"' + (i < docs.length - 1 ? "" : " disabled") + ">↓</button>" : "") +
+            '<button class="btn ghost dok-mini" type="button" data-dok-uprav="' + d.id + '">✏️ Upraviť</button>' +
+            '<label class="btn ghost dok-mini' + (S.dokNahrava ? " disabled" : "") + '" title="Nahrať novú verziu PDF – názov a miesto ostanú">🔄 Nahradiť PDF<input type="file" accept="application/pdf,.pdf" hidden data-dok-nahrad="' + d.id + '"' + (S.dokNahrava ? " disabled" : "") + "></label>" +
+            '<button class="btn ghost danger dok-mini" type="button" data-dok-zmaz="' + d.id + '">Zmazať</button></div>') : "") + "</div>";
+      }).join("") + "</div>";
+    }
+    el.innerHTML = h + "</div>";
+    dokNapoj(el.firstElementChild, r);
+  }
+
+  function dokFormHtml(d, rubriky) {
+    return '<form class="dok-form dok-form-pol" data-dok-form="dok" data-strazit><div class="form-grid">' +
+      '<label class="field"><span>Názov dokumentu</span><input name="nazov" maxlength="160" required value="' + esc(d.nazov) + '"></label>' +
+      '<label class="field"><span>Podrubrika</span><select name="rubrika_id">' + rubriky.map(function (r) {
+        return '<option value="' + r.id + '"' + (r.id === d.rubrika_id ? " selected" : "") + ">" + esc(r.nazov) + "</option>";
+      }).join("") + "</select></label></div>" +
+      '<label class="field"><span>Krátky popis (nepovinné)</span><input name="popis" maxlength="300" value="' + esc(d.popis || "") + '"></label>' +
+      '<div class="form-actions"><button class="btn primary" type="submit">Uložiť</button><button class="btn ghost" type="button" data-dok="zrus">Zrušiť</button></div></form>';
+  }
+
+  // obsluha prehľadu a podrubriky (r = otvorená podrubrika, null = prehľad)
+  function dokNapoj(koren, r) {
+    if (!koren) return;
+    koren.addEventListener("click", function (e) {
+      var b;
+      if ((b = e.target.closest("[data-dok-rub]"))) { dokPrejdi(Number(b.dataset.dokRub)); return; }
+      if ((b = e.target.closest("[data-dok-citaj]"))) { dokPrejdi(r && r.id, Number(b.dataset.dokCitaj)); return; }
+      if ((b = e.target.closest("[data-dok-posun]"))) { dokPosun(r, Number(b.dataset.id), Number(b.dataset.dokPosun)); return; }
+      if ((b = e.target.closest("[data-dok-uprav]"))) { if (!odistBezUlozenia()) return; S.dokUprav = Number(b.dataset.dokUprav); S.dokRubForm = null; vykresliDokumenty(); var i = $('.dok-form-pol [name="nazov"]'); if (i) i.focus(); return; }
+      if ((b = e.target.closest("[data-dok-zmaz]"))) { dokZmaz(Number(b.dataset.dokZmaz)); return; }
+      if (!(b = e.target.closest("[data-dok]"))) return;
+      var a = b.dataset.dok;
+      if (a === "spat") { if (odistBezUlozenia()) dokPrejdi(null); }
+      else if (a === "nova-rub") { S.dokRubForm = { ikona: "dokument" }; S.dokUprav = null; vykresliDokumenty(); var n = $('.dok-form [name="nazov"]'); if (n) n.focus(); }
+      else if (a === "uprav-rub" && r) { S.dokRubForm = { id: r.id, nazov: r.nazov, popis: r.popis, ikona: r.ikona }; S.dokUprav = null; vykresliDokumenty(); }
+      else if (a === "zmaz-rub" && r) dokZmazRubriku(r);
+      else if (a === "zrus") { S.dokRubForm = null; S.dokUprav = null; vykresliDokumenty(); }
+    });
+    var fr = koren.querySelector('form[data-dok-form="rub"]');
+    if (fr) fr.onsubmit = async function (e) {
+      e.preventDefault();
+      var bt = fr.querySelector('[type="submit"]'); bt.disabled = true;
+      try {
+        var id = await rpc("dokumenty_rubrika_ulozit", { p: { id: S.dokRubForm && S.dokRubForm.id, nazov: fr.nazov.value, popis: fr.popis.value, ikona: (fr.querySelector('[name="ikona"]:checked') || {}).value } });
+        var nova = !(S.dokRubForm && S.dokRubForm.id);
+        fr.removeAttribute("data-zmenene"); S.dokRubForm = null;
+        await nacitajDokumenty();
+        toast(nova ? "Podrubrika pridaná – môžeš do nej nahrať PDF." : "Podrubrika uložená.");
+        if (nova) dokPrejdi(id); else vykresliDokumenty();
+      } catch (x) { bt.disabled = false; toast(chybaText(x), true); }
+    };
+    var fd = koren.querySelector('form[data-dok-form="dok"]');
+    if (fd) fd.onsubmit = async function (e) {
+      e.preventDefault();
+      var d = dokDok(S.dokUprav); if (!d) return;
+      var bt = fd.querySelector('[type="submit"]'); bt.disabled = true;
+      try {
+        await rpc("dokument_ulozit", { p: { id: d.id, nazov: fd.nazov.value, popis: fd.popis.value, rubrika_id: Number(fd.rubrika_id.value) } });
+        fd.removeAttribute("data-zmenene"); S.dokUprav = null;
+        await nacitajDokumenty();
+        toast(Number(fd.rubrika_id.value) !== d.rubrika_id ? "Dokument presunutý do podrubriky „" + ((dokRub(Number(fd.rubrika_id.value)) || {}).nazov || "") + "“." : "Dokument uložený.");
+        vykresliDokumenty();
+      } catch (x) { bt.disabled = false; toast(chybaText(x), true); }
+    };
+    var nh = koren.querySelector("[data-dok-nahraj]");
+    if (nh && r) nh.onchange = function () { var f = Array.prototype.slice.call(nh.files || []); nh.value = ""; if (f.length) dokNahraj(f, r, null); };
+    koren.querySelectorAll("[data-dok-nahrad]").forEach(function (inp) {
+      inp.onchange = function () { var f = inp.files && inp.files[0]; inp.value = ""; if (f && r) dokNahraj([f], r, dokDok(Number(inp.dataset.dokNahrad))); };
+    });
+  }
+
+  async function dokPosun(r, id, smer) {
+    var zoz = r ? dokVRubrike(r.id) : dokRubriky(), i = zoz.findIndex(function (x) { return x.id === id; }), j = i + smer;
+    if (i < 0 || j < 0 || j >= zoz.length) return;
+    var x = zoz[i]; zoz[i] = zoz[j]; zoz[j] = x;
+    zoz.forEach(function (o, k) { o.poradie = k + 1; });   // hneď na obrazovke, uloží sa na pozadí
+    vykresliDokumenty();
+    try { await rpc("dokumenty_poradie", { p_rubrika: r ? r.id : null, p_ids: zoz.map(function (o) { return o.id; }) }); }
+    catch (e) { toast(chybaText(e), true); await nacitajDokumenty().catch(function () {}); vykresliDokumenty(); }
+  }
+  function dokZmazSubory(cesty) {
+    cesty = (cesty || []).filter(Boolean);
+    for (var i = 0; i < cesty.length; i += 100) sb.storage.from("dokumenty").remove(cesty.slice(i, i + 100)).catch(function () {});
+  }
+  async function dokZmaz(id) {
+    var d = dokDok(id); if (!d) return;
+    if (!window.confirm("Zmazať dokument „" + d.nazov + "“? Makléri ho už neuvidia.")) return;
+    try {
+      dokZmazSubory([await rpc("dokument_zmazat", { p_id: id })]);
+      if (S.dokPdf && S.dokPdf.cesta === d.cesta) { try { S.dokPdf.doc.destroy(); } catch (e) { /* nič */ } S.dokPdf = null; }
+      await nacitajDokumenty(); toast("Dokument zmazaný."); vykresliDokumenty();
+    } catch (e) { toast(chybaText(e), true); }
+  }
+  async function dokZmazRubriku(r) {
+    var n = dokVRubrike(r.id).length;
+    if (!window.confirm("Zmazať podrubriku „" + r.nazov + "“" + (n ? " aj s " + dokPocet(n) + "?" : "?") + " Nedá sa to vrátiť.")) return;
+    try {
+      dokZmazSubory(await rpc("dokumenty_rubrika_zmazat", { p_id: r.id }));
+      await nacitajDokumenty(); toast("Podrubrika zmazaná."); dokPrejdi(null);
+    } catch (e) { toast(chybaText(e), true); }
+  }
+
+  // nahratie PDF (admin): kontrola, počet strán cez pdf.js, súbor do úložiska, potom záznam v databáze; pri nahradení sa stará verzia zmaže
+  async function dokNahraj(subory, r, nahrad) {
+    if (S.dokNahrava) return;
+    var hotovo = 0, chyby = [];
+    try {
+      for (var i = 0; i < subory.length; i++) {
+        var f = subory[i];
+        if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") { chyby.push("„" + f.name + "“ nie je PDF"); continue; }
+        if (f.size > DOK_MAX_MB * 1048576) { chyby.push("„" + f.name + "“ má viac ako " + DOK_MAX_MB + " MB"); continue; }
+        S.dokNahrava = "Nahrávam „" + f.name + "“" + (subory.length > 1 ? " (" + (i + 1) + " z " + subory.length + ")" : "") + "…";
+        vykresliDokumenty();
+        var buf = await f.arrayBuffer();
+        if (new TextDecoder("latin1").decode(new Uint8Array(buf, 0, Math.min(1024, buf.byteLength))).indexOf("%PDF-") < 0) { chyby.push("„" + f.name + "“ nie je PDF"); continue; }
+        var strany = null;
+        try { var pdf = await dokOtvorPdf(new Uint8Array(buf.slice(0))); strany = pdf.numPages; pdf.destroy(); }
+        catch (e) { chyby.push("„" + f.name + "“ sa nedá otvoriť (poškodené alebo heslom chránené PDF)"); continue; }
+        var cesta = r.kancelaria_id + "/" + dokKluc() + ".pdf";
+        var up = await sb.storage.from("dokumenty").upload(cesta, buf, { contentType: "application/pdf", upsert: false });
+        if (up.error) { chyby.push("„" + f.name + "“: " + chybaText(up.error)); continue; }
+        try {
+          if (nahrad) {
+            var v = await rpc("dokument_ulozit", { p: { id: nahrad.id, nazov: nahrad.nazov, popis: nahrad.popis, cesta: cesta, velkost: f.size, strany: strany } });
+            if (v && v.stara_cesta) dokZmazSubory([v.stara_cesta]);
+          } else {
+            await rpc("dokument_ulozit", { p: { rubrika_id: r.id, nazov: dokNazovZoSuboru(f.name), cesta: cesta, velkost: f.size, strany: strany } });
+          }
+          hotovo++;
+        } catch (e) { dokZmazSubory([cesta]); chyby.push("„" + f.name + "“: " + chybaText(e)); }
+      }
+    } catch (e) { chyby.push(chybaText(e)); }
+    S.dokNahrava = null;
+    await nacitajDokumenty().catch(function () {});
+    if (S.tab === "dokumenty") vykresliDokumenty();
+    if (chyby.length) toast(chyby.slice(0, 2).join(" · ") + (chyby.length > 2 ? " a ďalšie" : ""), true);
+    else if (hotovo) toast(nahrad ? "Nová verzia PDF je nahratá." : (hotovo === 1 ? "PDF je nahraté" : hotovo + " PDF je nahratých") + " – makléri ho vidia hneď.");
+  }
+
+  // ---------- čítačka: strany PDF ako obrázky, vykresľujú sa len tie blízko obrazovky (šetrí pamäť v mobile)
+  var dokPdfjsSlub = null;
+  function dokPdfjs() {
+    if (!dokPdfjsSlub) dokPdfjsSlub = import("./kniznice/pdfjs/pdf.min.js").then(function (m) {
+      m.GlobalWorkerOptions.workerSrc = new URL("kniznice/pdfjs/pdf.worker.min.js", location.href).href;
+      return m;
+    }, function (e) { dokPdfjsSlub = null; throw e; });
+    return dokPdfjsSlub;
+  }
+  async function dokOtvorPdf(data) {
+    var lib = await dokPdfjs();
+    return lib.getDocument({ data: data, standardFontDataUrl: new URL("kniznice/pdfjs/standard_fonts/", location.href).href, isEvalSupported: false }).promise;
+  }
+  function dokZavriPdf() {
+    var V = S.dokV; if (!V) return;
+    S.dokV = null;
+    if (V.io) V.io.disconnect();
+    Object.keys(V.ulohy).forEach(function (k) { try { V.ulohy[k].cancel(); } catch (e) { /* nič */ } });
+    if (V.el) V.el.querySelectorAll("canvas").forEach(function (c) { c.width = 0; c.height = 0; });
+  }
+  function dokSirka(V) {
+    var box = V.el && V.el.querySelector(".dok-strany"); if (!box) return 600;
+    return Math.max(260, Math.min(box.clientWidth - 6, 920));   // 2 px okraj na tieň strany
+  }
+  function dokNastavZoom(V) {
+    var box = V.el.querySelector(".dok-strany");
+    box.style.setProperty("--dok-w", Math.round(dokSirka(V) * DOK_ZOOM[V.z]) + "px");
+    var t = V.el.querySelector('[data-dok-zoom="0"]'); if (t) t.textContent = Math.round(DOK_ZOOM[V.z] * 100) + " %";
+    V.el.querySelector('[data-dok-zoom="-"]').disabled = V.z === 0;
+    V.el.querySelector('[data-dok-zoom="+"]').disabled = V.z === DOK_ZOOM.length - 1;
+  }
+  function dokUvolni(V, i, box) {
+    if (V.ulohy[i]) { try { V.ulohy[i].cancel(); } catch (e) { /* nič */ } delete V.ulohy[i]; }
+    var c = box.querySelector("canvas"); if (c) { c.width = 0; c.height = 0; c.remove(); }
+    V.kreslene[i] = 0; box.classList.remove("hotova");
+  }
+  async function dokKresliStranu(V, i) {
+    var box = V.el.querySelector('.dok-strana[data-s="' + i + '"]'); if (!box || !V.doc) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.min(2600, Math.round(box.clientWidth * dpr));
+    if (!w || V.kreslene[i] === w) return;
+    if (V.ulohy[i]) { try { V.ulohy[i].cancel(); } catch (e) { /* nič */ } delete V.ulohy[i]; }
+    V.kreslene[i] = w;
+    try {
+      var st = await V.doc.getPage(i);
+      if (S.dokV !== V || V.kreslene[i] !== w) return;
+      var v0 = st.getViewport({ scale: 1 }), v = st.getViewport({ scale: w / v0.width });
+      box.style.aspectRatio = v0.width + " / " + v0.height;
+      var c = document.createElement("canvas"); c.width = Math.round(v.width); c.height = Math.round(v.height);
+      var u = V.ulohy[i] = st.render({ canvasContext: c.getContext("2d"), viewport: v });
+      await u.promise;
+      if (V.ulohy[i] === u) delete V.ulohy[i];
+      if (S.dokV !== V || V.kreslene[i] !== w) { c.width = 0; return; }
+      var stary = box.querySelector("canvas"); if (stary) { stary.width = 0; stary.remove(); }
+      box.appendChild(c); box.classList.add("hotova");
+    } catch (e) {
+      if (V.kreslene[i] === w) V.kreslene[i] = 0;
+      if (e && e.name !== "RenderingCancelledException") zapisChybu("Dokument: " + ((e && e.message) || e), "čítačka");
+    }
+  }
+  function dokPrekresli(V) { Object.keys(V.vidno).forEach(function (i) { dokKresliStranu(V, Number(i)); }); }
+  function dokAktStrana(V) {
+    var stred = window.innerHeight / 2, s = 1;
+    var boxy = V.el.querySelectorAll(".dok-strana");
+    for (var i = 0; i < boxy.length; i++) { var rc = boxy[i].getBoundingClientRect(); if (rc.top <= stred) s = i + 1; else break; }
+    return s;
+  }
+  function dokUkazStranu(V) {
+    var n = V.el.querySelector(".dok-strana-n"); if (n && V.n) n.textContent = "Strana " + dokAktStrana(V) + " / " + V.n;
+  }
+
+  function vykresliCitacku() {
+    var el = $("#obsah"), d = dokDok(S.dokCitam);
+    if (!d) return;
+    if (S.dokV && S.dokV.id === d.id && S.dokV.cesta === d.cesta && S.dokV.el && S.dokV.el.isConnected) return;   // už je otvorený
+    dokZavriPdf();
+    var r = dokRub(d.rubrika_id);
+    var V = S.dokV = { id: d.id, cesta: d.cesta, z: DOK_ZOOM.indexOf(1), n: d.strany || 0, ulohy: {}, kreslene: {}, vidno: {} };
+    el.innerHTML = '<div class="dok-citac" data-dok-id="' + d.id + '">' +
+      '<div class="dok-lista"><button class="btn ghost dok-spat" type="button" data-dok="spat-rub" title="Späť na ' + esc(r ? r.nazov : "Dokumenty") + '" aria-label="Späť">←<span> Späť</span></button>' +
+      '<div class="dok-lista-t"><b>' + esc(d.nazov) + '</b><small><span class="dok-strana-n" aria-live="polite">' + (V.n ? "Strana 1 / " + V.n : "Otváram…") + "</span> · " + esc(r ? r.nazov : "Dokumenty") + "</small></div>" +
+      '<div class="dok-zoom" role="group" aria-label="Veľkosť strán"><button class="btn ghost" type="button" data-dok-zoom="-" aria-label="Zmenšiť">−</button>' +
+      '<button class="btn ghost" type="button" data-dok-zoom="0" title="Na šírku obrazovky">100 %</button><button class="btn ghost" type="button" data-dok-zoom="+" aria-label="Zväčšiť">+</button></div></div>' +
+      '<div class="dok-strany"><div class="box kostra"><div class="meta">Otváram dokument…</div></div></div>' +
+      '<p class="meta dok-pata">🔒 Len na čítanie – dokument sa nedá stiahnuť ani vytlačiť.</p></div>';
+    V.el = el.firstElementChild;
+    dokTelo();
+    // čítať áno, ukladať nie: bez kontextového menu (Uložiť obrázok ako…), ťahania a označovania
+    V.el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    V.el.addEventListener("dragstart", function (e) { e.preventDefault(); });
+    V.el.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-dok], [data-dok-zoom]"); if (!b) return;
+      if (b.dataset.dok === "spat-rub") { dokPrejdi(d.rubrika_id); return; }
+      if (b.dataset.dok === "znova") { if (S.dokPdf && S.dokPdf.cesta === d.cesta) S.dokPdf = null; S.dokV = null; vykresliCitacku(); return; }
+      if (!V.doc) return;
+      var z = b.dataset.dokZoom, pred = V.z;
+      V.z = z === "+" ? Math.min(DOK_ZOOM.length - 1, V.z + 1) : z === "-" ? Math.max(0, V.z - 1) : DOK_ZOOM.indexOf(1);
+      if (V.z === pred) return;
+      // zostať na tej istej strane
+      var s = dokAktStrana(V), box = V.el.querySelector('.dok-strana[data-s="' + s + '"]'), rc = box.getBoundingClientRect(), podiel = (window.innerHeight / 2 - rc.top) / (rc.height || 1);
+      dokNastavZoom(V);
+      var rc2 = box.getBoundingClientRect();
+      window.scrollTo(0, window.scrollY + rc2.top + podiel * rc2.height - window.innerHeight / 2);
+      dokPrekresli(V);
+    });
+    dokNastavZoom(V);
+    (async function () {
+      try {
+        var doc = S.dokPdf && S.dokPdf.cesta === d.cesta ? S.dokPdf.doc : null;
+        if (!doc) {
+          var st = await sb.storage.from("dokumenty").download(d.cesta);
+          if (st.error) throw st.error;
+          var data = new Uint8Array(await st.data.arrayBuffer());
+          doc = await dokOtvorPdf(data);
+          if (S.dokPdf && S.dokPdf.doc !== doc) { try { S.dokPdf.doc.destroy(); } catch (e) { /* nič */ } }
+          S.dokPdf = { cesta: d.cesta, doc: doc };
+        }
+        if (S.dokV !== V) return;
+        V.doc = doc; V.n = doc.numPages;
+        var p1 = await doc.getPage(1), v1 = p1.getViewport({ scale: 1 });
+        if (S.dokV !== V) return;
+        var pomer = v1.width + " / " + v1.height, h = "";
+        for (var i = 1; i <= V.n; i++) h += '<div class="dok-strana" data-s="' + i + '" style="aspect-ratio:' + pomer + '" role="img" aria-label="Strana ' + i + " z " + V.n + '"><span class="dok-strana-c">' + i + "</span></div>";
+        V.el.querySelector(".dok-strany").innerHTML = h;
+        dokNastavZoom(V); dokUkazStranu(V);
+        V.io = new IntersectionObserver(function (zaznamy) {
+          zaznamy.forEach(function (z) {
+            var s = Number(z.target.dataset.s);
+            if (z.isIntersecting) { V.vidno[s] = 1; dokKresliStranu(V, s); }
+            else { delete V.vidno[s]; dokUvolni(V, s, z.target); }
+          });
+        }, { rootMargin: "150% 0px" });
+        V.el.querySelectorAll(".dok-strana").forEach(function (b) { V.io.observe(b); });
+      } catch (e) {
+        if (S.dokV !== V) return;
+        var t = (e && e.name === "PasswordException") ? "PDF je chránené heslom." : chybaText(e), sn = V.el.querySelector(".dok-strana-n");
+        if (sn) sn.textContent = "Neotvorené";
+        V.el.querySelector(".dok-strany").innerHTML = '<div class="empty"><b>Dokument sa nepodarilo otvoriť.</b><p class="meta">' + esc(t) + "</p>" +
+          '<button class="btn" type="button" data-dok="znova">Skúsiť znova</button></div>';
+      }
+    })();
+  }
+  window.addEventListener("scroll", function () {
+    var V = S.dokV; if (!V || !V.doc || V.rafS) return;
+    V.rafS = requestAnimationFrame(function () { V.rafS = 0; if (S.dokV === V) dokUkazStranu(V); });
+  }, { passive: true });
+  window.addEventListener("resize", function () {
+    var V = S.dokV; if (!V || !V.doc) return;
+    clearTimeout(V.resT); V.resT = setTimeout(function () { if (S.dokV === V && V.el.isConnected) { dokNastavZoom(V); dokPrekresli(V); } }, 200);
+  });
+  // Ctrl+S / Ctrl+P pri otvorenom dokumente nič neuloží ani nevytlačí
+  document.addEventListener("keydown", function (e) {
+    if (!S.dokV || S.tab !== "dokumenty" || !(e.ctrlKey || e.metaKey) || ["s", "p"].indexOf(String(e.key).toLowerCase()) < 0) return;
+    e.preventDefault(); toast("Dokument sa dá len čítať – nedá sa uložiť ani vytlačiť.");
+  });
 
   // ------------------------------------------------------------ HISTÓRIA ZMIEN
   var POLIA_HIST = { nazov: "Názov", cena: "Cena", stav: "Stav", popis: "Popis", intro: "Úvodný text", fotky: "Fotky", makler_id: "Maklér", typ: "Druh", kategoria: "Kategória", transakcia: "Predaj / prenájom",
