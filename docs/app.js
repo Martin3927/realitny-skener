@@ -3240,7 +3240,7 @@
     else if (ptyp(z) !== "rk") viac += '<button class="btn ghost" type="button" data-act="oznac-rk" title="Presunúť medzi realitné kancelárie – platí aj pre ďalšie inzeráty s rovnakým číslom">Je to RK</button>';
     viac += '<button class="btn ghost" type="button" data-act="detail">Detail</button>';
     viac += '<button class="btn ghost" type="button" data-act="hist">História</button>';
-    if (maj && (moj || admin())) viac += '<button class="btn ghost" type="button" data-act="uvolnit">Uvoľniť</button>';
+    if (maj && (moj || admin())) viac += '<button class="btn ghost" type="button" data-act="uvolnit" title="Inzerát bude voľný pre kolegov' + (p && p.posledny_vysledok === "Nedvíha" ? ' – Nedvíha sa vymaže a kolega začne odznova' : "") + '">Uvoľniť</button>';
     if (admin()) {
       viac += '<select data-act="presun" aria-label="Presunúť na makléra"><option value="">Presunúť na…</option>' +
         (maj ? '<option value="__volny">— voľný —</option>' : "") +
@@ -3422,7 +3422,14 @@
     }
     if (act === "ai-kopiruj") { var a1 = (S.ai && S.ai[id]) || {}; return kopiruj(b.dataset.co === "sms" ? a1.sms : a1.hovor, b.dataset.co === "sms" ? "SMS je skopírovaná." : "Návrh hovoru je skopírovaný."); }
     if (act === "prevziat") return akcia(id, async function () { await rpc("prevziat", { p_inzerat: id }); toast("Inzerát je váš."); });
-    if (act === "uvolnit") return akcia(id, async function () { await rpc("uvolnit", { p_inzerat: id }); toast("Inzerát je znova voľný."); });
+    if (act === "uvolnit") return akcia(id, async function () {
+      // pri výsledku Nedvíha databáza pokus vymaže (migrácia 174) – kolega začína odznova a musí sám zavolať
+      var nedv = !!(p && p.posledny_vysledok === "Nedvíha");
+      await rpc("uvolnit", { p_inzerat: id });
+      toast(nedv ? "Inzerát je znova voľný. Nedvíha sa vymazala – kolega začne odznova." : "Inzerát je znova voľný.");
+      // zrušené „Znova zavolať“ zmizne z karty aj zo zvončeka hneď (karta sa prekreslí až po tomto načítaní)
+      await nacitajPripomienky().catch(function () {}); popisZvoncek();
+    });
     if (act === "sms" || act === "email") {
       var stav = !(p && p[act]);
       return akcia(id, async function () { await rpc("oznacit_kontakt", { p_inzerat: id, p_typ: act, p_stav: stav }); });
@@ -3471,9 +3478,11 @@
     var s = e.target.closest('#obsah .card select[data-act="presun"]');
     if (!s || !s.value) return;
     var id = s.closest(".card").dataset.id, kam = s.value === "__volny" ? null : s.value;
+    var pp = S.prev[id], nedv = !kam && !!(pp && pp.makler_id && pp.posledny_vysledok === "Nedvíha");
     akcia(id, async function () {
       await rpc("presunut", { p_inzerat: id, p_makler: kam });
-      toast(kam ? "Presunuté na: " + meno(kam) : "Inzerát je voľný.");
+      toast(kam ? "Presunuté na: " + meno(kam) : nedv ? "Inzerát je voľný. Nedvíha sa vymazala." : "Inzerát je voľný.");
+      if (!kam) { await nacitajPripomienky().catch(function () {}); popisZvoncek(); }
     });
   });
   async function ulozTelefon(id, cislo) {
