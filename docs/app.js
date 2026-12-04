@@ -1389,9 +1389,12 @@
   function smieObchody() { return maSekciu("nehnutelnosti") && (admin() || !!(S.me && (S.me.pristup || []).indexOf("obchody") >= 0)); }
   function maObchody(m) { return m && m.aktivny !== false && (m.rola === "admin" || (m.pristup || []).indexOf("obchody") >= 0); }
   function smieTodo() { return admin() || !!(S.me && (S.me.pristup || []).indexOf("todo") >= 0); }
+  // Dokumenty – administrátor vždy, maklér keď mu ich administrátor nechá zapnuté v Makléroch (predvolene zapnuté, migrácia 175)
+  function smieDokumenty() { return admin() || !!(S.me && (S.me.pristup || []).indexOf("dokumenty") >= 0); }
   function tabPovoleny(t) {
     if (TABY.indexOf(t) < 0) return false;
-    if (t === "domov" || t === "dokumenty") return true;   // Dokumenty čítajú všetci makléri kancelárie
+    if (t === "domov") return true;
+    if (t === "dokumenty") return smieDokumenty();
     if (t === "poznamky") return smieTodo();
     if (t === "obchody") return smieObchody();
     if (t === "makleri") return admin() && !samostatny();   // samostatný maklér nemá tím
@@ -1985,7 +1988,7 @@
     var tabs = SEKCIE.filter(function (x) { return maSekciu(x[0]); }).map(function (x) { return x[0] === "provizie" && !admin() ? ["provizie", "Moje provízie", "euro"] : x; });
     if (smieObchody()) tabs.push(["obchody", "Prebiehajúce obchody", "obchod"]);
     if (smieTodo()) tabs.push(["poznamky", "ToDo List", "poznamky"]);
-    tabs.push(["dokumenty", "Dokumenty", "dokumenty"]);
+    if (smieDokumenty()) tabs.push(["dokumenty", "Dokumenty", "dokumenty"]);
     if (admin()) tabs.push(["vykon", "Výkon", "vykon"]);
     if (admin() && !samostatny()) tabs.push(["makleri", "Makléri", "makleri"]);
     if (admin()) tabs.push(["vzhlad", "Vzhľad", "farby"], ["historia", "História zmien", "historia"]);
@@ -4251,6 +4254,8 @@
           '<label class="toggle" data-nestrazit title="AI asistent, ✨ Doladiť s AI pri príspevkoch a ✨ Návrh hovoru v skeneri. Hodnotenie AI v skeneri vidia všetci. Ukladá sa hneď."><input type="checkbox" data-pravo="asistent"' + (m.rola === "admin" || (m.pristup || []).indexOf("asistent") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Používa AI</label>" +
           '<label class="toggle" data-nestrazit title="Súkromný zoznam úloh – aj k inzerátom, ponukám, obhliadkam a klientom. Úlohy vidí len on sám. Pri vypnutí sa nezmažú, len ich nevidí. Ukladá sa hneď."><input type="checkbox" data-pravo="todo"' +
             (m.rola === "admin" || (m.pristup || []).indexOf("todo") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Používa ToDo List</label>" +
+          '<label class="toggle" data-nestrazit title="Karta Dokumenty – manuály a podklady kancelárie, len na čítanie (bez sťahovania, s vodotlačou jeho mena). Pri vypnutí ju nevidí, dokumenty ostávajú. Ukladá sa hneď."><input type="checkbox" data-pravo="dokumenty"' +
+            (m.rola === "admin" || (m.pristup || []).indexOf("dokumenty") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Vidí Dokumenty</label>" +
           (licDovoli("nehnutelnosti") ? '<label class="toggle" data-nestrazit title="Sekcia Prebiehajúce obchody a štatistiky – vidí len svoje obchody a tie, ktoré mu sprístupníš. Pri vypnutí sa obchody nezmažú. Ukladá sa hneď."><input type="checkbox" data-pravo="obchody"' +
             (m.rola === "admin" || (m.pristup || []).indexOf("obchody") >= 0 ? " checked" : "") + (m.rola === "admin" ? " disabled" : "") + "> Prebiehajúce obchody</label>" : "") +
           (licDovoli("odhady") ? '<label class="toggle" data-nestrazit title="Môže preberať platené kontakty z odhadov hodnoty (Odhady → Kontakty na predaj) – platí sa z kreditu kancelárie. Dostáva aj upozornenia na nové kontakty. Ukladá sa hneď."><input type="checkbox" data-pravo="kontakty"' +
@@ -4384,6 +4389,7 @@
     var PRAVA = { siete: [" teraz môže zverejňovať svoje ponuky na Facebook a Instagram kancelárie.", " už nemôže zverejňovať na Facebook a Instagram kancelárie."],
       asistent: [" teraz môže používať AI (asistent, texty, návrhy hovorov).", " už nemôže používať AI (hodnotenie AI v skeneri vidí ďalej)."],
       todo: [" teraz môže používať ToDo List.", " už nevidí ToDo List – jeho úlohy ostávajú uložené."],
+      dokumenty: [" teraz vidí Dokumenty.", " už nevidí Dokumenty – dokumenty ostávajú uložené."],
       obchody: [" teraz vidí Prebiehajúce obchody.", " už nevidí Prebiehajúce obchody – jeho obchody ostávajú uložené."],
       kontakty: [" teraz môže preberať platené kontakty z odhadov (platí sa z kreditu kancelárie) a dostáva upozornenia na nové.", " už nemôže preberať platené kontakty – vidí ich, ale prevziať ich musí administrátor."] };
     el.querySelectorAll("[data-pravo]").forEach(function (c) {
@@ -4620,7 +4626,7 @@
       ["zvon", "zvon", "Pripomienky", "Komu a kedy zavolať, upozornenia na zníženie ceny", prip ? prip + " čaká na vás" : pripVsetky ? pripVsetky + " naplánovaných" : "Nič nečaká", "", ""],
       ["profil", "profil", "Môj profil", "Fotka, text SMS, heslo, skener na ploche mobilu", "", "", ""],
     ];
-    dlazdice = dlazdice.filter(function (d) { return ["zvon", "profil", "dokumenty"].indexOf(d[0]) >= 0 || (d[0] === "poznamky" ? smieTodo() : maSekciu(d[0])); });
+    dlazdice = dlazdice.filter(function (d) { return ["zvon", "profil"].indexOf(d[0]) >= 0 || (d[0] === "dokumenty" ? smieDokumenty() : d[0] === "poznamky" ? smieTodo() : maSekciu(d[0])); });
     var pozPo = S.poz ? pozOtvorene().filter(pozPoTermine).length : 0;
     // počet poznámok na dlaždici – načíta sa raz potichu na pozadí
     pozZaistiNacitanie();
@@ -12395,7 +12401,7 @@
     if (!c) return "";
     if (CIELE_NOVINIEK[c]) return CIELE_NOVINIEK[c];
     var t = SEKCIE.find(function (x) { return x[0] === c; });
-    return t ? t[1] : { domov: "Prehľad", vykon: "Výkon", makleri: "Makléri", vzhlad: "Vzhľad", historia: "História zmien" }[c] || c;
+    return t ? t[1] : { domov: "Prehľad", vykon: "Výkon", makleri: "Makléri", vzhlad: "Vzhľad", historia: "História zmien", dokumenty: "Dokumenty" }[c] || c;
   }
   function ukazNovinky(zoz, nove) {
     var stare = $("#novinky-okno"); if (stare) stare.remove();
