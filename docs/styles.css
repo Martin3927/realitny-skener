@@ -3629,6 +3629,22 @@ input[type="checkbox"]:focus, input[type="radio"]:focus, input[type="range"]:foc
 .dok-pol-info { color: var(--muted); font-size: 12px }
 .dok-citaj-t { color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap }
 .dok-pol-adm { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 12px; border-top: 1px dashed var(--line) }
+/* kto a ako dlho čítal – len administrátor */
+.dok-cit { display: grid; gap: 8px; padding: 0 14px 10px }
+.dok-cit-btn { justify-self: start; border: 0; border-radius: 999px; padding: 6px 12px; background: rgb(var(--accent-rgb) / .08); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer }
+.dok-cit-btn:hover { background: rgb(var(--accent-rgb) / .14) }
+.dok-cit-zoz { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
+.dok-cit-r { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 2px 12px; align-items: baseline; font-size: 13px }
+.dok-cit-r span { color: var(--muted); font-variant-numeric: tabular-nums }
+.dok-cit-r b small { font-weight: 500 }
+.dok-cit-hl span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em }
+.dok-cit-nie { font-size: 13px; padding-top: 4px; border-top: 1px dashed var(--line) }
+.dok-cit-pozn { margin: 0; font-size: 12px }
+@media (max-width: 600px) {
+  .dok-cit-r { grid-template-columns: minmax(0, 1fr) auto; }
+  .dok-cit-r span:nth-of-type(3) { grid-column: 1 / -1 }
+  .dok-cit-hl { display: none }
+}
 /* čítačka: strany sú obrázky (canvas) – bez označovania textu, bez podržania „Uložiť obrázok“, bez tlače */
 .dok-citac { display: grid; gap: 12px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
 .dok-lista { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--karta-tien) }

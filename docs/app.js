@@ -11755,7 +11755,7 @@
     }, function () {});
   }
   function dokPrejdi(rub, dok) {
-    S.dokRub = rub || null; S.dokCitam = dok || null; S.dokRubForm = null; S.dokUprav = null;
+    S.dokRub = rub || null; S.dokCitam = dok || null; S.dokRubForm = null; S.dokUprav = null; S.dokCitali = null;
     var st = { tab: "dokumenty" }; if (S.dokRub) st.rub = S.dokRub; if (S.dokCitam) st.dok = S.dokCitam;
     history.pushState(st, "", "#dokumenty");
     vykresliDokumenty(); window.scrollTo(0, 0);
@@ -11829,6 +11829,7 @@
         return '<div class="dok-pol" data-id="' + d.id + '"><button type="button" class="dok-pol-otvor" data-dok-citaj="' + d.id + '">' +
           '<span class="dok-pdf" aria-hidden="true">PDF</span><span class="dok-pol-t"><b>' + esc(d.nazov) + "</b>" + (d.popis ? "<small>" + esc(d.popis) + "</small>" : "") +
           '<span class="dok-pol-info">' + esc(info) + '</span></span><span class="dok-citaj-t">Čítať ›</span></button>' +
+          (ja && S.dokUprav !== d.id ? dokCitHtml(d) : "") +
           (ja ? (S.dokUprav === d.id ? dokFormHtml(d, vsetky) :
             '<div class="dok-pol-adm">' +
             (docs.length > 1 ? '<button class="btn ghost dok-mini" type="button" data-dok-posun="-1" data-id="' + d.id + '" title="Posunúť vyššie" aria-label="Posunúť vyššie"' + (i ? "" : " disabled") + ">↑</button>" +
@@ -11840,6 +11841,53 @@
     }
     el.innerHTML = h + "</div>";
     dokNapoj(el.firstElementChild, r);
+    if (ja && docs.length) dokCitNacitaj();
+  }
+
+  // ---- kto a ako dlho čítal (migrácia 176) – prehľad pre administrátora pri každom dokumente
+  function dokCitNacitaj() {
+    if (S.dokCitNac || (S.dokCit && Date.now() - S.dokCit.kedy < 30000)) return;
+    S.dokCitNac = true;
+    rpc("dokumenty_citanost").then(function (r) { S.dokCit = { kedy: Date.now(), r: r || [] }; }, function () { S.dokCit = { kedy: Date.now(), r: [], chyba: true }; })
+      .then(function () {
+        S.dokCitNac = false;
+        // prepíšu sa len riadky „Pozreli…“ – zvyšok podrubriky ostane, aby sa nestratil rozkliknutý formulár ani klik
+        if (S.tab !== "dokumenty" || !S.dokRub || S.dokCitam) return;
+        document.querySelectorAll("#obsah .dok-pol[data-id] > .dok-cit").forEach(function (el) {
+          var d = dokDok(Number(el.parentElement.dataset.id)); if (d) el.outerHTML = dokCitHtml(d);
+        });
+      });
+  }
+  function dokTrvanie(s) {
+    s = Math.round(Number(s) || 0);
+    if (s < 60) return s + " s";
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sek = s % 60;
+    return h ? h + " h" + (m ? " " + m + " min" : "") : m + " min" + (m < 10 && sek ? " " + sek + " s" : "");
+  }
+  function dokCitMakleri() {
+    return (S.makleri || []).filter(function (m) { return m.aktivny && m.rola !== "admin" && (m.pristup || []).indexOf("dokumenty") >= 0; });
+  }
+  function dokCitHtml(d) {
+    if (!S.dokCit) return '<div class="dok-cit"><span class="meta">👀 Zisťujem, kto si ho pozrel…</span></div>';
+    var riadky = S.dokCit.r.filter(function (x) { return Number(x.dokument_id) === d.id; }), poMak = {};
+    riadky.forEach(function (x) { poMak[x.makler_id] = x; });
+    var mak = dokCitMakleri(), videli = mak.filter(function (m) { return poMak[m.id]; }), nevideli = mak.filter(function (m) { return !poMak[m.id]; });
+    var spolu = videli.reduce(function (a, m) { return a + (Number(poMak[m.id].sekundy) || 0); }, 0), otv = S.dokCitali === d.id;
+    var h = '<div class="dok-cit"><button type="button" class="dok-cit-btn" data-dok-citali="' + d.id + '" aria-expanded="' + otv + '">👀 ' +
+      (S.dokCit.chyba ? "Kto si ho pozrel – nepodarilo sa načítať" : mak.length ? "Pozreli " + videli.length + " z " + mak.length + (videli.length ? " · spolu " + dokTrvanie(spolu) : "") : "Kto si ho pozrel") +
+      '<span aria-hidden="true">' + (otv ? " ▴" : " ▾") + "</span></button>";
+    if (otv) {
+      var zoz = riadky.slice().sort(function (a, b) { return new Date(b.posledne) - new Date(a.posledne); });
+      h += '<div class="dok-cit-zoz">' + (zoz.length ? '<div class="dok-cit-r dok-cit-hl" aria-hidden="true"><span>Kto</span><span>Čítal spolu</span><span>Došiel</span><span>Otvoril</span></div>' + zoz.map(function (x) {
+        var m = S.mById[x.makler_id];
+        return '<div class="dok-cit-r"><b>' + esc(meno(x.makler_id)) + (m && m.rola === "admin" ? ' <small class="meta">admin</small>' : "") + "</b>" +
+          "<span>" + dokTrvanie(x.sekundy) + "</span><span>po " + x.max_strana + ". stranu" + (d.strany ? " z " + d.strany : "") + "</span>" +
+          "<span>" + (Number(x.otvorenia) > 1 ? x.otvorenia + "× · naposledy " : "") + esc(datum(x.posledne, true)) + (x.mobil ? " · v mobile" : "") + "</span></div>";
+      }).join("") : '<span class="meta">Zatiaľ si ho nikto neotvoril.</span>') +
+        (nevideli.length ? '<div class="dok-cit-nie"><b>Ešte neotvorili:</b> ' + nevideli.map(function (m) { return esc(m.meno || m.email); }).join(", ") + "</div>" : "") +
+        '<p class="meta dok-cit-pozn">Čas sa počíta, len keď je dokument otvorený na obrazovke a maklér v ňom posúva alebo ťuká – po 2 minútach bez pohybu sa zastaví.</p></div>';
+    }
+    return h + "</div>";
   }
 
   function dokFormHtml(d, rubriky) {
@@ -11858,6 +11906,11 @@
     koren.addEventListener("click", function (e) {
       var b;
       if ((b = e.target.closest("[data-dok-rub]"))) { dokPrejdi(Number(b.dataset.dokRub)); return; }
+      if ((b = e.target.closest("[data-dok-citali]"))) {
+        var cid = Number(b.dataset.dokCitali); S.dokCitali = S.dokCitali === cid ? null : cid;
+        if (S.dokCitali && S.dokCit) S.dokCit.kedy = 0;   // pri rozbalení načítať čerstvé údaje
+        vykresliRubriku($("#obsah")); return;
+      }
       if ((b = e.target.closest("[data-dok-citaj]"))) { dokPrejdi(r && r.id, Number(b.dataset.dokCitaj)); return; }
       if ((b = e.target.closest("[data-dok-posun]"))) { dokPosun(r, Number(b.dataset.id), Number(b.dataset.dokPosun)); return; }
       if ((b = e.target.closest("[data-dok-uprav]"))) { if (!odistBezUlozenia()) return; S.dokUprav = Number(b.dataset.dokUprav); S.dokRubForm = null; vykresliDokumenty(); var i = $('.dok-form-pol [name="nazov"]'); if (i) i.focus(); return; }
@@ -11986,6 +12039,7 @@
   }
   function dokZavriPdf() {
     var V = S.dokV; if (!V) return;
+    dokCitanieKoniec(V);
     S.dokV = null;
     if (V.io) V.io.disconnect();
     Object.keys(V.ulohy).forEach(function (k) { try { V.ulohy[k].cancel(); } catch (e) { /* nič */ } });
@@ -12056,8 +12110,42 @@
     return s;
   }
   function dokUkazStranu(V) {
-    var n = V.el.querySelector(".dok-strana-n"); if (n && V.n) n.textContent = "Strana " + dokAktStrana(V) + " / " + V.n;
+    var s = dokAktStrana(V), n = V.el.querySelector(".dok-strana-n"); if (n && V.n) n.textContent = "Strana " + s + " / " + V.n;
+    if (V.cit) {   // najďalej dosiahnutá strana; na konci dokumentu aj posledná
+      var dno = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8;
+      V.cit.max = Math.max(V.cit.max, dno && V.n ? V.n : s);
+    }
   }
+  // ---- záznam čítania (migrácia 176): kto, kedy, ako dlho a po ktorú stranu
+  // čas beží len pri dokumente na obrazovke a pri aktivite (posúvanie, ťuknutie, myš, kláves) – po 2 min bez nej stojí
+  var DOK_NECINNOST = window.TYPEK_DOK_NECINNOST || 120000, DOK_PING = window.TYPEK_DOK_PING || 15;   // testy si ich skrátia
+  function dokCitanieStart(V) {
+    if (V.cit) return;
+    var C = V.cit = { id: null, s: 0, poslane: -1, poslMax: 0, max: 1, akt: Date.now() };
+    rpc("dokument_citanie_start", { p_dokument: V.id, p_mobil: vMobile() }).then(function (id) { C.id = id; dokCitaniePosli(V); }, function () { /* bez záznamu – čítať sa dá ďalej */ });
+    C.t = setInterval(function () {
+      if (S.dokV !== V || !V.el || !V.el.isConnected) { dokCitanieKoniec(V); return; }
+      if (document.visibilityState !== "visible" || Date.now() - C.akt >= DOK_NECINNOST) return;
+      C.s++;
+      if (C.s % DOK_PING === 0) dokCitaniePosli(V);
+    }, 1000);
+  }
+  function dokCitaniePosli(V) {
+    var C = V && V.cit; if (!C || !C.id || (C.s === C.poslane && C.max === C.poslMax)) return;
+    C.poslane = C.s; C.poslMax = C.max;
+    rpc("dokument_citanie_ping", { p_id: C.id, p_sekundy: C.s, p_strana: C.max }).catch(function () { C.poslane = -1; });
+  }
+  function dokCitanieKoniec(V) {
+    var C = V && V.cit; if (!C || C.koniec) return;
+    C.koniec = true; clearInterval(C.t); dokCitaniePosli(V);
+  }
+  ["scroll", "wheel", "touchstart", "pointerdown", "keydown", "mousemove"].forEach(function (ev) {
+    window.addEventListener(ev, function () { var V = S.dokV; if (V && V.cit) V.cit.akt = Date.now(); }, { passive: true });
+  });
+  document.addEventListener("visibilitychange", function () {
+    var V = S.dokV; if (!V || !V.cit) return;
+    if (document.visibilityState === "hidden") dokCitaniePosli(V); else V.cit.akt = Date.now();
+  });
 
   function vykresliCitacku() {
     var el = $("#obsah"), d = dokDok(S.dokCitam);
@@ -12072,7 +12160,7 @@
       '<div class="dok-zoom" role="group" aria-label="Veľkosť strán"><button class="btn ghost" type="button" data-dok-zoom="-" aria-label="Zmenšiť">−</button>' +
       '<button class="btn ghost" type="button" data-dok-zoom="0" title="Na šírku obrazovky">100 %</button><button class="btn ghost" type="button" data-dok-zoom="+" aria-label="Zväčšiť">+</button></div></div>' +
       '<div class="dok-strany"><div class="box kostra"><div class="meta">Otváram dokument…</div></div></div>' +
-      '<p class="meta dok-pata">🔒 Len na čítanie – dokument sa nedá stiahnuť ani vytlačiť. Strany sú označené tvojím menom.</p></div>';
+      '<p class="meta dok-pata">🔒 Len na čítanie – dokument sa nedá stiahnuť ani vytlačiť. Strany sú označené tvojím menom a administrátor vidí, kedy a ako dlho si dokument čítal.</p></div>';
     V.el = el.firstElementChild;
     dokTelo();
     // čítať áno, ukladať nie: bez kontextového menu (Uložiť obrázok ako…), ťahania a označovania
@@ -12112,6 +12200,7 @@
         var pomer = v1.width + " / " + v1.height, h = "";
         for (var i = 1; i <= V.n; i++) h += '<div class="dok-strana" data-s="' + i + '" style="aspect-ratio:' + pomer + '" role="img" aria-label="Strana ' + i + " z " + V.n + '"><span class="dok-strana-c">' + i + "</span></div>";
         V.el.querySelector(".dok-strany").innerHTML = h;
+        dokCitanieStart(V);
         dokNastavZoom(V); dokUkazStranu(V);
         V.io = new IntersectionObserver(function (zaznamy) {
           zaznamy.forEach(function (z) {
