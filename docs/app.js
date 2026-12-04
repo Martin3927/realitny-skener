@@ -13928,16 +13928,39 @@
   });
 
   // ------------------------------------------------------------ VÝKON MAKLÉROV (len admin)
-  var OBDOBIA = [["tento_tyzden", "Tento týždeň"], ["minuly_tyzden", "Minulý týždeň"], ["tento_mesiac", "Tento mesiac"], ["minuly_mesiac", "Minulý mesiac"], ["7_dni", "Posledných 7 dní"], ["30_dni", "Posledných 30 dní"]];
+  var OBDOBIA = [["tento_tyzden", "Tento týždeň"], ["minuly_tyzden", "Minulý týždeň"], ["tento_mesiac", "Tento mesiac"], ["minuly_mesiac", "Minulý mesiac"], ["7_dni", "Posledných 7 dní"], ["30_dni", "Posledných 30 dní"],
+    ["90_dni", "Posledné 3 mesiace"], ["tento_rok", "Tento rok"], ["minuly_rok", "Minulý rok"], ["od_zaciatku", "Od začiatku"], ["vlastne", "Vlastné obdobie"]];
+  // odkedy kancelária používa Týpka – prvý účet makléra (história sa nemaže, „Od začiatku“ ukáže všetko)
+  function zaciatokTypka() {
+    var t = (S.makleri || []).reduce(function (a, m) { var x = m.vytvorene ? new Date(m.vytvorene).getTime() : NaN; return isNaN(x) ? a : Math.min(a, x); }, Infinity);
+    var z = isFinite(t) ? new Date(t) : new Date(new Date().getFullYear(), 0, 1); z.setHours(0, 0, 0, 0); return z;
+  }
+  function obdobiaVykonu() {
+    var z = zaciatokTypka();
+    return OBDOBIA.filter(function (o) { return o[0] !== "minuly_rok" || z.getFullYear() < new Date().getFullYear(); });
+  }
+  function denIso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function rozsahObdobia(k) {
     var d = new Date(); d.setHours(0, 0, 0, 0);
     var pon = new Date(d); pon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     var zajtra = new Date(d); zajtra.setDate(d.getDate() + 1);
+    var zac = zaciatokTypka();
+    function odZac(r) { return [new Date(Math.max(r[0].getTime(), Math.min(zac.getTime(), r[1].getTime()))), r[1]]; }   // dlhé obdobia nezačínajú pred Týpkom
     if (k === "minuly_tyzden") { var od = new Date(pon); od.setDate(pon.getDate() - 7); return [od, pon]; }
     if (k === "tento_mesiac") return [new Date(d.getFullYear(), d.getMonth(), 1), zajtra];
     if (k === "minuly_mesiac") return [new Date(d.getFullYear(), d.getMonth() - 1, 1), new Date(d.getFullYear(), d.getMonth(), 1)];
     if (k === "30_dni") { var t = new Date(zajtra); t.setDate(t.getDate() - 30); return [t, zajtra]; }
     if (k === "7_dni") { var t7 = new Date(zajtra); t7.setDate(t7.getDate() - 7); return [t7, zajtra]; }
+    if (k === "90_dni") { var t90 = new Date(zajtra); t90.setMonth(t90.getMonth() - 3); return odZac([t90, zajtra]); }
+    if (k === "tento_rok") return odZac([new Date(d.getFullYear(), 0, 1), zajtra]);
+    if (k === "minuly_rok") return odZac([new Date(d.getFullYear() - 1, 0, 1), new Date(d.getFullYear(), 0, 1)]);
+    if (k === "od_zaciatku") return [zac, zajtra];
+    if (k === "vlastne") {
+      var V = S.vykonVlastne || {}, vo = V.od ? new Date(V.od + "T00:00:00") : zac, vd = V.do ? new Date(V.do + "T00:00:00") : d;
+      if (vd < vo) { var x = vo; vo = vd; vd = x; }
+      var po = new Date(vd); po.setDate(vd.getDate() + 1);
+      return [vo, po];
+    }
     return [pon, zajtra];
   }
   async function nacitajVykon() {
@@ -13957,10 +13980,15 @@
   function vykresliVykon() {
     var el = $("#obsah"); if (!el || !admin()) return;
     var r = rozsahObdobia(S.vykonObd), doDen = new Date(r[1].getTime() - 864e5);
+    var zac = zaciatokTypka(), V = S.vykonVlastne || {};
     var h = '<div class="box vykon"><div class="vykon-hlava"><h3>📊 Výkon maklérov</h3>' +
-      '<div class="seg" role="group">' + OBDOBIA.map(function (o) {
-        return '<button type="button" data-obd="' + o[0] + '" aria-pressed="' + (S.vykonObd === o[0]) + '">' + o[1] + "</button>";
+      '<div class="seg" role="group" aria-label="Obdobie">' + obdobiaVykonu().map(function (o) {
+        return '<button type="button" data-obd="' + o[0] + '" aria-pressed="' + (S.vykonObd === o[0]) + '"' +
+          (o[0] === "od_zaciatku" ? ' title="Celá história od ' + esc(datum(zac.toISOString())) + ', odkedy používate Týpka"' : "") + ">" + o[1] + "</button>";
       }).join("") + "</div></div>" +
+      (S.vykonObd === "vlastne" ? '<form class="vykon-vlastne" id="vykon-vlastne"><label class="field"><span>Od</span><input type="date" name="od" required min="' + denIso(zac) + '" max="' + denIso(new Date()) + '" value="' + esc(V.od || denIso(zac)) + '"></label>' +
+        '<label class="field"><span>Do</span><input type="date" name="do" required min="' + denIso(zac) + '" max="' + denIso(new Date()) + '" value="' + esc(V.do || denIso(new Date())) + '"></label>' +
+        '<button class="btn primary" type="submit">Zobraziť</button></form>' : "") +
       '<div class="meta">' + datum(r[0].toISOString()) + " – " + datum(doDen.toISOString()) + " · vidíte len vy ako administrátor · súhrn za minulý týždeň vám príde emailom každý pondelok ráno</div>";
     var v = S.vykon;
     if (!v) { el.innerHTML = h + '<div class="meta">Načítavam…</div></div>'; return napojVykon(); }
@@ -14146,32 +14174,50 @@
     return Math.ceil(x / (2 * k)) * 2 * k;
   }
   function grafyVykonu(v, riadky, r) {
-    // 1) kontakty po dňoch – skladané stĺpce
+    // 1) kontakty v čase – skladané stĺpce po dňoch; dlhé obdobia po týždňoch (do pol roka) alebo po mesiacoch
     var poDnoch = {}; (v.dni || []).forEach(function (d) { poDnoch[d.den] = d; });
     var dni = [], d = new Date(r[0]), dnes = new Date(); dnes.setHours(23, 59, 59, 999);
     var koniec = new Date(Math.min(r[1].getTime(), dnes.getTime() + 1));
-    while (d < koniec && dni.length < 62) {
-      var k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      dni.push({ k: k, d: new Date(d), o: poDnoch[k] || {} }); d.setDate(d.getDate() + 1);
+    var pocetDni = Math.round((koniec - new Date(r[0])) / 864e5), krok = pocetDni <= 62 ? "den" : pocetDni <= 186 ? "tyzden" : "mesiac";
+    var MES_T = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep", "okt", "nov", "dec"];
+    var MES_C = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
+    function pripocitaj(o, x) { TYPY_KONTAKTU.forEach(function (tt) { o[tt[0]] = (o[tt[0]] || 0) + (x[tt[0]] || 0); }); }
+    while (d < koniec && dni.length < 400) {
+      var zac = new Date(d), dalsi = new Date(d);
+      if (krok === "den") dalsi.setDate(d.getDate() + 1);
+      else if (krok === "tyzden") { dalsi.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7); }
+      else dalsi = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      if (dalsi > koniec) dalsi = new Date(koniec);
+      var o = {}, t = new Date(zac);
+      while (t < dalsi) { var x = poDnoch[denIso(t)]; if (x) pripocitaj(o, x); t.setDate(t.getDate() + 1); }
+      var posl = new Date(dalsi); posl.setDate(posl.getDate() - 1);
+      dni.push({ k: denIso(zac), d: zac, po: posl, o: o }); d = dalsi;
     }
     function spolu(o) { return (o.hovory || 0) + (o.sms || 0) + (o.emaily || 0); }
     var maxD = pekneMax(Math.max.apply(null, dni.map(function (x) { return spolu(x.o); }).concat([1])));
     var popisy = dni.length <= 14;
     var DNI_T = ["ne", "po", "ut", "st", "št", "pi", "so"];
-    var h = '<div class="grafy"><div class="graf graf-siroky"><div class="graf-hlava"><h4>Kontakty po dňoch</h4>' + legendaKontaktov() + "</div>" +
+    function nadpisStlpca(x) {
+      if (krok === "den") return DNI_T[x.d.getDay()] + " " + x.d.getDate() + ". " + (x.d.getMonth() + 1) + ".";
+      if (krok === "tyzden") return "týždeň " + x.d.getDate() + ". " + (x.d.getMonth() + 1) + ". – " + x.po.getDate() + ". " + (x.po.getMonth() + 1) + ".";
+      return MES_C[x.d.getMonth()] + " " + x.d.getFullYear();
+    }
+    function popisOsi(x, i) {
+      if (krok === "den") { var ukaz = popisy || x.d.getDay() === 1 || i === 0; return ukaz ? (popisy ? DNI_T[x.d.getDay()] + "<br>" : "") + x.d.getDate() + "." : ""; }
+      if (krok === "tyzden") return dni.length <= 14 || i % 2 === 0 ? x.d.getDate() + ". " + (x.d.getMonth() + 1) + "." : "";
+      return MES_T[x.d.getMonth()] + (x.d.getMonth() === 0 || i === 0 ? "<br>" + x.d.getFullYear() : "");
+    }
+    var h = '<div class="grafy"><div class="graf graf-siroky"><div class="graf-hlava"><h4>Kontakty ' + (krok === "den" ? "po dňoch" : krok === "tyzden" ? "po týždňoch" : "po mesiacoch") + "</h4>" + legendaKontaktov() + "</div>" +
       '<div class="gs"><div class="gs-os"><span>' + maxD + "</span><span>" + maxD / 2 + "</span><span>0</span></div>" +
       '<div class="gs-plocha"><div class="gs-mriezka"><i></i><i></i><i></i></div><div class="gs-stlpce">' +
       dni.map(function (x) {
-        var t = spolu(x.o), nadpis = DNI_T[x.d.getDay()] + " " + x.d.getDate() + ". " + (x.d.getMonth() + 1) + ".";
+        var t = spolu(x.o), nadpis = nadpisStlpca(x);
         return '<div class="gs-den" data-tip="' + esc(tipKontaktov(nadpis, x.o)) + '" tabindex="-1">' +
           '<div class="gs-stack" style="height:' + (t / maxD * 100) + '%">' +
           TYPY_KONTAKTU.map(function (tt) { var n = x.o[tt[0]] || 0; return n ? '<i class="' + tt[2] + '" style="flex-grow:' + n + '"></i>' : ""; }).join("") + "</div>" +
           (popisy && t ? '<b class="gs-val" style="bottom:' + (t / maxD * 100) + '%">' + t + "</b>" : "") + "</div>";
       }).join("") + "</div></div></div>" +
-      '<div class="gs-x">' + dni.map(function (x, i) {
-        var ukaz = popisy || x.d.getDay() === 1 || i === 0;
-        return "<span>" + (ukaz ? (popisy ? DNI_T[x.d.getDay()] + "<br>" : "") + x.d.getDate() + "." : "") + "</span>";
-      }).join("") + "</div></div>";
+      '<div class="gs-x">' + dni.map(function (x, i) { return "<span>" + popisOsi(x, i) + "</span>"; }).join("") + "</div></div>";
 
     // 2) kontakty podľa makléra – vodorovné skladané pruhy
     var maxM = Math.max.apply(null, riadky.map(spolu).concat([1]));
@@ -14256,6 +14302,12 @@
     document.querySelectorAll("#obsah [data-obd]").forEach(function (b) {
       b.onclick = function () { S.vykonObd = b.dataset.obd; nacitajVykon(); };
     });
+    var fv = $("#vykon-vlastne");
+    if (fv) fv.onsubmit = function (e) {
+      e.preventDefault();
+      S.vykonVlastne = { od: fv.od.value, do: fv.do.value };
+      nacitajVykon();
+    };
     if (!S.vykon && !S.vykonNacitava) nacitajVykon();
   }
 

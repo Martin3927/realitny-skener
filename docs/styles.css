@@ -479,6 +479,9 @@ body.mk-taha { cursor: grabbing; user-select: none; -webkit-user-select: none }
 .chip.lost { background: var(--bad-soft); color: var(--bad) }
 .box.vykon { min-width: 0; max-width: 100%; overflow: hidden }
 .vykon .seg { flex-wrap: wrap; max-width: 100% }
+.vykon-vlastne { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0 4px }
+.vykon-vlastne .field { margin: 0; min-width: 150px }
+.vykon-vlastne .btn { min-height: 42px }
 .vykon .tbl-wrap { max-width: 100% }
 @media (max-width: 640px) {
   .vykon-sum { grid-template-columns: 1fr 1fr }
