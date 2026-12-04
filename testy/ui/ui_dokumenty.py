@@ -125,6 +125,11 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelectorAll('.dok-strana.hotova canvas').length >= 1", timeout=20000)
     check("strany ako obrázky", pg.locator(".dok-strana").count()==9 and nakreslene(pg)>=1)
     check("počítadlo strán", "Strana 1 / 9" in pg.inner_text(".dok-strana-n"))
+    check("vodotlač s menom na strane", pg.locator(".dok-strana.hotova canvas[data-vodotlac]").count()>=1 and "označené tvojím menom" in pg.inner_text(".dok-pata"))
+    check("vodotlač je v obrázku (sivé pixely mimo textu PDF)", pg.evaluate("""() => { var c = document.querySelector('.dok-strana.hotova canvas'), x = c.getContext('2d');
+        var d = x.getImageData(0, Math.round(c.height * .55), c.width, Math.round(c.height * .3)).data, n = 0;
+        for (var i = 0; i < d.length; i += 4) if (d[i] < 245 && Math.abs(d[i] - d[i+2]) < 30) n++;
+        return n > 500; }"""))
     check("žiadny odkaz na stiahnutie", pg.locator(".dok-citac a, .dok-citac [download], .dok-citac iframe, .dok-citac embed, .dok-citac object").count()==0)
     check("adresa PDF nie je v stránke", stiahnute and stiahnute[-1] not in pg.content())
     check("text sa nedá označiť", pg.evaluate("getComputedStyle(document.querySelector('.dok-citac')).userSelect")=="none")

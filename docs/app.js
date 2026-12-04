@@ -12008,12 +12008,30 @@
       await u.promise;
       if (V.ulohy[i] === u) delete V.ulohy[i];
       if (S.dokV !== V || V.kreslene[i] !== w) { c.width = 0; return; }
+      dokVodotlac(c);
       var stary = box.querySelector("canvas"); if (stary) { stary.width = 0; stary.remove(); }
       box.appendChild(c); box.classList.add("hotova");
     } catch (e) {
       if (V.kreslene[i] === w) V.kreslene[i] = 0;
       if (e && e.name !== "RenderingCancelledException") zapisChybu("Dokument: " + ((e && e.message) || e), "čítačka");
     }
+  }
+  // vodotlač s menom makléra a dátumom priamo v obrázku strany – je aj na každej snímke obrazovky či fotke displeja
+  function dokVodotlac(c) {
+    var x = c.getContext("2d"), w = c.width, h = c.height, d = Math.hypot(w, h);
+    var t = ((S.me && (S.me.meno || S.me.email)) || "Realitný týpek") + " · " + new Date().toLocaleString("sk-SK", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    var fs = Math.max(12, Math.round(w / 32));
+    x.save();
+    x.font = "600 " + fs + "px 'Instrument Sans', Arial, sans-serif";
+    x.fillStyle = "rgba(80, 90, 100, .12)";
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.translate(w / 2, h / 2); x.rotate(-Math.PI / 6);
+    var sir = x.measureText(t).width + fs * 4, krok = fs * 6;
+    for (var y = -d / 2, r = 0; y <= d / 2; y += krok, r++) {
+      for (var z = -d / 2 - (r % 2 ? sir / 2 : 0); z <= d / 2 + sir; z += sir) x.fillText(t, z, y);
+    }
+    x.restore();
+    c.dataset.vodotlac = "1";
   }
   function dokPrekresli(V) { Object.keys(V.vidno).forEach(function (i) { dokKresliStranu(V, Number(i)); }); }
   function dokAktStrana(V) {
@@ -12039,7 +12057,7 @@
       '<div class="dok-zoom" role="group" aria-label="Veľkosť strán"><button class="btn ghost" type="button" data-dok-zoom="-" aria-label="Zmenšiť">−</button>' +
       '<button class="btn ghost" type="button" data-dok-zoom="0" title="Na šírku obrazovky">100 %</button><button class="btn ghost" type="button" data-dok-zoom="+" aria-label="Zväčšiť">+</button></div></div>' +
       '<div class="dok-strany"><div class="box kostra"><div class="meta">Otváram dokument…</div></div></div>' +
-      '<p class="meta dok-pata">🔒 Len na čítanie – dokument sa nedá stiahnuť ani vytlačiť.</p></div>';
+      '<p class="meta dok-pata">🔒 Len na čítanie – dokument sa nedá stiahnuť ani vytlačiť. Strany sú označené tvojím menom.</p></div>';
     V.el = el.firstElementChild;
     dokTelo();
     // čítať áno, ukladať nie: bez kontextového menu (Uložiť obrázok ako…), ťahania a označovania
