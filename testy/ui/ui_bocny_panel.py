@@ -1,4 +1,5 @@
-# Skrytie a vrátenie bočného panela na počítači (voľba sa pamätá v zariadení); v mobile a na tablete sa nič nemení.
+# Skrytie a vrátenie bočného panela na počítači (voľba sa pamätá v zariadení); na užšej obrazovke (641–1099 px,
+# napr. notebook so zväčšením 125 %) sa panel vysunie ponad obsah; v mobile sa nič nemení.
 import os
 from playwright.sync_api import sync_playwright
 URL=os.environ.get("TYPEK_URL", "http://localhost:8000/index.html"); SH=os.environ.get("TYPEK_SNIMKY", "/tmp/typek-snimky/"); ok=[]; errs=[]
@@ -34,6 +35,27 @@ with sync_playwright() as p:
     check("Menu v hlavičke znova zmizne", not vid(".menu-btn"))
     pg.reload(); pg.wait_for_selector(".bocne", timeout=20000); pg.wait_for_timeout(800)
     check("po obnovení ostane viditeľný", vid(".bocne"))
+    # užší počítač: tlačidlo v hlavičke je vždy, panel sa vysunie ponad obsah a nič sa nepamätá
+    for w, h in [(1024, 768), (1093, 615), (800, 700)]:
+        pg.set_viewport_size({"width":w,"height":h}); pg.wait_for_timeout(400)
+        check(f"{w} px: panel je zasunutý a v hlavičke je tlačidlo Zobraziť", not vid(".bocne") and vid(".bocne-ukaz"))
+        pg.click(".bocne-ukaz"); pg.wait_for_timeout(400)
+        check(f"{w} px: panel sa vysunie aj s tlačidlom Skryť a sekciami", vid(".bocne") and vid(".bocne-skry") and vid(".bocne .dl-menu"))
+        check(f"{w} px: obsah sa neodsunie (panel je ponad obsah)", pg.evaluate("getComputedStyle(document.body).paddingLeft")=="0px")
+        if w == 1024: pg.screenshot(path=SH+"bocny_panel_vysunuty_1024.png")
+        pg.click(".bocne-skry"); pg.wait_for_timeout(400)
+        check(f"{w} px: Skryť panel zasunie", not vid(".bocne"))
+        pg.click(".bocne-ukaz"); pg.wait_for_timeout(400); pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+        check(f"{w} px: Esc panel zasunie", not vid(".bocne"))
+        pg.click(".bocne-ukaz"); pg.wait_for_timeout(400); pg.mouse.click(w - 30, h - 30); pg.wait_for_timeout(400)
+        check(f"{w} px: klik vedľa panela ho zasunie", not vid(".bocne"))
+        pg.click(".bocne-ukaz"); pg.wait_for_timeout(400); pg.click(".bocne .dl-menu[data-tab='klienti']"); pg.wait_for_timeout(1000)
+        check(f"{w} px: výber sekcie otvorí sekciu a panel zasunie", "klienti" in pg.url and not vid(".bocne"))
+        check(f"{w} px: bez posúvania do strany", pg.evaluate("document.documentElement.scrollWidth")<=w)
+    check("vysunutie na užšej obrazovke sa nepamätá ako skrytie", pg.evaluate("localStorage.getItem('typek-bocne-skryte')") is None)
+    pg.set_viewport_size({"width":1000,"height":700}); pg.wait_for_timeout(300); pg.click(".bocne-ukaz"); pg.wait_for_timeout(300)
+    pg.set_viewport_size({"width":1400,"height":900}); pg.wait_for_timeout(500)
+    check("po zväčšení okna stojí panel normálne vedľa obsahu", vid(".bocne") and not vid(".bocne-clona") and pg.evaluate("getComputedStyle(document.body).paddingLeft")=="236px")
     pg.set_viewport_size({"width":390,"height":844}); pg.wait_for_timeout(400)
     check("mobil: tlačidlá panela nie sú vidieť", not vid(".bocne-skry") and not vid(".bocne-ukaz"))
     check("mobil bez posúvania do strany", pg.evaluate("document.documentElement.scrollWidth")<=390)

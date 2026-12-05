@@ -1997,10 +1997,12 @@
     pozZaistiNacitanie();
     document.body.classList.add("ma-bocne");
     document.body.classList.toggle("bocne-skryte", bocneSkryte());
+    document.body.classList.remove("bocne-vysunute");   // vysunutý panel (užšia obrazovka) sa pri prechode na inú sekciu zasunie
     $("#app").innerHTML =
       '<aside class="bocne" id="bocne" aria-label="Sekcie"><button type="button" class="bocne-skry" data-act="bocne" aria-controls="bocne" aria-expanded="true" title="Skryť bočný panel" aria-label="Skryť bočný panel">' + IK_BOCNE_SKRY + '</button>' +
         '<a class="bocne-logo" href="#" data-tab="domov" title="Prehľad"><img src="' + esc(logoUrl()) + '" alt="' + esc(nazovKancelarie()) + '"><span>Realitný týpek</span></a>' + menuHtml +
         '<div class="bocne-typek"><img src="typek-postava.png" alt="" width="64" height="72"><span><b>Realitný týpek</b></span></div></aside>' +
+      '<div class="bocne-clona" aria-hidden="true"></div>' +
       '<header class="top"><div class="wrap">' +
       '<button type="button" class="bocne-ukaz" data-act="bocne" aria-controls="bocne" aria-expanded="false" title="Zobraziť bočný panel" aria-label="Zobraziť bočný panel">' + IK_BOCNE_UKAZ + '</button>' +
       '<a class="brand" href="#" data-tab="domov" title="Hlavná obrazovka"><img src="' + esc(logoUrl()) + '" alt="' + esc(nazovKancelarie()) + '"><span class="brand-sub">Realitný<br>týpek</span></a>' +
@@ -2051,7 +2053,11 @@
       if (a.dataset.act === "preset") predvolba(a.dataset.v);
     }
     $("header.top").addEventListener("click", klikMenu);
-    $(".bocne").addEventListener("click", klikMenu);
+    $(".bocne").addEventListener("click", function (e) {
+      if (e.target.closest("[data-tab]") && document.body.classList.contains("bocne-vysunute")) vysunBocne(false, true);
+      klikMenu(e);
+    });
+    $(".bocne-clona").addEventListener("click", function () { vysunBocne(false); });
     $(".spodna").addEventListener("click", klikMenu);
     $("#menu-sheet").addEventListener("click", function (e) { if (e.target.closest("[data-tab]")) zavriMenu(); klikMenu(e); });
     vykresliHeslo();
@@ -2070,12 +2076,24 @@
   }
 
   // Bočný panel na počítači sa dá jedným klikom skryť (viac miesta pre zoznamy, mapu, kalendár) a vrátiť.
-  // Voľba sa pamätá v tomto zariadení. Keď je skrytý, v hlavičke je tlačidlo na vrátenie, logo a tlačidlo Menu.
+  // Od 1100 px stojí vedľa obsahu a voľba sa pamätá v tomto zariadení; keď je skrytý, v hlavičke je tlačidlo na vrátenie, logo a Menu.
+  // Na užšej obrazovke (641–1099 px) je tlačidlo v hlavičke vždy a panel sa vysunie ponad obsah.
   var KLUC_BOCNE = "typek-bocne-skryte";
   var IK_BOCNE_SKRY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4.5v15" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 9.5 13 12l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var IK_BOCNE_UKAZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4.5v15" stroke="currentColor" stroke-width="1.8"/><path d="M13 9.5l2.5 2.5L13 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function bocneSkryte() { try { return localStorage.getItem(KLUC_BOCNE) === "1"; } catch (e) { return false; } }
+  // na menšom počítači a tablete (641–1099 px) sa panel nezmestí vedľa obsahu – vysunie sa ponad obsah a nepamätá sa
+  var MQ_BOCNE_VRSTVA = window.matchMedia("(min-width: 641px) and (max-width: 1099.98px)");
+  function vysunBocne(ano, bezFokusu) {
+    document.body.classList.toggle("bocne-vysunute", !!ano);
+    var u = $(".bocne-ukaz"); if (u) u.setAttribute("aria-expanded", ano ? "true" : "false");
+    if (bezFokusu) return;
+    var ciel = $(ano ? ".bocne-skry" : ".bocne-ukaz"); if (ciel) ciel.focus({ preventScroll: true });
+  }
+  function zmenaSirkyBocne() { if (!MQ_BOCNE_VRSTVA.matches && document.body.classList.contains("bocne-vysunute")) vysunBocne(false, true); }
+  if (MQ_BOCNE_VRSTVA.addEventListener) MQ_BOCNE_VRSTVA.addEventListener("change", zmenaSirkyBocne); else if (MQ_BOCNE_VRSTVA.addListener) MQ_BOCNE_VRSTVA.addListener(zmenaSirkyBocne);
   function prepniBocne() {
+    if (MQ_BOCNE_VRSTVA.matches) { vysunBocne(!document.body.classList.contains("bocne-vysunute")); return; }
     var skry = !document.body.classList.contains("bocne-skryte");
     document.body.classList.add("bocne-anim");
     document.body.classList.toggle("bocne-skryte", skry);
@@ -2140,7 +2158,11 @@
     m.hidden = true; document.body.classList.remove("menu-otvorene");
     var b = $(".menu-btn"); if (b) b.setAttribute("aria-expanded", "false");
   }
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") zavriMenu(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    zavriMenu();
+    if (document.body.classList.contains("bocne-vysunute")) vysunBocne(false);
+  });
   // pri obnove zoznamu (každú minútu, po návrate z volania…) nesmú zmiznúť rozpísané formuláre na kartách
   function zachovajFormulare(koren, fn) {
     var hodnoty = {}, akt = document.activeElement, aktKluc = null, vyber = null;
