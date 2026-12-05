@@ -959,3 +959,13 @@ body:not(.v-predat) #predat,body:not(.v-predat) #ceny{display:none}
 @media (max-width: 640px) { input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size: 16px !important } }
 /* Úzky mobil (do 380 px): nadpis úvodu sa zmestí aj so zvýrazneným slovným spojením */
 @media (max-width: 380px) { .uvod h1 { font-size: 34px } }
+/* odznak Preverený maklér / Preverená kancelária (migrácia 178) */
+.pv-odznak{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 11px;border-radius:999px;background:#E3F2E8;color:#1A6B3C;font-size:13px;font-weight:800;white-space:nowrap}
+.pv-odznak svg{color:#1A6B3C!important}
+.mk-cipy .pv-odznak{background:#E3F2E8;color:#1A6B3C}
+.kn-cipy .pv-odznak{min-height:34px;padding:0 13px;font-size:14px;background:#DDF0E3;color:#14552F}
+.pv-odznak.maly{min-height:24px;padding:0 9px;font-size:12px;gap:5px;margin-top:4px}
+.pv-odznak.maly svg{width:14px;height:14px}
+.pv-miesto{display:block}
+.pv-miesto:empty{display:none}
+.kanc-logo .pv-miesto{margin-top:2px}
