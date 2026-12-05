@@ -1065,10 +1065,19 @@
     ["Referencie", [
       ["referencie", "Referencie – meno, telefón a čo klient povedal (jeden na riadok)", "dlhy", "km"],
     ]],
+    ["Služby a kancelária", [
+      ["sluzby", "Čo zabezpečí", "zoznam", "km"],
+      ["sluzby_ine", "Vlastné doplnenie – ďalšie služby, jedna na riadok", "dlhy", "km"],
+      ["bez_kancelarie", "Pracuje bez kamennej kancelárie", "ano", "km"],
+      ["adresa_kancelarie", "Adresa kancelárie – ak ju nechá prázdnu, použije sa adresa preverenej kancelárie", "text", "m"],
+    ]],
     ["Odporúčanie na portáli", [
       ["odporucanie", "Vlastný text odporúčania – ak necháš prázdne, bude tam predvolený", "dlhy", "km"],
     ]],
   ];
+  // služby na výber (do udaje.sluzby sa ukladá priamo text, ktorý uvidia kupujúci)
+  var PV_SLUZBY = ["Predaj nehnuteľností", "Prenájom nehnuteľností", "Výkup nehnuteľností", "Odhad ceny nehnuteľnosti", "Profesionálne fotografie",
+    "3D virtuálne prehliadky", "Fotenie a točenie dronom", "Video prehliadka", "Home staging", "Právny servis a úschova peňazí", "Pomoc s hypotékou", "Energetický certifikát"];
   var PV_TEXT = { makler: "Tohto makléra Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti.", kancelaria: "Túto kanceláriu Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti." };
   S.pv = null;
   S.pvFilter = { druh: "", stav: "bezne", q: "" };
@@ -1245,6 +1254,12 @@
   function pvPole(f, druh, u) {
     var k = f[0], v = u[k], id = "pvu-" + k, n = k === "prax_od" && druh === "kancelaria" ? "Na trhu od roku" : f[1];
     if (f[2] === "ano") return '<label class="chk pv-chk"><input type="checkbox" id="' + id + '"' + (v ? " checked" : "") + ">" + esc(n) + "</label>";
+    if (f[2] === "zoznam") {
+      var zv = Array.isArray(v) ? v : [], ine = zv.filter(function (x) { return PV_SLUZBY.indexOf(x) < 0; });
+      return '<fieldset class="pv-zoznam" id="' + id + '"><legend>' + esc(n) + '</legend><div class="sp-moduly">' + PV_SLUZBY.concat(ine).map(function (o) {
+        return '<label class="chk pv-chk"><input type="checkbox" data-pvz="' + k + '" value="' + esc(o) + '"' + (zv.indexOf(o) >= 0 ? " checked" : "") + ">" + esc(o) + "</label>";
+      }).join("") + "</div></fieldset>";
+    }
     if (f[2] === "vyber") return '<label class="field"><span>' + esc(n) + '</span><select id="' + id + '">' + f[4].map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
     if (f[2] === "dlhy") return '<label class="field pv-dlhe"><span>' + esc(n) + '</span><textarea id="' + id + '" rows="3" maxlength="' + (k === "odporucanie" ? 300 : 3000) + '"' +
       (k === "odporucanie" ? ' placeholder="' + esc(PV_TEXT[druh]) + '"' : "") + ">" + esc(v || "") + "</textarea></label>";
@@ -1259,6 +1274,10 @@
         if (f[3].indexOf(pvPre(druh)) < 0) return;
         var el = $("#pvu-" + f[0]); if (!el) return;
         if (f[2] === "ano") { if (el.checked) u[f[0]] = true; return; }
+        if (f[2] === "zoznam") {
+          var vyb = Array.prototype.map.call(el.querySelectorAll('input[data-pvz]:checked'), function (x) { return x.value; });
+          if (vyb.length) u[f[0]] = vyb; return;
+        }
         var v = el.value.trim(); if (v === "") return;
         if (f[2] === "rok" || f[2] === "cislo") {
           var c = parseInt(v, 10);
@@ -1352,6 +1371,8 @@
       '<div class="pv-nahlad-hl">' + pvPecat(kanc) + "<div><b>" + (kanc ? "Overená kancelária" : "Overený maklér") + "</b><p>" + esc(x.text || PV_TEXT[p.druh]) + "</p></div></div>" +
       (v.length ? '<ul class="pv-nahlad-v">' + v.map(function (a) { return "<li><b>" + esc(a.t) + "</b>" + (a.d ? "<small>" + esc(a.d) + "</small>" : "") + "</li>"; }).join("") + "</ul>"
         : '<p class="sp-nic">Zatiaľ žiadne výhody – ukážu sa pri bodoch, ktoré označíš ako splnené (RSc. pri školeniach, prax, obchody, recenzie, členstvo, zálohy, poistenie, goAML, skúšobný dopyt).</p>') +
+      ((x.sluzby || []).length ? '<p class="pv-nahlad-sl"><b>' + (kanc ? "Čo pre vás kancelária zabezpečí:" : "Čo pre vás zabezpečí:") + "</b> " + x.sluzby.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</p>" : "") +
+      (x.kancelaria ? '<p class="sp-pozn"><b>' + (x.kancelaria.bez ? "Bez kamennej kancelárie" : "Kancelária:") + "</b> " + (x.kancelaria.bez ? (kanc ? "prídu za vami" : "príde za vami") : esc(x.kancelaria.adresa)) + "</p>" : "") +
       (o.length ? '<p class="sp-pozn"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +
       '<p class="sp-pozn">' + esc(kde) + " Náhľad je podľa uložených údajov.</p>";
   }
@@ -1447,12 +1468,14 @@
           '<div class="form-grid">' + pole("pv-nazov", kanc ? "Názov kancelárie *" : "Meno a priezvisko *", p.nazov, "text", ' required maxlength="160"') +
             (kanc ? pole("pv-ico", "IČO", p.ico, "text", ' maxlength="20"') + pole("pv-kontakt", "Kontaktná osoba / konateľ", p.kontakt_meno, "text", ' maxlength="120"') : "") +
             pole("pv-tel", "Telefón", p.telefon, "tel", ' maxlength="60"') + pole("pv-email", "E-mail", p.email, "email", ' maxlength="160"') + pole("pv-web", "Web", p.web, "url", ' maxlength="300" placeholder="https://"') +
-          "</div>" + '<div class="form-grid">' + (kanc ? pole("pv-adresa", "Sídlo", p.adresa, "text", ' maxlength="300"') : "") + pole("pv-oblast", "Kde pôsobí", p.oblast, "text", ' maxlength="300" placeholder="okresy, mestá"') + "</div></section>" +
+          "</div>" + '<div class="form-grid">' + (kanc ? pole("pv-adresa", "Adresa kancelárie", p.adresa, "text", ' maxlength="300" placeholder="ulica, mesto – ukáže sa kupujúcim"') : "") + pole("pv-oblast", "Kde pôsobí", p.oblast, "text", ' maxlength="300" placeholder="okresy, mestá"') + "</div></section>" +
         pvTypekHtml(p) +
         '<section class="sp-box pv-udaje"><h3>Údaje</h3>' + PV_UDAJE.map(function (g) {
           var polia = g[1].filter(function (f) { return f[3].indexOf(pvPre(p.druh)) >= 0; });
-          var ano = polia.filter(function (f) { return f[2] === "ano"; }), ine = polia.filter(function (f) { return f[2] !== "ano"; });
-          return '<h4 class="pv-podnadpis">' + esc(g[0]) + "</h4>" + (ano.length ? '<div class="sp-moduly">' + ano.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") + "</div>" : "") +
+          var ano = polia.filter(function (f) { return f[2] === "ano"; }), ine = polia.filter(function (f) { return f[2] !== "ano" && f[2] !== "zoznam"; });
+          var zoz = polia.filter(function (f) { return f[2] === "zoznam"; });
+          return '<h4 class="pv-podnadpis">' + esc(g[0]) + "</h4>" + zoz.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") +
+            (ano.length ? '<div class="sp-moduly">' + ano.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") + "</div>" : "") +
             '<div class="form-grid">' + ine.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") + "</div>";
         }).join("") + "</section>" +
         pvKontrolyHtml(p) +

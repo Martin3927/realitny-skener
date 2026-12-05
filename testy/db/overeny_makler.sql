@@ -4,14 +4,19 @@
 insert into preverenia (id, druh, nazov, makler_id, stav, udaje, kontroly) overriding system value values
  (9101, 'makler', 'Jana Nováková', '22222222-2222-2222-2222-222222222222', 'schvalene',
   jsonb_build_object('rsc', true, 'prax_od', extract(year from current_date)::int - 11, 'obchody_12m', 8, 'google_hodnotenie', 4.9, 'google_pocet', 120,
-                     'narks', true, 'fb_hodnotenie', 4.7, 'fb_pocet', 3, 'odporucanie', '  Jana je najlepšia na byty v Spišskej.  '),
+                     'narks', true, 'fb_hodnotenie', 4.7, 'fb_pocet', 3, 'odporucanie', '  Jana je najlepšia na byty v Spišskej.  ',
+                     'sluzby', jsonb_build_array('Výkup nehnuteľností', '3D virtuálne prehliadky'), 'sluzby_ine', E'Fotenie a točenie dronom\nVideo prehliadka, Výkup nehnuteľností',
+                     'bez_kancelarie', true, 'adresa_kancelarie', 'Nepoužije sa 5'),
   '{"totoznost":{"s":"ok"},"skolenia":{"s":"ok"},"prax":{"s":"ok"},"obchody":{"s":"nie"},"recenzie":{"s":"ok"},"clenstvo":{"s":"ok"},
     "zalohy":{"s":"ok"},"goaml":{"s":"ok"},"aml_skolenie":{"s":"ok"},"poistenie":{"s":"na"},"facebook":{"s":"ok"}}'::jsonb);
 insert into preverenia_platby (preverenie_id, suma, obdobie_od, obdobie_do) values (9101, 0, current_date, current_date + 364);
-insert into preverenia (id, druh, nazov, kancelaria_id, stav, udaje, kontroly) overriding system value values
- (9102, 'kancelaria', 'Alpha Reality', 1, 'schvalene', jsonb_build_object('prax_od', extract(year from current_date)::int - 1, 'rsc', true),
+insert into preverenia (id, druh, nazov, kancelaria_id, adresa, stav, udaje, kontroly) overriding system value values
+ (9102, 'kancelaria', 'Alpha Reality', 1, 'Letná 1, Spišská Nová Ves', 'schvalene', jsonb_build_object('prax_od', extract(year from current_date)::int - 1, 'rsc', true),
   '{"prax":{"s":"ok"},"skolenia":{"s":"ok"},"dopyt":{"s":"ok"}}'::jsonb);
 insert into preverenia_platby (preverenie_id, suma, obdobie_od, obdobie_do) values (9102, 149, current_date, current_date + 364);
+-- maklér pod kanceláriou bez vlastnej adresy dostane adresu kancelárie
+insert into preverenia (id, druh, nazov, nadradena_id, makler_id, stav) overriding system value values (9103, 'makler', 'Peter Kováč', 9102, '33333333-3333-3333-3333-333333333333', 'schvalene');
+insert into preverenia_platby (preverenie_id, suma, obdobie_od, obdobie_do) values (9103, 49, current_date, current_date + 364);
 insert into nastavenia (kluc, hodnota) values ('preverenia_portal', 'true') on conflict (kluc) do update set hodnota = 'true';
 
 set role anon;
@@ -39,6 +44,12 @@ begin
   t := (select string_agg(x->>'t', ' | ') from jsonb_array_elements(k->'vyhody') x);
   assert t = '1 rok na trhu | Rýchla odpoveď', 'výhody kancelárie: ' || coalesce(t, 'null');
   assert k->>'text' is null, 'kancelária má text bez zadania';
+  -- služby a kancelária
+  assert j->'sluzby' = '["Výkup nehnuteľností", "3D virtuálne prehliadky", "Fotenie a točenie dronom", "Video prehliadka"]'::jsonb, 'služby makléra: ' || (j->'sluzby')::text;
+  assert j->'kancelaria' = '{"bez": true}'::jsonb, 'bez kamennej kancelárie: ' || coalesce((j->'kancelaria')::text, 'null');
+  assert k->'kancelaria'->>'adresa' = 'Letná 1, Spišská Nová Ves', 'adresa kancelárie';
+  assert k->'sluzby' = '[]'::jsonb, 'kancelária bez služieb má prázdny zoznam';
+  assert portal_preverenia()->'makleri'->'33333333-3333-3333-3333-333333333333'->'kancelaria'->>'adresa' = 'Letná 1, Spišská Nová Ves', 'maklér nezdedil adresu kancelárie';
 end $$;
 do $$ begin
   perform _preverenie_verejne(p) from preverenia p;

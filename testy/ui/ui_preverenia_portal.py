@@ -13,10 +13,10 @@ sql("""insert into nehnutelnosti (makler_id, nazov, stav, transakcia, kategoria,
        values ('%s', 'Byt Jany', 'aktivne', 'predaj', 'byty', '3-izbový byt', 150000, 'Smižany', 'Spišská Nová Ves', 3, 70, '[]'),
               ('%s', 'Byt Petra', 'aktivne', 'predaj', 'byty', '2-izbový byt', 90000, 'Smižany', 'Spišská Nová Ves', 2, 50, '[]')""" % (JANA, PETER))
 BYT_J=sql("select id from nehnutelnosti where nazov='Byt Jany'"); BYT_P=sql("select id from nehnutelnosti where nazov='Byt Petra'")
-sql("insert into preverenia (druh, nazov, kancelaria_id, stav) values ('kancelaria', 'Alpha Reality', 1, 'schvalene')")
+sql("insert into preverenia (druh, nazov, kancelaria_id, adresa, stav) values ('kancelaria', 'Alpha Reality', 1, 'Letná 1, Spišská Nová Ves', 'schvalene')")
 KID=sql("select id from preverenia where kancelaria_id=1")
 sql("""insert into preverenia (druh, nazov, nadradena_id, makler_id, stav, udaje, kontroly) values ('makler', 'Jana Nováková', %s, '%s', 'schvalene',
-       '{"rsc": true, "prax_od": 2012, "google_hodnotenie": 4.9, "google_pocet": 87}', '{"skolenia": {"s": "ok"}, "prax": {"s": "ok"}, "recenzie": {"s": "ok"}, "zalohy": {"s": "ok"}, "totoznost": {"s": "ok"}}')""" % (KID, JANA))
+       '{"rsc": true, "prax_od": 2012, "google_hodnotenie": 4.9, "google_pocet": 87, "sluzby": ["Výkup nehnuteľností", "3D virtuálne prehliadky"], "sluzby_ine": "Fotenie a točenie dronom"}', '{"skolenia": {"s": "ok"}, "prax": {"s": "ok"}, "recenzie": {"s": "ok"}, "zalohy": {"s": "ok"}, "totoznost": {"s": "ok"}}')""" % (KID, JANA))
 sql("insert into preverenia (druh, nazov, nadradena_id, makler_id, stav) values ('makler', 'Peter Kováč', %s, '%s', 'preverovanie')" % (KID, PETER))
 sql("insert into preverenia_platby (preverenie_id, suma, obdobie_od, obdobie_do) select id, 49, current_date, current_date + 364 from preverenia where makler_id='%s'" % JANA)
 sql("insert into preverenia_platby (preverenie_id, suma, obdobie_od, obdobie_do) values (%s, 149, current_date, current_date + 364)" % KID)
@@ -60,6 +60,9 @@ with sync_playwright() as p:
     vyh=roll.locator(".pv-vyhody li").all_inner_texts()
     check("výhody: RSc., prax, Google, zálohy (%s)" % " / ".join(x.replace("\n", " ") for x in vyh), len(vyh) == 4 and vyh[0].startswith("Titul RSc.") and "v realitách" in vyh[1] and "4,9" in vyh[2])
     check("overili sme + platnosť", "Overili sme:" in roll.inner_text() and "platí do" in roll.inner_text())
+    sl=roll.locator(".pv-sluzby li").all_inner_texts()
+    check("čo zabezpečí: výkup, 3D, dron (%s)" % " / ".join(sl), sl == ["Výkup nehnuteľností", "3D virtuálne prehliadky", "Fotenie a točenie dronom"])
+    check("kancelária: adresa preverenej kancelárie", "Kancelária: Letná 1, Spišská Nová Ves" in roll.locator(".pv-kanc").inner_text())
     check("Peter (ešte sa preveruje) odznak nemá", peter.locator(".pv-odznak").count() == 0)
     jana.screenshot(path=SH+"preverenia_portal_makler.png")
     jana.locator(".pv-odznak").click(); pg.wait_for_timeout(700)

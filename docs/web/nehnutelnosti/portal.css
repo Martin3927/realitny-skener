@@ -991,6 +991,14 @@ body:not(.v-predat) #predat,body:not(.v-predat) #ceny{display:none}
 .pv-vyhody li svg{flex:none;margin-top:1px;color:var(--gold)}
 .pv-vyhody b{display:block;font-size:14.5px;line-height:1.3}
 .pv-vyhody small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--slate)}
+.pv-sluzby{grid-column:1/-1;display:grid;gap:8px;margin-top:2px}
+.pv-sluzby>b{font-size:14.5px}
+.pv-sluzby ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.pv-sluzby li{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 9px;border-radius:999px;background:var(--paper);border:1px solid var(--cream2);font-size:13.5px;font-weight:700;color:var(--ink)}
+.pv-sluzby li svg{width:15px;height:15px;color:var(--gold)}
+.pv-kanc{grid-column:1/-1;display:flex;align-items:flex-start;gap:8px;margin:0;padding:10px 12px;border-radius:14px;background:var(--cream);font-size:14px;line-height:1.4;color:var(--inksoft)}
+.pv-kanc svg{flex:none;margin-top:1px;color:var(--brown)}
+.pv-kanc b{color:var(--ink)}
 .pv-overili{grid-column:1/-1;margin:2px 0 0;font-size:13px;line-height:1.45;color:var(--slate)}
 .pv-overili b{color:var(--ink)}
 .pv-plati{grid-column:1/-1;margin:0;font-size:12.5px;font-weight:700;color:var(--brown)}

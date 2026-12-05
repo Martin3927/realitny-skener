@@ -1074,12 +1074,18 @@
   function pvPanel(x, kanc, id) {
     if (!x) return "";
     var v = Array.isArray(x.vyhody) ? x.vyhody : [], o = Array.isArray(x.overene) ? x.overene : [];
+    var sl = Array.isArray(x.sluzby) ? x.sluzby : [], ka = x.kancelaria || null;
     return '<div class="pv-roll" id="' + id + '"><div class="pv-roll-in"><div class="pv-panel">' + pvPecat(kanc) +
       '<div class="pv-obsah"><b class="pv-nadpis">' + (kanc ? "Overená kancelária" : "Overený maklér") + "</b>" +
         '<p class="pv-text">' + esc(x.text || PV_TEXT[kanc ? "k" : "m"]) + "</p></div>" +
       (v.length ? '<ul class="pv-vyhody">' + v.map(function (a) {
         return "<li>" + PV_FAJKA + "<span><b>" + esc(a.t) + "</b>" + (a.d ? "<small>" + esc(a.d) + "</small>" : "") + "</span></li>";
       }).join("") + "</ul>" : "") +
+      (sl.length ? '<div class="pv-sluzby"><b>' + (kanc ? "Čo pre vás kancelária zabezpečí" : "Čo pre vás zabezpečí") + "</b><ul>" + sl.map(function (a) {
+        return "<li>" + PV_FAJKA + esc(a) + "</li>";
+      }).join("") + "</ul></div>" : "") +
+      (ka && (ka.bez || ka.adresa) ? '<p class="pv-kanc">' + IC.pin + "<span>" + (ka.bez ? "<b>Bez kamennej kancelárie</b> – " + (kanc ? "prídu" : "príde") + " za vami, stretnete sa tam, kde vám to vyhovuje."
+        : "<b>Kancelária:</b> " + esc(ka.adresa)) + "</span></p>" : "") +
       (o.length ? '<p class="pv-overili"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +
       '<p class="pv-plati">Overil Realitný týpek' + (x.od ? " " + datumText(x.od) : "") + (x.do ? " · platí do " + datumText(x.do) : "") + "</p>" +
       "</div></div></div>";

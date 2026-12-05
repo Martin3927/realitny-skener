@@ -51,6 +51,8 @@ with sync_playwright() as p:
     check("maklér pod kanceláriou: cena 49 €", a.locator("#pv-cena").input_value() == "49")
     check("maklér: pole kancelárie mimo zoznamu je skryté", not a.locator("#pv-ktext-pole").is_visible())
     a.fill("#pv-nazov", "Jana Nováková"); a.select_option("#pv-typek", JANA)
+    a.locator('#pvu-sluzby input[value="Výkup nehnuteľností"]').check(); a.locator('#pvu-sluzby input[value="Fotenie a točenie dronom"]').check()
+    a.fill("#pvu-sluzby_ine", "Sťahovanie"); a.locator("#pvu-bez_kancelarie").check()
     a.fill("#pvu-prax_od", str(__import__("datetime").date.today().year - 1)); a.fill("#pvu-obchody_12m", "8")
     check("podľa údajov: prax nesplnená (1 rok)", a.locator('[data-pvk="prax"] .pvk-navrh.nie').count() == 1)
     a.locator("#pv-prevziat").click(); a.wait_for_timeout(300)
@@ -60,6 +62,8 @@ with sync_playwright() as p:
     a.locator('#pv-form button[type="submit"]').click(); a.wait_for_function("location.hash.indexOf('#prev/') === 0 && location.hash !== '#prev/%s'" % kid, timeout=10000); a.wait_for_timeout(800)
     mid=sql("select id from preverenia where makler_id='%s'" % JANA)
     check("maklér je uložený pod kanceláriou", sql("select nadradena_id from preverenia where id=%s" % (mid or 0)) == kid)
+    check("služby a bez kancelárie sa uložili", sql("select (udaje->'sluzby')::text || '|' || (udaje->>'sluzby_ine') || '|' || (udaje->>'bez_kancelarie') from preverenia where id=%s" % mid) == '["Výkup nehnuteľností", "Fotenie a točenie dronom"]|Sťahovanie|true')
+    check("náhľad: služby a bez kamennej kancelárie", "Sťahovanie" in a.locator("#pv-nahlad").inner_text() and "Bez kamennej kancelárie" in a.locator("#pv-nahlad").inner_text())
 
     # ---- preverovanie → doplniť (dôvod) → preverovanie → všetky povinné body → schváliť
     a.locator('[data-pv-stav="preverovanie"]').click(); a.wait_for_timeout(900)

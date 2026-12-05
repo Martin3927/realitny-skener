@@ -284,3 +284,8 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
 .pv-nahlad-v b { font-size: 14px }
 .pv-nahlad-v small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px }
 @media (max-width: 620px) { .pv-nahlad-hl { flex-direction: column; align-items: flex-start } }
+/* služby a kancelária (180) */
+.pv-zoznam { border: 0; margin: 0; padding: 0; min-width: 0 }
+.pv-zoznam legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--muted) }
+.pv-nahlad-sl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 13.5px }
+.pv-nahlad-sl span { padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600 }
