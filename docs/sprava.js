@@ -1020,8 +1020,8 @@
     ["kancelaria", "Potvrdenie od kancelárie", true, "m", "majiteľ kancelárie potvrdí, že pre ňu maklér pracuje (stačí e-mail); pri samostatnom maklérovi netýka sa"],
     ["goaml", "Registrácia v goAML", true, "km", "potvrdenie o registrácii kancelárie", true],
     ["poistenie", "Poistenie zodpovednosti za škodu", true, "km", "platná poistná zmluva; maklérovi stačí poistenie kancelárie", true],
-    ["prax", "Prax v obore", true, "m", "aspoň 2 roky (návrh)"],
-    ["obchody", "Uzavreté obchody", true, "m", "aspoň 5 za posledných 12 mesiacov (návrh), zmluvy so začiernenými údajmi klientov"],
+    ["prax", "Prax v obore", true, "km", "aspoň 2 roky (návrh); pri kancelárii na trhu"],
+    ["obchody", "Uzavreté obchody", true, "km", "aspoň 5 za posledných 12 mesiacov (návrh), zmluvy so začiernenými údajmi klientov"],
     ["aml_skolenie", "AML školenie", true, "m", "certifikát nie starší ako 12 mesiacov"],
     ["recenzie", "Recenzie Google", true, "km", "priemer aspoň 4,5 z aspoň 10 recenzií (návrh), bez nafúknutých"],
     ["referencie", "Referencie klientov", true, "km", "2 – 3 klienti, ktorým zavoláš"],
@@ -1065,7 +1065,11 @@
     ["Referencie", [
       ["referencie", "Referencie – meno, telefón a čo klient povedal (jeden na riadok)", "dlhy", "km"],
     ]],
+    ["Odporúčanie na portáli", [
+      ["odporucanie", "Vlastný text odporúčania – ak necháš prázdne, bude tam predvolený", "dlhy", "km"],
+    ]],
   ];
+  var PV_TEXT = { makler: "Tohto makléra Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti.", kancelaria: "Túto kanceláriu Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti." };
   S.pv = null;
   S.pvFilter = { druh: "", stav: "bezne", q: "" };
 
@@ -1132,7 +1136,7 @@
     var spolu = S.pv.platby.reduce(function (s, x) { return s + Number(x.suma); }, 0);
     var nove = z.filter(function (p) { return p.stav === "ziadost"; }).length;
     $("#sp").innerHTML = zalozky("pv") +
-      '<div class="sp-uvod"><div><h1>Preverené kancelárie a makléri</h1><p>Odznak Preverená kancelária a Preverený maklér na portáli Týpkove nehnuteľnosti. Platí sa až po schválení.</p></div>' +
+      '<div class="sp-uvod"><div><h1>Preverené kancelárie a makléri</h1><p>Odznak a pečať Overená kancelária a Overený maklér na portáli Týpkove nehnuteľnosti. Platí sa až po schválení.</p></div>' +
         '<span class="sp-novy-tl"><a class="btn" href="#prev-novy">+ Samostatný maklér</a><a class="btn primary sp-novy" href="#prev-nova">+ Kancelária</a></span></div>' +
       '<section class="sp-box pv-portal' + (S.pv.portal ? " zap" : "") + '"><div><h3>Odznaky na portáli: ' + (S.pv.portal ? "zapnuté" : "vypnuté") + "</h3>" +
         '<p class="sp-pozn">' + (S.pv.portal ? "Kupujúci vidia odznak pri " + naPortali + " " + (naPortali === 1 ? "platnom preverení" : "platných prevereniach") + " prepojených s účtom v Týpkovi." :
@@ -1223,7 +1227,7 @@
   function pvNavrh(kluc, u, samostatny) {
     var rok = new Date().getFullYear(), n;
     if (kluc === "kancelaria") return samostatny ? { ok: true, t: "samostatný maklér – netýka sa" } : null;
-    if (kluc === "prax" && u.prax_od) { n = rok - Number(u.prax_od); return { ok: n >= 2, t: n + " " + (n === 1 ? "rok" : n < 5 && n > 1 ? "roky" : "rokov") + " v realitách" }; }
+    if (kluc === "prax" && u.prax_od) { n = rok - Number(u.prax_od); return { ok: n >= 2, t: n + " " + (n === 1 ? "rok" : n < 5 && n > 1 ? "roky" : "rokov") + " v realitách / na trhu" }; }
     if (kluc === "obchody" && u.obchody_12m != null) { n = Number(u.obchody_12m); return { ok: n >= 5, t: n + " obchodov za 12 mesiacov" }; }
     if (kluc === "recenzie" && u.google_hodnotenie) {
       return { ok: Number(u.google_hodnotenie) >= 4.5 && Number(u.google_pocet || 0) >= 10, t: "Google " + String(u.google_hodnotenie).replace(".", ",") + " z " + (u.google_pocet || 0) + " recenzií" };
@@ -1242,7 +1246,8 @@
     var k = f[0], v = u[k], id = "pvu-" + k, n = k === "prax_od" && druh === "kancelaria" ? "Na trhu od roku" : f[1];
     if (f[2] === "ano") return '<label class="chk pv-chk"><input type="checkbox" id="' + id + '"' + (v ? " checked" : "") + ">" + esc(n) + "</label>";
     if (f[2] === "vyber") return '<label class="field"><span>' + esc(n) + '</span><select id="' + id + '">' + f[4].map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
-    if (f[2] === "dlhy") return '<label class="field pv-dlhe"><span>' + esc(n) + '</span><textarea id="' + id + '" rows="3" maxlength="3000">' + esc(v || "") + "</textarea></label>";
+    if (f[2] === "dlhy") return '<label class="field pv-dlhe"><span>' + esc(n) + '</span><textarea id="' + id + '" rows="3" maxlength="' + (k === "odporucanie" ? 300 : 3000) + '"' +
+      (k === "odporucanie" ? ' placeholder="' + esc(PV_TEXT[druh]) + '"' : "") + ">" + esc(v || "") + "</textarea></label>";
     var typ = { rok: "number", cislo: "number", datum: "date", url: "url" }[f[2]] || "text";
     var extra = { rok: ' min="1950" max="' + new Date().getFullYear() + '" step="1" inputmode="numeric"', cislo: ' min="0" step="1" inputmode="numeric"', hodnotenie: ' inputmode="decimal" maxlength="4" placeholder="napr. 4,8"', url: ' placeholder="https://"', text: ' maxlength="300"' }[f[2]] || "";
     return pole(id, esc(n), f[2] === "hodnotenie" && v != null ? String(v).replace(".", ",") : v, typ, extra);
@@ -1320,6 +1325,36 @@
       '<p class="sp-pozn">Odznak sa na portáli ukáže len pri preverení prepojenom s účtom v Týpkovi. Kancelária alebo maklér mimo Týpka môže byť preverený aj tak – odznak sa ukáže, keď sa do Týpka pridá.</p>' +
       '<div id="pv-vtypku" class="pv-vtypku"></div></section>';
   }
+  // pečať Overený maklér / Overená kancelária (rovnaká ako na portáli)
+  var PV_HRANA = "60.0,1.0 65.3,5.8 71.5,2.1 75.8,7.8 82.6,5.5 85.7,11.9 92.8,10.9 94.6,17.9 101.7,18.3 102.1,25.4 109.1,27.2 108.1,34.3 114.5,37.4 112.2,44.2 117.9,48.5 114.2,54.7 119.0,60.0 114.2,65.3 117.9,71.5 112.2,75.8 114.5,82.6 108.1,85.7 109.1,92.8 102.1,94.6 101.7,101.7 94.6,102.1 92.8,109.1 85.7,108.1 82.6,114.5 75.8,112.2 71.5,117.9 65.3,114.2 60.0,119.0 54.7,114.2 48.5,117.9 44.2,112.2 37.4,114.5 34.3,108.1 27.2,109.1 25.4,102.1 18.3,101.7 17.9,94.6 10.9,92.8 11.9,85.7 5.5,82.6 7.8,75.8 2.1,71.5 5.8,65.3 1.0,60.0 5.8,54.7 2.1,48.5 7.8,44.2 5.5,37.4 11.9,34.3 10.9,27.2 17.9,25.4 18.3,18.3 25.4,17.9 27.2,10.9 34.3,11.9 37.4,5.5 44.2,7.8 48.5,2.1 54.7,5.8", PV_N = 0;
+  function pvPecat(kanc) {
+    var a = "pvs" + (++PV_N), b = "pvs" + (++PV_N), hore = kanc ? "OVERENÁ KANCELÁRIA" : "OVERENÝ MAKLÉR";
+    return '<svg class="pv-pecat" viewBox="0 0 120 120" role="img" aria-label="Pečať ' + (kanc ? "Overená kancelária" : "Overený maklér") + '">' +
+      '<defs><path id="' + a + '" d="M23 60A37 37 0 0 1 97 60"/><path id="' + b + '" d="M15.5 60A44.5 44.5 0 0 0 104.5 60"/></defs>' +
+      '<polygon points="' + PV_HRANA + '" fill="#DB9522"/><circle cx="60" cy="60" r="51" fill="#1E2A35"/>' +
+      '<circle cx="60" cy="60" r="47.5" fill="none" stroke="#DB9522" stroke-width="1.3"/><circle cx="60" cy="60" r="29.5" fill="none" stroke="#DB9522" stroke-width="1"/>' +
+      '<text fill="#F2E4C6" font-size="' + (kanc ? "7.9" : "9.4") + '" font-weight="800" letter-spacing="' + (kanc ? ".4" : "1.1") + '" text-anchor="middle"><textPath href="#' + a + '" startOffset="50%">' + hore + "</textPath></text>" +
+      '<text fill="#DB9522" font-size="7.6" font-weight="800" letter-spacing="1.3" text-anchor="middle"><textPath href="#' + b + '" startOffset="50%">REALITNÝ TÝPEK</textPath></text>' +
+      '<path d="M17.5 57.5l2.5 2.5-2.5 2.5-2.5-2.5zM102.5 57.5l2.5 2.5-2.5 2.5-2.5-2.5z" fill="#DB9522"/>' +
+      '<path d="M47 60.5l9 9L74 51" fill="none" stroke="#DB9522" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  // čo uvidia kupujúci po kliknutí na odznak – výhody len z bodov označených ako splnené (preverenie_nahlad, migrácia 179)
+  async function pvNahlad(p) {
+    var el = $("#pv-nahlad"); if (!el) return;
+    var r = await sb.rpc("preverenie_nahlad", { p_id: p.id });
+    if (!$("#pv-nahlad")) return;
+    if (r.error || !r.data) { el.hidden = true; return; }
+    var x = r.data, kanc = p.druh === "kancelaria", v = x.vyhody || [], o = x.overene || [];
+    var kde = !(kanc ? p.kancelaria_id : p.makler_id) ? "Nie je prepojené s účtom v Týpkovi, preto sa na portáli neukáže."
+      : !pvPlatne(p) ? "Na portáli sa ukáže, keď bude odznak schválený a zaplatený."
+      : !S.pv.portal ? "Odznaky na portáli sú vypnuté – zapneš ich v prehľade Preverení." : "Kupujúci to na portáli vidia po kliknutí na odznak.";
+    el.innerHTML = "<h3>Čo uvidia kupujúci po kliknutí na odznak</h3>" +
+      '<div class="pv-nahlad-hl">' + pvPecat(kanc) + "<div><b>" + (kanc ? "Overená kancelária" : "Overený maklér") + "</b><p>" + esc(x.text || PV_TEXT[p.druh]) + "</p></div></div>" +
+      (v.length ? '<ul class="pv-nahlad-v">' + v.map(function (a) { return "<li><b>" + esc(a.t) + "</b>" + (a.d ? "<small>" + esc(a.d) + "</small>" : "") + "</li>"; }).join("") + "</ul>"
+        : '<p class="sp-nic">Zatiaľ žiadne výhody – ukážu sa pri bodoch, ktoré označíš ako splnené (RSc. pri školeniach, prax, obchody, recenzie, členstvo, zálohy, poistenie, goAML, skúšobný dopyt).</p>') +
+      (o.length ? '<p class="sp-pozn"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +
+      '<p class="sp-pozn">' + esc(kde) + " Náhľad je podľa uložených údajov.</p>";
+  }
   async function pvVTypku(p) {
     var el = $("#pv-vtypku"); if (!el || !(p.kancelaria_id || p.makler_id)) return;
     var r = await sb.rpc("preverenie_v_typku", { p_id: p.id });
@@ -1339,11 +1374,14 @@
     if (p.stav === "doplnit") b.push(["preverovanie", "Podklady sú doplnené – preverovať ďalej", "primary"], ["zamietnute", "Zamietnuť", "ghost danger"]);
     if (p.stav === "schvalene") {
       if (p.platne_do && rozdielDni(p.platne_do) >= 0) b.push(["aktivne", "Zapnúť odznak – zaplatené do " + dat(p.platne_do), "primary"]);
+      else b.push(["platba", "💶 Uhradené – zapísať platbu", "primary"]);
       b.push(["preverovanie", "Vrátiť do preverovania", ""]);
     }
-    if (p.stav === "aktivne") b.push(["odobrate", "Odobrať odznak", "ghost danger"]);
+    if (p.stav === "aktivne") b.push(["platba", "Predĺžiť o rok", ""], ["odobrate", "Odobrať odznak", "ghost danger"]);
     if (p.stav === "zamietnute" || p.stav === "odobrate") b.push(["preverovanie", "Otvoriť znova", ""]);
-    return '<div class="sp-akcie">' + b.map(function (x) { return '<button type="button" class="btn ' + x[2] + '" data-pv-stav="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") +
+    return '<div class="sp-akcie">' + b.map(function (x) {
+        return '<button type="button" class="btn ' + x[2] + '"' + (x[0] === "platba" ? " data-pv-platba" : ' data-pv-stav="' + x[0] + '"') + ">" + esc(x[1]) + "</button>";
+      }).join("") +
       (p.telefon ? '<a class="btn ghost" href="tel:' + esc(p.telefon.replace(/\s/g, "")) + '">📞 ' + esc(p.telefon) + "</a>" : "") +
       (p.email ? '<a class="btn ghost" href="mailto:' + esc(p.email) + '">✉ ' + esc(p.email) + "</a>" : "") + "</div>";
   }
@@ -1400,7 +1438,7 @@
           : '<p><i class="sp-stav ' + st.c + '">' + esc(st.t) + "</i> · " + (kanc ? "Kancelária" : "Maklér · " + (n ? 'pod kanceláriou <a href="#prev/' + n.id + '">' + esc(n.nazov) + "</a>" : esc(pvKancelariaText(p)))) +
             " · žiadosť od " + dat(p.vytvorene) + (p.dovod && (p.stav === "doplnit" || p.stav === "zamietnute" || p.stav === "odobrate") ? '<br><span class="pv-dovod">' + esc(p.dovod) + "</span>" : "") + "</p>") + "</div>" +
         (novy ? "" : '<div class="sp-sumar"><span>Povinné body</span><b>' + b.hotove + " z " + b.spolu + "</b></div>") + "</div>" +
-      (novy ? "" : pvAkcie(p)) +
+      (novy ? "" : pvAkcie(p)) + (p.stav === "schvalene" && !novy ? pvPlatbyHtml(p) : "") +
       '<form id="pv-form" class="sp-form" novalidate>' +
         '<section class="sp-box"><h3>' + (kanc ? "Kancelária" : "Maklér") + "</h3>" +
           (kanc ? "" : '<div class="form-grid"><label class="field"><span>Kancelária, v ktorej pracuje</span><select id="pv-nadr"><option value="">Samostatný maklér alebo kancelária mimo zoznamu</option>' +
@@ -1418,6 +1456,7 @@
             '<div class="form-grid">' + ine.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") + "</div>";
         }).join("") + "</section>" +
         pvKontrolyHtml(p) +
+        (novy ? "" : '<section class="sp-box pv-nahlad" id="pv-nahlad" aria-live="polite"></section>') +
         '<section class="sp-box"><h3>Cena a poznámky</h3><div class="form-grid">' +
           '<label class="field"><span>Cena odznaku ročne s DPH (€)</span><span class="sp-s-tl"><input type="number" id="pv-cena" min="0" step="0.01" value="' + esc(p.cena == null ? "" : p.cena) + '"><button type="button" class="btn" id="pv-cena-navrh">Podľa návrhu</button></span></label>' +
           pole("pv-zdroj", "Odkiaľ žiadosť prišla", p.zdroj, "text", ' maxlength="120" placeholder="telefonát, portál, odporúčanie…"') + "</div>" +
@@ -1426,7 +1465,7 @@
         '<div class="sp-uloz"><button type="submit" class="btn primary">' + (novy ? "Uložiť žiadosť" : "Uložiť zmeny") + '</button><a class="btn ghost" href="' + (n ? "#prev/" + n.id : "#preverenia") + '">Zrušiť</a>' +
           (novy ? "" : '<button type="button" class="btn danger sp-zmaz" id="pv-zmaz">Zmazať</button>') + "</div>" +
       "</form>" +
-      (novy ? "" : pvPlatbyHtml(p) + (kanc ? pvMakleriHtml(p) : "") + pvHistoriaHtml(p));
+      (novy ? "" : (p.stav === "schvalene" ? "" : pvPlatbyHtml(p)) + (kanc ? pvMakleriHtml(p) : "") + pvHistoriaHtml(p));
 
     var form = $("#pv-form");
     function ktextObnov() { var pl = $("#pv-ktext-pole"); if (pl) pl.hidden = !!$("#pv-nadr").value; pvNavrhObnov(p.druh); }
@@ -1460,6 +1499,15 @@
     form.addEventListener("submit", function (e) { e.preventDefault(); pvUloz(novy ? null : p, p); });
     if (!novy) {
       document.querySelectorAll("[data-pv-stav]").forEach(function (btn) { btn.addEventListener("click", function () { pvZmenStav(p, btn.dataset.pvStav); }); });
+      document.querySelectorAll("[data-pv-platba]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var sek = $("#pv-platby"), rok = $("#pvp-rok"); if (!sek) return;
+          if (rok) rok.click();
+          sek.scrollIntoView({ behavior: "smooth", block: "start" });
+          var su = $("#pvp-suma"); if (su) su.focus({ preventScroll: true });
+        });
+      });
+      pvNahlad(p);
       $("#pv-zmaz").addEventListener("click", function () { pvZmaz(p); });
       pvPlatbyUdalosti(p);
       pvVTypku(p);

@@ -272,3 +272,15 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
   .pv-hist li { grid-template-columns: 1fr; gap: 2px }
 }
 .pv-udaje .form-grid { align-items: end }
+/* náhľad pečate a výhod pre kupujúcich (179) */
+.pv-nahlad { border-left: 4px solid #DB9522 }
+.pv-nahlad-hl { display: flex; align-items: center; gap: 16px }
+.pv-nahlad-hl b { font-size: 17px }
+.pv-nahlad-hl p { margin: 2px 0 0; color: var(--muted) }
+.pv-pecat { width: 88px; height: 88px; flex: none; filter: drop-shadow(0 8px 14px rgba(138,90,43,.25)) }
+.pv-nahlad-v { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px }
+.pv-nahlad-v li { padding: 9px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line) }
+.pv-nahlad-v li::before { content: "✓ "; color: #DB9522; font-weight: 800 }
+.pv-nahlad-v b { font-size: 14px }
+.pv-nahlad-v small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px }
+@media (max-width: 620px) { .pv-nahlad-hl { flex-direction: column; align-items: flex-start } }

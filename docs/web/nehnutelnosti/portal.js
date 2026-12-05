@@ -749,6 +749,7 @@
   function kresliDetail() {
     var el = $("#detail"), p = P, F_ = fotky(p), m = p.makler || {}, k = p.kanc || {}, m2 = cenaZaM2(p);
     var meno = m.meno_cele || m.meno || "Maklér", kn = k.nazov || "Realitná kancelária";
+    var pvDm = pvId(), pvDk = pvId();
     var par = POLIA.map(function (d) { return [d[1], hodnotaPola(p, d)]; }).filter(function (x) { return x[1]; });
     var tel = String(m.telefon || "").trim(), mail = String(m.email || "").trim();
     var vp = /^https?:\/\//.test(p.virtualna_prehliadka || "") ? p.virtualna_prehliadka : "", vid = /^https?:\/\//.test(p.video || "") ? p.video : "";
@@ -778,9 +779,11 @@
       "</div>" +
       '<aside class="bok" aria-label="Maklér a kontakt">' +
         '<div class="makler"><div class="makler-hl">' + avatar(m, true) + "<span><small>Ponuku má na starosti</small><b>" + esc(meno) + "</b>" +
-          (m.id ? '<span class="pv-miesto" data-pv-m="' + esc(m.id) + '">' + pvOdznak(PV.m[m.id], false, true) + "</span>" : "") + "</span></div>" +
+          (m.id ? '<span class="pv-miesto" data-pv="m:' + esc(m.id) + '" data-pv-id="' + pvDm + '">' + pvOdznak(PV.m[m.id], false, true, pvDm) + "</span>" : "") + "</span></div>" +
+          (m.id ? '<div class="pv-miesto" data-pv="m:' + esc(m.id) + '" data-pv-cast="panel" data-pv-id="' + pvDm + '">' + pvPanel(PV.m[m.id], false, pvDm) + "</div>" : "") +
           '<div class="kanc-logo">' + (k.logo && /^https:\/\//.test(k.logo) ? '<img src="' + esc(k.logo) + '" alt="' + esc(kn) + '">' : "") + "<span>" + (p.kancelaria ? '<a class="kanc-odkaz" href="' + esc(odkazKancelarie(p.kancelaria)) + '" data-kancelaria="' + esc(p.kancelaria) + '"><b>' + esc(kn) + "</b></a>" : "<b>" + esc(kn) + "</b>") + (k.web && /^https?:\/\//.test(k.web) ? ' · <a href="' + esc(k.web) + '" target="_blank" rel="noopener">web kancelárie</a>' : "") +
-            (p.kancelaria ? '<span class="pv-miesto" data-pv-k="' + esc(p.kancelaria) + '">' + pvOdznak(PV.k[p.kancelaria], true, true) + "</span>" : "") + "</span></div>" +
+            (p.kancelaria ? '<span class="pv-miesto" data-pv="k:' + esc(p.kancelaria) + '" data-pv-id="' + pvDk + '">' + pvOdznak(PV.k[p.kancelaria], true, true, pvDk) + "</span>" : "") + "</span></div>" +
+          (p.kancelaria ? '<div class="pv-miesto" data-pv="k:' + esc(p.kancelaria) + '" data-pv-cast="panel" data-pv-id="' + pvDk + '">' + pvPanel(PV.k[p.kancelaria], true, pvDk) + "</div>" : "") +
           '<div class="makler-akcie">' +
             (tel ? '<button type="button" class="btn btn-ink" data-akcia="telefon" data-tel="' + esc(tel) + '">' + IC.tel + "Zobraziť telefón</button>" : "") +
             (mail ? '<a class="btn btn-obrys" href="mailto:' + esc(mail) + "?subject=" + encodeURIComponent("Ponuka: " + nazov(p)) + '">' + IC.mail + "E-mail</a>" : "") +
@@ -1032,9 +1035,15 @@
     if (S.lbFokus && S.lbFokus.focus) S.lbFokus.focus();
   }
 
-  // ================================================================ PREVERENÝ MAKLÉR / PREVERENÁ KANCELÁRIA
-  // odznak po preverení Realitným týpkom (portal_preverenia, migrácia 178); keď sú odznaky vypnuté, príde prázdny zoznam
-  var PV = { m: {}, k: {}, nacitanie: null };
+  // ================================================================ OVERENÝ MAKLÉR / OVERENÁ KANCELÁRIA
+  // odznak po preverení Realitným týpkom (portal_preverenia, migrácie 178 a 179); keď sú odznaky vypnuté, príde prázdny zoznam.
+  // Klik na odznak rozbalí pečať, odporúčanie a výhody – len to, čo hlavný správca overil.
+  var PV = { m: {}, k: {}, nacitanie: null, n: 0 };
+  var PV_TEXT = { m: "Tohto makléra Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti.", k: "Túto kanceláriu Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti." };
+  var PV_HRANA = "60.0,1.0 65.3,5.8 71.5,2.1 75.8,7.8 82.6,5.5 85.7,11.9 92.8,10.9 94.6,17.9 101.7,18.3 102.1,25.4 109.1,27.2 108.1,34.3 114.5,37.4 112.2,44.2 117.9,48.5 114.2,54.7 119.0,60.0 114.2,65.3 117.9,71.5 112.2,75.8 114.5,82.6 108.1,85.7 109.1,92.8 102.1,94.6 101.7,101.7 94.6,102.1 92.8,109.1 85.7,108.1 82.6,114.5 75.8,112.2 71.5,117.9 65.3,114.2 60.0,119.0 54.7,114.2 48.5,117.9 44.2,112.2 37.4,114.5 34.3,108.1 27.2,109.1 25.4,102.1 18.3,101.7 17.9,94.6 10.9,92.8 11.9,85.7 5.5,82.6 7.8,75.8 2.1,71.5 5.8,65.3 1.0,60.0 5.8,54.7 2.1,48.5 7.8,44.2 5.5,37.4 11.9,34.3 10.9,27.2 17.9,25.4 18.3,18.3 25.4,17.9 27.2,10.9 34.3,11.9 37.4,5.5 44.2,7.8 48.5,2.1 54.7,5.8";
+  var PV_IKONA = '<svg class="pv-ik" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var PV_SIP = '<svg class="pv-sip" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var PV_FAJKA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function nacitajPreverenia() {
     if (PV.nacitanie) return PV.nacitanie;
     PV.nacitanie = rpc("portal_preverenia").then(function (d) {
@@ -1043,16 +1052,53 @@
     }, function () { PV.nacitanie = null; });
     return PV.nacitanie;
   }
-  function pvOdznak(x, kanc, maly) {
+  function pvId() { return "pvr" + (++PV.n); }
+  // pečať: zlatý ozubený okraj, tmavý stred, nápis hore aj dole, fajka v strede
+  function pvPecat(kanc) {
+    var a = pvId(), b = pvId(), hore = kanc ? "OVERENÁ KANCELÁRIA" : "OVERENÝ MAKLÉR";
+    return '<svg class="pv-pecat" viewBox="0 0 120 120" role="img" aria-label="Pečať ' + (kanc ? "Overená kancelária" : "Overený maklér") + ' – Realitný týpek">' +
+      '<defs><path id="' + a + '" d="M23 60A37 37 0 0 1 97 60"/><path id="' + b + '" d="M15.5 60A44.5 44.5 0 0 0 104.5 60"/></defs>' +
+      '<polygon points="' + PV_HRANA + '" fill="#DB9522"/><circle cx="60" cy="60" r="51" fill="#1E2A35"/>' +
+      '<circle cx="60" cy="60" r="47.5" fill="none" stroke="#DB9522" stroke-width="1.3"/><circle cx="60" cy="60" r="29.5" fill="none" stroke="#DB9522" stroke-width="1"/>' +
+      '<text fill="#F2E4C6" font-size="' + (kanc ? "7.9" : "9.4") + '" font-weight="800" letter-spacing="' + (kanc ? ".4" : "1.1") + '" text-anchor="middle"><textPath href="#' + a + '" startOffset="50%">' + hore + "</textPath></text>" +
+      '<text fill="#DB9522" font-size="7.6" font-weight="800" letter-spacing="1.3" text-anchor="middle"><textPath href="#' + b + '" startOffset="50%">REALITNÝ TÝPEK</textPath></text>' +
+      '<path d="M17.5 57.5l2.5 2.5-2.5 2.5-2.5-2.5zM102.5 57.5l2.5 2.5-2.5 2.5-2.5-2.5z" fill="#DB9522"/>' +
+      '<path d="M47 60.5l9 9L74 51" fill="none" stroke="#DB9522" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  // odznak = tlačidlo, ktoré rozbalí panel s id ciel
+  function pvOdznak(x, kanc, maly, ciel) {
     if (!x) return "";
-    var t = kanc ? "Preverená kancelária" : "Preverený maklér";
-    return '<span class="pv-odznak' + (maly ? " maly" : "") + '" title="' + esc(t + " – údaje overil Realitný týpek" + (x.do ? ", platí do " + datumText(x.do) : "")) + '">' + IC.overene + t + "</span>";
+    return '<button type="button" class="pv-odznak' + (maly ? " maly" : "") + '" aria-expanded="false" aria-controls="' + ciel + '">' + PV_IKONA +
+      "<span>" + (kanc ? "Overená kancelária" : "Overený maklér") + "</span>" + PV_SIP + "</button>";
   }
-  // miesta pre odznak v detaile ponuky (data-pv-m = maklér, data-pv-k = kancelária) – vyplnia sa, keď prídu odznaky
+  function pvPanel(x, kanc, id) {
+    if (!x) return "";
+    var v = Array.isArray(x.vyhody) ? x.vyhody : [], o = Array.isArray(x.overene) ? x.overene : [];
+    return '<div class="pv-roll" id="' + id + '"><div class="pv-roll-in"><div class="pv-panel">' + pvPecat(kanc) +
+      '<div class="pv-obsah"><b class="pv-nadpis">' + (kanc ? "Overená kancelária" : "Overený maklér") + "</b>" +
+        '<p class="pv-text">' + esc(x.text || PV_TEXT[kanc ? "k" : "m"]) + "</p></div>" +
+      (v.length ? '<ul class="pv-vyhody">' + v.map(function (a) {
+        return "<li>" + PV_FAJKA + "<span><b>" + esc(a.t) + "</b>" + (a.d ? "<small>" + esc(a.d) + "</small>" : "") + "</span></li>";
+      }).join("") + "</ul>" : "") +
+      (o.length ? '<p class="pv-overili"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +
+      '<p class="pv-plati">Overil Realitný týpek' + (x.od ? " " + datumText(x.od) : "") + (x.do ? " · platí do " + datumText(x.do) : "") + "</p>" +
+      "</div></div></div>";
+  }
+  // miesta v detaile ponuky (data-pv = "m:id" alebo "k:slug", data-pv-cast = odznak / panel) – vyplnia sa, keď prídu odznaky
   function pvVypln(koren) {
-    $$("[data-pv-m]", koren).forEach(function (e) { e.innerHTML = pvOdznak(PV.m[e.getAttribute("data-pv-m")], false, true); });
-    $$("[data-pv-k]", koren).forEach(function (e) { e.innerHTML = pvOdznak(PV.k[e.getAttribute("data-pv-k")], true, true); });
+    $$("[data-pv]", koren).forEach(function (e) {
+      var kl = e.getAttribute("data-pv"), kanc = kl.charAt(0) === "k", x = (kanc ? PV.k : PV.m)[kl.slice(2)], id = e.getAttribute("data-pv-id");
+      e.innerHTML = e.getAttribute("data-pv-cast") === "panel" ? pvPanel(x, kanc, id) : pvOdznak(x, kanc, true, id);
+    });
   }
+  // klik na odznak: rozbaliť / zbaliť (bez novej stránky)
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".pv-odznak[aria-controls]") : null; if (!b) return;
+    var p = document.getElementById(b.getAttribute("aria-controls")); if (!p) return;
+    e.preventDefault();
+    var otv = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", otv ? "true" : "false"); p.classList.toggle("otv", otv);
+  });
 
   // ================================================================ VYHĽADAJ MAKLÉRA
   var MK = { zoznam: [], kancelarie: {}, q: "", nacitanie: null };
@@ -1078,12 +1124,14 @@
       var k = MK.kancelarie[m.kancelaria] || S.kancelarie[m.kancelaria] || {}, foto = /^(data:image\/|https:\/\/)/.test(m.foto || "") ? m.foto : "";
       var kn = esc(k.nazov || "Realitná kancelária");
       var mozeKn = S.kancelarie[m.kancelaria] && !(S.detail === "k:" + m.kancelaria);
+      var pvid = pvId();
       return '<article class="mk" data-rv style="--rd:' + Math.min(i, 6) * 70 + 'ms">' +
         '<div class="mk-hl"><span class="mk-foto">' + (foto ? '<img src="' + esc(foto) + '" alt="" loading="lazy">' : esc(inicialy(m.meno))) + "</span>" +
           "<span><b>" + esc(m.meno) + "</b><small>" + (mozeKn ? '<a href="' + esc(odkazKancelarie(m.kancelaria)) + '" data-kancelaria="' + esc(m.kancelaria) + '">' + kn + "</a>" : kn) + "</small></span></div>" +
-        '<div class="mk-cipy">' + pvOdznak(PV.m[m.id]) + (m.ponuk ? "<span>" + IC.domcek + pocetPonuk(m.ponuk) + "</span>" : "") +
+        '<div class="mk-cipy">' + pvOdznak(PV.m[m.id], false, false, pvid) + (m.ponuk ? "<span>" + IC.domcek + pocetPonuk(m.ponuk) + "</span>" : "") +
           (m.oblast ? "<span>" + IC.pin + esc(m.oblast) + "</span>" : "") +
           (m.roky ? "<span>" + m.roky + " " + sklon(m.roky, "rok", "roky", "rokov") + " v realitách</span>" : "") + "</div>" +
+        pvPanel(PV.m[m.id], false, pvid) +
         '<div class="mk-akcie">' +
           (m.ponuk ? '<button type="button" class="btn btn-ink" data-mk-ponuky="' + esc(m.id) + '">Ponuky makléra</button>' : "") +
           (m.telefon ? '<button type="button" class="btn btn-obrys" data-akcia="telefon" data-tel="' + esc(m.telefon) + '">' + IC.tel + "Telefón</button>" : "") +
@@ -1845,17 +1893,19 @@
         (x.text ? "<p>„" + esc(x.text) + "“</p>" : "") +
         "<footer><b>" + esc(x.meno || "Klient") + "</b>" + (x.makler ? "<span>maklér " + esc(x.makler) + "</span>" : "") + (x.datum ? "<span>" + esc(datumText(x.datum)) + "</span>" : "") + "</footer></article>";
     }).join("");
+    var pvKn = pvId();
     $("#detail").innerHTML = '<div class="detail"><div class="obal">' +
       '<div class="omrvinky"><a class="spat" href="' + esc(S.zoznamUrl || ROOT) + '" data-akcia="spat">' + IC.vlavo + "Späť</a><span>Realitné kancelárie</span></div>" +
       '<section class="kn-hlava" data-rv><span class="kn-logo">' + (logo ? '<img src="' + esc(logo) + '" alt="">' : esc(inicialy(nk))) + "</span>" +
         '<div class="kn-tx"><span class="sek-stitok">Realitná kancelária</span><h1>' + esc(nk) + "</h1>" +
           (k.firma || k.region ? "<p>" + esc([k.firma, k.region].filter(Boolean).join(" · ")) + "</p>" : "") +
-          '<div class="kn-cipy">' + pvOdznak(PV.k[id], true) + "<span>" + IC.domcek + pocetPonuk(ponuky.length) + "</span>" +
+          '<div class="kn-cipy">' + pvOdznak(PV.k[id], true, false, pvKn) + "<span>" + IC.domcek + pocetPonuk(ponuky.length) + "</span>" +
             (makleri.length ? "<span>" + IC.budova + nf.format(makleri.length) + " " + sklon(makleri.length, "maklér", "makléri", "maklérov") + "</span>" : "") +
             (r.pocet ? '<span class="kn-hodn">' + IC.hviezda + nf1.format(r.priemer) + " · " + nf.format(r.pocet) + " " + sklon(r.pocet, "recenzia", "recenzie", "recenzií") + "</span>" : "") +
             (g ? '<span class="kn-hodn">' + IC.hviezda + "Google " + nf1.format(g.hodnotenie) + (g.pocet ? " · " + nf.format(g.pocet) : "") + "</span>" : "") + "</div>" +
           '<div class="kn-tl">' + (ponuky.length ? '<button type="button" class="btn btn-zlate" data-akcia="kn-ponuky"><span>Ponuky kancelárie</span></button>' : "") +
             (k.web && /^https?:\/\//.test(k.web) ? '<a class="btn btn-obrys" href="' + esc(k.web) + '" target="_blank" rel="noopener">' + IC.web + "Web kancelárie</a>" : "") + "</div></div></section>" +
+      (PV.k[id] ? '<div class="pv-kn">' + pvPanel(PV.k[id], true, pvKn) + "</div>" : "") +
       (ponuky.length ? '<section class="kn-sek" id="kn-ponuky"><div class="podobne-hl"><h2>Ponuky kancelárie <small>' + pocetPonuk(ponuky.length) + '</small></h2></div><div class="kn-mriezka">' + ponuky.map(karta).join("") + "</div></section>" : "") +
       (makleri.length ? '<section class="kn-sek"><div class="podobne-hl"><h2>Makléri kancelárie</h2></div><div class="mk-mriezka">' + makleri.map(kartaMaklera).join("") + "</div></section>" : "") +
       (rec || g ? '<section class="kn-sek"><div class="podobne-hl"><h2>Recenzie klientov</h2>' + (g && g.url && /^https:\/\//.test(g.url) ? '<a class="btn btn-jemne btn-male" href="' + esc(g.url) + '" target="_blank" rel="noopener">Recenzie na Googli</a>' : "") + "</div>" +
