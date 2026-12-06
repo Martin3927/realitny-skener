@@ -1,0 +1,74 @@
+name: Skúška stroja pre skener
+
+# DOČASNÉ – len vo vetve skuska-maly-stroj. Porovnáva bežný stroj GitHubu s menším (ubuntu-slim) na rýchlej kontrole.
+# Beží NANEČISTO: bez SKENER_KLUC skener nepoužíva databázu (stav si drží v súbore na stroji), neposiela e-maily
+# ani upozornenia a nič nezapisuje do ostrej prevádzky. Stroje idú po sebe, aby portály nedostali dvojitú záťaž.
+on:
+  push:
+    branches: [skuska-maly-stroj]
+
+permissions:
+  contents: read
+
+jobs:
+  skuska:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        stroj: [ubuntu-latest, ubuntu-slim]
+    runs-on: ${{ matrix.stroj }}
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Inštalácia
+        run: pip install -r requirements.txt
+
+      - name: Stroj
+        run: |
+          echo "jadier: $(nproc), pamäť: $(awk '/MemTotal/ {printf "%.1f GB", $2/1048576}' /proc/meminfo)"
+          python --version
+
+      # jeden vymyslený aktívny záznam na každý portál a okres – bez neho by skener bral všetko ako prvé načítanie (plná kontrola)
+      - name: Východiskový stav
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          import skener
+          teraz = datetime.now(timezone.utc).isoformat()
+          d = {}
+          for i, o in enumerate(skener.OKRESY):
+              for p in skener.CONFIG["portaly"]:
+                  z = skener.zaznam(id=f"{p}:skuska-{i}", portal=p, portaly=[p], url="https://example.invalid/", typ="byt",
+                                    cena=100000, plocha=60, obec=o, okres=o, izby=3, nazov="Skúšobný záznam")
+                  z.update(prvy_krat=teraz, naposledy=teraz, historia_cien=[], aktivny=True, duplikat_z=None)
+                  d[z["id"]] = z
+          skener.DATA_FILE.write_text(json.dumps({"meta": {"posledny_plny": teraz, "posledna_kontrola": teraz}, "inzeraty": d},
+                                                 ensure_ascii=False), encoding="utf-8")
+          print("záznamov:", len(d))
+          PY
+
+      - name: 1. rýchla kontrola (všetko je nové – ťažšia než v prevádzke)
+        timeout-minutes: 12
+        run: |
+          s=$(date +%s); python skener.py --rychly --bez-emailu; echo "PRVA=$(( $(date +%s) - s ))" >> "$GITHUB_ENV"
+
+      - name: 2. rýchla kontrola (inzeráty už pozná – ako v prevádzke)
+        timeout-minutes: 8
+        run: |
+          s=$(date +%s); python skener.py --rychly --bez-emailu; echo "DRUHA=$(( $(date +%s) - s ))" >> "$GITHUB_ENV"
+
+      - name: Výsledok
+        if: always()
+        run: |
+          echo "STROJ ${{ matrix.stroj }}: 1. kontrola ${PRVA:-?} s, 2. kontrola ${DRUHA:-?} s"
+          echo "| ${{ matrix.stroj }} | ${PRVA:-?} s | ${DRUHA:-?} s |" >> "$GITHUB_STEP_SUMMARY"
