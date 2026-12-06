@@ -258,8 +258,6 @@ tr:last-child td { border-bottom: 0 }
 .foto-volba { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
 .foto-btns { display: flex; gap: 6px; flex-wrap: wrap }
 .foto-btns .btn { display: inline-flex; align-items: center; gap: 6px }
-.foto-volba.kompakt { gap: 8px; flex-wrap: nowrap }
-.foto-volba.kompakt select { font-size: 13px; padding: 5px 6px }
 .h-row { display: inline-flex; gap: 6px; align-items: flex-start }
 
 /* ---------- hlavička: zvonček a profil */
@@ -349,7 +347,7 @@ input[type="datetime-local"] { font-size: 14px; background: var(--surface); bord
 
 /* ---------- makléri (admin) ako karty */
 .mk-list { display: grid; gap: 8px }
-.mk-card { display: grid; grid-template-columns: auto minmax(160px, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: center;
+.mk-card { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: center;
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px }
 .mk-hlavne { display: grid; gap: 4px; min-width: 0 }
 .mk-hlavne input { font-weight: 600 }
@@ -368,7 +366,7 @@ input[type="datetime-local"] { font-size: 14px; background: var(--surface); bord
 .mk-prava { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center }
 .mk-heslo { display: grid; gap: 2px; min-width: 0 }
 @media (max-width: 1000px) {
-  .mk-card { grid-template-columns: auto minmax(0, 1fr); }
+  .mk-card { grid-template-columns: minmax(0, 1fr); }
   .mk-prava, .mk-heslo, .mk-akcie, .mk-pristup { grid-column: 1 / -1 }
 }
 
@@ -1707,8 +1705,22 @@ body.menu-otvorene { overflow: hidden }
 .mk-tim-nast[open] { padding-bottom: 12px }
 .mk-tim-nast > .box { margin: 0 12px 10px; box-shadow: none }
 .mk-spat { margin-bottom: 10px }
-.mk-detail-hl { display: flex; align-items: center; gap: 14px; margin: 0 0 12px }
+.mk-detail-hl { display: flex; align-items: center; gap: 16px; margin: 0 0 12px }
 .mk-detail-hl h2 { margin: 0; font-family: var(--display); font-size: 22px }
+/* fotka makléra v detaile: admin ju nahrá klikom na fotku alebo tlačidlom */
+.mk-detail-txt { display: grid; gap: 4px; min-width: 0 }
+.mk-detail-txt > small.meta { font-size: 12.5px }
+.mk-foto-hl { position: relative; flex: none; cursor: pointer; border-radius: 50%; line-height: 0; margin: 5px }
+.mk-foto-hl .av { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px rgb(var(--accent-rgb) / .45); transition: box-shadow .15s }
+.mk-foto-hl:hover .av, .mk-foto-hl:focus-within .av { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--gold-strong) }
+.mk-foto-ik { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--gold-strong); color: #fff; box-shadow: 0 0 0 3px var(--surface), 0 2px 6px rgba(0,0,0,.2) }
+.mk-foto-ik svg { width: 16px; height: 16px }
+.mk-foto-akcie { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px }
+.mk-foto-akcie .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13.5px }
+.mk-foto-akcie .btn svg { width: 16px; height: 16px }
+.chip.chip-bez-foto { display: inline-flex; align-items: center; gap: 4px; background: rgb(var(--accent-rgb) / .12); color: var(--ink); border-color: rgb(var(--accent-rgb) / .35) }
+.chip.chip-bez-foto svg { width: 13px; height: 13px }
 @media (max-width: 760px) {
   .mk-riadok { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px }
   .mk-r-rola { grid-column: 2; grid-row: 2 }
@@ -2123,6 +2135,7 @@ button.obch-krok-btn:focus-visible { outline: 2px solid var(--gold-strong); outl
   .mk-hlavne input { width: 100%; font-size: 18px }
   .mk-prava select { flex: 1 1 120px }
   .mk-datumy { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+  .mk-detail-hl { align-items: flex-start }
   .mk-detail-hl h2 { font-size: 20px }
   /* filtre provízií a ďalších sekcií sa zalomia namiesto pretečenia */
   .nehn-filtre > select { flex: 1 1 140px; min-width: 0 }

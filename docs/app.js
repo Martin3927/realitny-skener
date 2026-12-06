@@ -4095,7 +4095,8 @@
       return '<button type="button" class="mk-riadok' + (m.aktivny ? "" : " neaktivny") + '" data-mk-otvor="' + m.id + '">' + avatar(m.id, 42) +
         '<span class="mk-r-meno"><b>' + esc(m.meno || m.email) + (m.id === S.me.id ? ' <small class="meta">(vy)</small>' : "") + '</b><small class="meta">' + esc(m.email || "") + "</small></span>" +
         '<span class="mk-r-rola"><span class="chip' + (m.rola === "admin" ? " chip-admin" : "") + '">' + (m.rola === "admin" ? "Administrátor" : rodMaklera(m) === "zena" ? "Maklérka" : "Maklér") + "</span>" +
-          (m.aktivny ? "" : '<span class="chip chip-off">Deaktivovaný</span>') + "</span>" +
+          (m.aktivny ? "" : '<span class="chip chip-off">Deaktivovaný</span>') +
+          (m.aktivny && !/^data:image\//.test(m.foto || "") ? '<span class="chip chip-bez-foto" title="Klienti vidia len iniciály alebo avatar. Fotku nahráte v detaile makléra.">' + IK_FOTAK + " bez fotky</span>" : "") + "</span>" +
         '<span class="mk-r-stat"><b>' + (prevzate[m.id] || 0) + '</b><small>prevzatých' + (m.rola !== "admin" && m.prevzatia_stop ? ' · <span class="mk-prev-zn">⛔ nepreberá</span>' :
           m.rola !== "admin" && m.prevzatia_limit != null ? ' · <span class="mk-prev-zn">' + (S.prevTyzden && S.prevTyzden[m.id] != null ? S.prevTyzden[m.id] + "/" : "max ") + m.prevzatia_limit + " za týždeň</span>" : "") + "</small></span>" +
         '<span class="mk-r-stat"><b>' + sek + "/" + vsetky + '</b><small>sekcií</small></span>' +
@@ -4261,7 +4262,6 @@
     h += '<div class="mk-list">' + (mkDetail ? [mkDetail] : []).map(function (m) {
         var ja = m.id === S.me.id;
         return '<div class="mk-card" data-m="' + m.id + '" data-strazit>' +
-          '<div class="mk-foto">' + fotoVolba("makler", m.id) + "</div>" +
           '<div class="mk-hlavne"><div class="mk-meno-riadok">' +
             '<label class="field mk-titul"><span>Titul pred</span><input type="text" data-f="titul_pred" maxlength="40" value="' + esc(m.titul_pred || "") + '" placeholder="Ing."></label>' +
             '<label class="field mk-meno"><span>Meno a priezvisko</span><input type="text" data-f="meno" value="' + esc(m.meno) + '"></label>' +
@@ -4313,8 +4313,16 @@
       }).join("") + "</div>" +
       '<p class="meta">Administrátor vidí podhodnotené ponuky vždy. Maklérom ich zapnete v stĺpci „Vidí podhodnotené“. Deaktivovaný maklér sa neprihlási a nič nevidí. Prevzatý inzerát sa automaticky uvoľní, ak sa pri ňom 24 hodín nič nezapíše (nie pri budúcej pripomienke, dohodnutom stretnutí alebo získanom do ponuky) – maklérovi príde upozornenie do zvončeka aj emailom.</p>';
     var spat = '<button class="btn ghost mk-spat" type="button" data-mk-otvor="">← Všetci makléri</button>';
-    if (mkDetail) el.innerHTML = spat + '<div class="mk-detail-hl">' + avatar(mkDetail.id, 54) + "<div><h2>" + esc(celeMeno(mkDetail)) + '</h2><span class="meta">' + esc(mkDetail.email || "") + " · " +
-      (mkDetail.rola === "admin" ? "administrátor" : rodMaklera(mkDetail) === "zena" ? "maklérka" : "maklér") + (mkDetail.aktivny ? "" : " · deaktivovaný") + "</span></div></div>" + h + sekciaHistorieMaklera(mkDetail.id);
+    if (mkDetail) el.innerHTML = spat + '<div class="mk-detail-hl" data-foto-kde="makler" data-foto-id="' + mkDetail.id + '">' +
+      '<label class="mk-foto-hl" title="Nahrať fotku">' + avatar(mkDetail.id, 76) + '<span class="mk-foto-ik" aria-hidden="true">' + IK_FOTAK + "</span>" +
+        '<input type="file" accept="image/*" data-foto-subor hidden aria-label="Nahrať fotku – ' + esc(celeMeno(mkDetail)) + '"></label>' +
+      '<div class="mk-detail-txt"><h2>' + esc(celeMeno(mkDetail)) + '</h2><span class="meta">' + esc(mkDetail.email || "") + " · " +
+      (mkDetail.rola === "admin" ? "administrátor" : rodMaklera(mkDetail) === "zena" ? "maklérka" : "maklér") + (mkDetail.aktivny ? "" : " · deaktivovaný") + "</span>" +
+      '<div class="mk-foto-akcie"><label class="btn">' + IK_FOTAK + " Nahrať fotku" + '<input type="file" accept="image/*" data-foto-subor hidden></label>' +
+        '<button class="btn ghost" type="button" data-foto="avatar:zena"><span class="av mini">' + SVG_ZENA + '</span> Žena</button>' +
+        '<button class="btn ghost" type="button" data-foto="avatar:muz"><span class="av mini">' + SVG_MUZ + '</span> Muž</button>' +
+        '<button class="btn ghost" type="button" data-foto="">Bez fotky</button></div>' +
+      '<small class="meta">Fotku uvidia klienti pri ponukách, na letáku, na webe aj na portáli.</small></div></div>' + h + sekciaHistorieMaklera(mkDetail.id);
     else if (pohlad === "novy") el.innerHTML = spat + hNovy;
     else el.innerHTML = hz + hTim + (S.newUser ? hNovy : "");
     if ($("#mk-riadky")) vykresliRiadkyMaklerov(prevzate);
@@ -14956,13 +14964,9 @@
   });
 
   // ------------------------------------------------------------ FOTKY MAKLÉROV
+  var IK_FOTAK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>';
   function fotoVolba(kde, id) {
-    if (kde === "makler") {
-      return '<div class="foto-volba kompakt" data-foto-kde="makler" data-foto-id="' + id + '">' + avatar(id, 40) +
-        '<input type="file" accept="image/*" data-foto-subor hidden>' +
-        '<select data-foto-sel aria-label="Zmeniť fotku"><option value="">Zmeniť…</option><option value="__subor">Nahrať fotku</option>' +
-        '<option value="avatar:zena">Avatar žena</option><option value="avatar:muz">Avatar muž</option><option value="__ziadna">Bez fotky</option></select></div>';
-    }
     return '<div class="foto-volba" data-foto-kde="' + kde + '" data-foto-id="' + (id || "") + '">' + avatar(id, 64) +
       '<div class="foto-btns"><label class="btn">Nahrať fotku<input type="file" accept="image/*" data-foto-subor hidden></label>' +
       '<button class="btn ghost" type="button" data-foto="avatar:zena">' + '<span class="av mini">' + SVG_ZENA + "</span> Žena</button>" +
@@ -14984,14 +14988,6 @@
     nastavFoto(box.dataset.fotoId, b.dataset.foto).catch(function (err) { toast(chybaText(err), true); });
   });
   document.addEventListener("change", function (e) {
-    var sel = e.target.closest("[data-foto-sel]");
-    if (sel) {
-      var v = sel.value, bx = sel.closest("[data-foto-kde]");
-      sel.value = "";
-      if (v === "__subor") return bx.querySelector("[data-foto-subor]").click();
-      if (v) nastavFoto(bx.dataset.fotoId, v === "__ziadna" ? null : v).catch(function (err) { toast(chybaText(err), true); });
-      return;
-    }
     var inp = e.target.closest("[data-foto-subor]");
     if (!inp || !inp.files[0]) return;
     var box = inp.closest("[data-foto-kde]");
