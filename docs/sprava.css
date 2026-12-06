@@ -333,3 +333,8 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
 .pv-podnet.hotovy { opacity: .6 }
 @media (max-width: 560px) { .pv-pecat-odkaz { grid-template-columns: minmax(0, 1fr) } }
 .pv-odkaz-tl { display: inline-flex; flex-wrap: wrap; gap: 8px }
+/* zľava v % pri zápise platby */
+.sp-pl-zlava { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 12px }
+.sp-pl-zlava label { font-weight: 700 }
+.sp-pl-zlava input { width: 72px; text-align: right }
+

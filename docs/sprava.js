@@ -482,7 +482,7 @@
     var od = z.zaplatene_do && z.zaplatene_do >= dnes() ? plusDni(z.zaplatene_do, 1) : dnes();
     return '<section class="sp-box sp-platby"><h3>Platby</h3>' +
       '<form id="pl-form" class="sp-pl-form" novalidate>' +
-        '<div class="sp-pl-rychle"><span>Vyplniť za:</span><button type="button" class="btn" data-obd="1">1 mesiac</button><button type="button" class="btn" data-obd="12">1 rok (11 mes.)</button></div>' +
+        '<div class="sp-pl-rychle"><span>Vyplniť za:</span><button type="button" class="btn" data-obd="1">1 mesiac</button><button type="button" class="btn" data-obd="12">1 rok (11 mes.)</button></div>' + zlavaHtml("pl-zlava") +
         '<div class="form-grid">' +
           pole("pl-datum", "Dátum platby", dnes(), "date") +
           pole("pl-suma", "Suma s DPH (€) *", "", "number", ' step="0.01"') +
@@ -499,6 +499,7 @@
   }
   function platbyUdalosti(z) {
     var f = $("#pl-form");
+    zlavaNapoj("pl-zlava", "#pl-suma", "#pl-zaco");
     f.querySelectorAll("[data-obd]").forEach(function (b) {
       b.addEventListener("click", function () {
         var mes = Number(b.dataset.obd), od = $("#pl-od").value || dnes();
@@ -1071,6 +1072,7 @@
       ["sluzby", "Čo zabezpečí", "zoznam", "km"],
       ["sluzby_ine", "Vlastné doplnenie – ďalšie služby, jedna na riadok", "dlhy", "km"],
       ["bez_kancelarie", "Pracuje bez kamennej kancelárie", "ano", "km"],
+      ["web_vynimka", "Výnimka: na karte odkazovať aj na vlastný web mimo Týpka (z poľa Web v kontakte). Bez výnimky sa ukazuje len web z Týpka.", "ano", "m"],
       ["adresa_kancelarie", "Adresa kancelárie – ak ju nechá prázdnu, použije sa adresa preverenej kancelárie", "text", "m"],
     ]],
     ["Odporúčanie na portáli", [
@@ -1510,6 +1512,31 @@
       (p.telefon ? '<a class="btn ghost" href="tel:' + esc(p.telefon.replace(/\s/g, "")) + '">📞 ' + esc(p.telefon) + "</a>" : "") +
       (p.email ? '<a class="btn ghost" href="mailto:' + esc(p.email) + '">✉ ' + esc(p.email) + "</a>" : "") + "</div>";
   }
+  // zľava v % pri zápise platby: prepočíta sumu zo základu (suma z predvoľby alebo ručne zadaná) a doplní poznámku
+  function zlavaHtml(id) {
+    return '<div class="sp-pl-zlava"><label for="' + id + '">Zľava</label><input id="' + id + '" type="text" inputmode="decimal" maxlength="5" placeholder="0" aria-label="Zľava v percentách"><span>%</span>' +
+      '<button type="button" class="btn" data-zlava="' + id + '">Prepočítať sumu</button><span class="sp-pozn" id="' + id + '-vysl" aria-live="polite"></span></div>';
+  }
+  function zlavaNapoj(id, sumaSel, poznSel) {
+    var su = $(sumaSel), zl = $("#" + id), tl = document.querySelector('[data-zlava="' + id + '"]'), vy = $("#" + id + "-vysl"); if (!su || !zl || !tl) return;
+    var zaklad = null, moje = false;
+    su.addEventListener("input", function () { if (!moje) { zaklad = null; vy.textContent = ""; } });
+    function pocitaj() {
+      var pc = Number(String(zl.value).replace(",", ".").replace("%", "").trim());
+      if (!(pc >= 0 && pc <= 100)) { zl.focus(); return toast("Zľava je číslo od 0 do 100.", true); }
+      if (zaklad == null) zaklad = Number(su.value);
+      if (!(zaklad > 0)) { su.focus(); return toast("Najprv zadaj sumu pred zľavou (alebo klikni na predvoľbu).", true); }
+      var nova = Math.round(zaklad * (100 - pc)) / 100;
+      moje = true; su.value = nova; moje = false;
+      vy.textContent = pc ? eur(zaklad) + " − " + String(pc).replace(".", ",") + " % = " + eur(nova) : "bez zľavy: " + eur(nova);
+      var pz = poznSel && $(poznSel);
+      if (pz) { var t = pz.value.replace(/\s*·?\s*zľava [\d,.]+ %( z [^·]*)?/g, "").trim(); pz.value = pc ? (t ? t + " · " : "") + "zľava " + String(pc).replace(".", ",") + " % z " + eur(zaklad) : t; }
+    }
+    tl.addEventListener("click", pocitaj);
+    zl.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); pocitaj(); } });
+    // predvoľby (1 rok, mesiac…) nastavia nový základ; zadaná zľava sa hneď uplatní
+    su.form.querySelectorAll(".sp-pl-rychle .btn").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { zaklad = null; vy.textContent = ""; if (String(zl.value).trim() && Number(String(zl.value).replace(",", ".")) > 0) pocitaj(); }, 0); }); });
+  }
   function pvPlatbyHtml(p) {
     var pl = S.pv.platby.filter(function (x) { return x.preverenie_id === p.id; });
     var mozno = p.stav === "schvalene" || p.stav === "aktivne";
@@ -1518,7 +1545,7 @@
       (mozno ? '<form id="pvp-form" class="sp-pl-form" novalidate>' +
           '<div class="sp-pl-rychle"><span>' + (p.platne_do && rozdielDni(p.platne_do) >= 0 ? "Obnova na ďalší rok:" : "Vyplniť:") + '</span><button type="button" class="btn" id="pvp-rok">1 rok' + (p.cena != null ? " za " + eur(p.cena) : "") + "</button>" +
             (p.druh === "makler" && p.cena != null ? '<button type="button" class="btn" id="pvp-web-rok" title="Pečať k osobnému webu z Týpka so zľavou 50 %">S webom −50 %: rok za ' + eur(Math.round(p.cena * 50) / 100) +
-              '</button><button type="button" class="btn" id="pvp-web-mes" title="Mesačná platba pečate k osobnému webu z Týpka">S webom: mesiac za ' + eur(Math.round(p.cena * 50 / 12) / 100) + "</button>" : "") + "</div>" +
+              '</button><button type="button" class="btn" id="pvp-web-mes" title="Mesačná platba pečate k osobnému webu z Týpka">S webom: mesiac za ' + eur(Math.round(p.cena * 50 / 12) / 100) + "</button>" : "") + "</div>" + zlavaHtml("pvp-zlava") +
           '<div class="form-grid">' + pole("pvp-datum", "Dátum platby", dnes(), "date") + pole("pvp-suma", "Suma s DPH (€) *", "", "number", ' min="0" step="0.01"') +
             pole("pvp-od", "Platí od *", od, "date") + pole("pvp-do", "Platí do *", "", "date") + pole("pvp-fa", "Číslo faktúry", "") + pole("pvp-pozn", "Poznámka", "") +
           '</div><div class="form-actions"><button type="submit" class="btn primary">Zapísať platbu a zapnúť odznak</button></div></form>'
@@ -1569,7 +1596,7 @@
       (!novy && p.stav === "aktivne" && p.pecat_token ? '<section class="sp-box pv-pecat-odkaz"><div><h3>Pečať na stiahnutie</h3><p class="sp-pozn">Pošli tento odkaz ' + (kanc ? "kancelárii" : "maklérovi") +
         ' – stiahne si pečať ako obrázok (PNG, SVG) na web, sociálne siete a vizitky. Funguje len počas platnosti pečate.</p><input id="pv-pecat-url" readonly value="https://realitnytypek.sk/nehnutelnosti/?pecat=' + esc(p.pecat_token) + '"></div>' +
         '<button type="button" class="btn primary" id="pv-pecat-kopiruj">Skopírovať odkaz</button></section>' : "") +
-      (!novy && !kanc && (p.stav === "schvalene" || p.stav === "aktivne") && p.pecat_token ? '<section class="sp-box pv-pecat-odkaz"><div><h3>Ukážka webu z overenia</h3><p class="sp-pozn">Web poskladaný z údajov tohto overenia (meno, fotka, kontakt, oblasť, prax, kancelária) s ukážkovými ponukami. Pošli odkaz maklérovi ako ponuku webu z Týpka – pečať k webu má o polovicu lacnejšie (' +
+      (!novy && !kanc && (p.stav === "schvalene" || p.stav === "aktivne") && p.pecat_token ? '<section class="sp-box pv-pecat-odkaz"><div><h3>Ukážka webu z overenia</h3><p class="sp-pozn">Náhľad webu poskladaný z údajov tohto overenia (meno, fotka, kontakt, oblasť, prax, kancelária) s ukážkovými ponukami. Je to len ukážka – po objednaní si maklér web vyskladá sám podľa seba. Pošli odkaz maklérovi ako ponuku webu z Týpka – pečať k webu má o polovicu lacnejšie (' +
         (p.cena != null ? eur(Math.round(p.cena * 50) / 100) + " ročne alebo " + eur(Math.round(p.cena * 50 / 12) / 100) + " mesačne" : "zľava 50 %") + ').</p><input id="pv-ukazka-url" readonly value="https://app.realitnytypek.sk/stranka.html?ukazka=' + esc(p.pecat_token) + '"></div>' +
         '<span class="pv-odkaz-tl"><a class="btn" id="pv-ukazka-otvor" target="_blank" rel="noopener" href="stranka.html?ukazka=' + esc(p.pecat_token) + '">Pozrieť</a><button type="button" class="btn primary" data-kopiruj="#pv-ukazka-url">Skopírovať odkaz</button></span></section>' : "") +
       (novy ? "" : '<div id="pv-podnety"></div>') +
@@ -1818,9 +1845,10 @@
   function pvPlatbyUdalosti(p) {
     var f = $("#pvp-form");
     if (f) {
+      zlavaNapoj("pvp-zlava", "#pvp-suma", "#pvp-pozn");
       if ($("#pvp-web-rok")) $("#pvp-web-rok").addEventListener("click", function () {
         var od = $("#pvp-od").value || dnes();
-        $("#pvp-do").value = plusDni(plusMes(od, 12), -1); $("#pvp-suma").value = Math.round(p.cena * 50) / 100; $("#pvp-pozn").value = "k webu z Týpka, zľava 50 %";
+        $("#pvp-do").value = plusDni(plusMes(od, 12), -1); $("#pvp-suma").value = Math.round(p.cena * 50) / 100; $("#pvp-pozn").value = "k webu z Týpka −50 %";
       });
       if ($("#pvp-web-mes")) $("#pvp-web-mes").addEventListener("click", function () {
         var od = $("#pvp-od").value || dnes();

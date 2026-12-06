@@ -4,7 +4,7 @@ insert into nastavenia (kluc, hodnota) values ('preverenia_portal', 'true') on c
 
 -- A) žiadosť z portálu (overenie formulára = výpočet ako v prehliadači)
 create function pg_temp.ov() returns jsonb language plpgsql as $$
-declare ts bigint := extract(epoch from now())::bigint; n int := (random() * 1000000)::int;
+declare ts bigint := extract(epoch from now())::bigint; n int := (random() * 2000000000)::int;
 begin
   loop
     n := n + 1;
@@ -87,7 +87,7 @@ end $$;
 
 -- 189: Ozvite sa mi, podnet, automatická odpoveď, odkaz na pečať
 create function pg_temp.ov2(a text, z text) returns jsonb language plpgsql as $$
-declare ts bigint := extract(epoch from now())::bigint; n int := (random() * 1000000)::int;
+declare ts bigint := extract(epoch from now())::bigint; n int := (random() * 2000000000)::int;
 begin
   loop n := n + 1; exit when left(encode(extensions.digest('typek1|' || a || '|' || z || '|' || ts || '|' || n, 'sha256'), 'hex'), 4) = '0000'; end loop;
   return jsonb_build_object('ts', ts::text, 'n', n::text);
@@ -147,6 +147,10 @@ end $$;
 update preverenia set stav = 'aktivne', dovod = null, web = 'https://cudzi-web.sk/', oblast = 'Levoča', udaje = udaje || '{"prax_od": 2016}' where id = 9201;
 do $$ declare t text := (select pecat_token from preverenia where id = 9201); j jsonb; begin
   assert (select x->>'web' from jsonb_array_elements(portal_makleri()->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222') is null, 'cudzí web z overenia je na karte';
+  -- 191: výnimka od hlavného správcu
+  update preverenia set udaje = udaje || '{"web_vynimka": true}' where id = 9201;
+  assert (select x->>'web' from jsonb_array_elements(portal_makleri()->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222') = 'https://cudzi-web.sk/', 'výnimka pre cudzí web';
+  update preverenia set udaje = udaje - 'web_vynimka' where id = 9201;
   j := web_ukazka(t);
   assert j->'web'->>'name' = 'Jana Nováková' and j->'web'->>'area' = 'Levoča' and (j->'web'->>'years')::int = extract(year from current_date)::int - 2016 and (j->>'ukazka')::boolean, 'ukážka webu: ' || coalesce(j::text, 'null');
   assert web_ukazka(repeat('c', 40)) is null and web_ukazka(null) is null, 'ukážka pre zlý kód';

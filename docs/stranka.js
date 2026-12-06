@@ -99,7 +99,7 @@
     document.getElementById("nahladPas").hidden = !d.nahlad;
     if (ukazka) {
       var up = document.getElementById("nahladPas");
-      up.innerHTML = '<b>Ukážka vášho webu</b> – pripravili sme ju z údajov z overenia. Šablónu, farby, texty aj fotky si zmeníte sami a ponuky sa doplnia z Týpka. ' +
+      up.innerHTML = '<b>Toto je len náhľad</b> – ukážka, ako môže váš web vyzerať, pripravená z údajov z overenia. Web si potom vyskladáte sami podľa seba: šablónu, farby, texty, fotky aj sekcie. ' +
         '<a href="https://realitnytypek.sk/osobny-web#pristup" style="display:inline-block;margin-left:6px;padding:4px 14px;border-radius:999px;background:#1E2A35;color:#F7F2E8;font-weight:700;text-decoration:none">Chcem tento web – 14 dní zadarmo</a>';
     }
     // náhľad na počítači s vypnutými animáciami: vysvetlenie a tlačidlo, ktorým si ich maklér zobrazí

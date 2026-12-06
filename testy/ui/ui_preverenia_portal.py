@@ -265,7 +265,7 @@ with sync_playwright() as p:
     w.goto(BASE + "stranka.html?ukazka=" + tok); w.wait_for_selector("footer", timeout=15000); w.wait_for_timeout(1500)
     tx=w.locator("body").inner_text()
     check("ukážka webu: meno, oblasť a roky z overenia", "Jana Nováková" in tx and "levoča a okolie" in tx.lower() and str(rok - 2012) in tx)
-    check("ukážka webu: pás s ponukou a pečať nad pätičkou", "Ukážka vášho webu" in w.locator("#nahladPas").inner_text() and "osobny-web#pristup" in w.locator("#nahladPas a").get_attribute("href") and w.locator("[data-pecat-pas]").count() == 1)
+    check("ukážka webu: pás s ponukou a pečať nad pätičkou", "len náhľad" in w.locator("#nahladPas").inner_text() and "vyskladáte sami" in w.locator("#nahladPas").inner_text() and "osobny-web#pristup" in w.locator("#nahladPas a").get_attribute("href") and w.locator("[data-pecat-pas]").count() == 1)
     w.screenshot(path=SH+"preverenia_web_ukazka.png")
     w.close()
     w=b.new_page(); w.route(lambda u: not u.startswith(BASE) and not u.startswith("data:"), lambda r: r.abort())

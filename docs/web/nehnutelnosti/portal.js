@@ -1552,7 +1552,7 @@
         '<div class="pc-tl"><button type="button" class="btn btn-zlate" data-pecat-stiahni="png|1200">Stiahnuť obrázok (PNG, veľký)</button>' +
           '<button type="button" class="btn btn-obrys" data-pecat-stiahni="png|400">PNG malý</button>' +
           '<button type="button" class="btn btn-obrys" data-pecat-stiahni="svg|1200">SVG pre tlač</button></div>' +
-        (d.ukazka ? '<div class="pc-web"><b>Váš web je pripravený</b><p>Z údajov z overenia sme vám poskladali ukážku osobného webu. Pečať na ňom svieti automaticky a k webu ju máte o polovicu lacnejšie.</p>' +
+        (d.ukazka ? '<div class="pc-web"><b>Pozrite si náhľad svojho webu</b><p>Z údajov z overenia sme vám poskladali ukážku, ako môže váš osobný web vyzerať. Je to len náhľad – web si vyskladáte sami podľa seba. Pečať na ňom svieti automaticky a k webu ju máte o polovicu lacnejšie.</p>' +
           '<a class="btn btn-ink" href="https://app.realitnytypek.sk/stranka.html?ukazka=' + esc(token) + '" target="_blank" rel="noopener">Pozrieť ukážku môjho webu</a></div>' : "") +
         '<p class="pc-pozn">Tip: pečať prepojte s odkazom <b>realitnytypek.sk/nehnutelnosti/overenie</b>, aby si klienti mohli overiť, čo znamená. Pečať sa smie používať len počas platnosti overenia.</p></div>';
       b.dataset.kanc = kanc ? "1" : ""; b.dataset.zena = d.zena ? "1" : "";
