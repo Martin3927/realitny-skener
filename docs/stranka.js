@@ -51,6 +51,12 @@
   // údaje pripravené serverom (stranka.php) ušetria jedno načítanie; náhľad sa vždy načíta s prihlásením
   var vlozene = document.getElementById("web-data"), nacitanie;
   try { nacitanie = vlozene && !nahlad ? Promise.resolve({ data: JSON.parse(vlozene.textContent) }) : null; } catch (e) { nacitanie = null; }
+  // pečať Overený maklér (ak ju maklér má): web na ňu nečaká, pás nad pätičkou sa doplní, keď príde odpoveď
+  sb.rpc("web_pecat", { p_adresa: adresa }).then(function (x) {
+    W.PECAT = x && !x.error ? x.data : null;
+    var f = document.querySelector("#site footer, footer");
+    if (W.PECAT && f && !document.querySelector("[data-pecat-pas]") && typeof pecatPas === "function") f.insertAdjacentHTML("beforebegin", pecatPas(W.PECAT));
+  }, function () {});
   (nacitanie || sb.rpc("verejny_web", { p_adresa: adresa, p_nahlad: nahlad })).then(function (r) {
     if (r.error) throw r.error;
     var d = r.data;

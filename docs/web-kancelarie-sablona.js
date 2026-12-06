@@ -844,7 +844,7 @@ function render() {
     (rev !== "off" ? " rev-" + rev + " rt-" + A.typ : "") + (hyb ? " si-" + A.sila + (A.pulz === "on" ? " pulz" : "") + (A.prog === "on" ? " prog" : "") + (nova && !malo ? " pgin" : "") : "") + " hv-" + (hyb ? A.hover : "off") + " bt-" + (hyb ? A.btn : "off") + " hm-" + (hyb ? A.hero : "off") +
     " kt-" + G.karty + " dv-" + G.dv + " vz-" + G.vzor + " nd-" + G.nad + " ho-" + S.hero.prekr;
   zrusMapy();
-  root.innerHTML = header() + "<main>" + stranky() + "</main>" + footer() + cookieBar();
+  root.innerHTML = header() + "<main>" + stranky() + "</main>" + (typeof pecatPas === "function" ? pecatPas(K.PECAT) : "") + footer() + cookieBar();
   var host = K.ovlHost || document.body, ov = host.querySelector(":scope > .tk-ovl");
   if (!ov) { ov = document.createElement("div"); ov.className = "tk-ovl"; host.appendChild(ov); }
   ov.innerHTML = ovlHtml();

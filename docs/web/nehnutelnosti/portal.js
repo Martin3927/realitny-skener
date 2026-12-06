@@ -1053,6 +1053,7 @@
     if (PV.nacitanie) return PV.nacitanie;
     PV.nacitanie = rpc("portal_preverenia").then(function (d) {
       PV.m = (d && d.makleri) || {}; PV.k = (d && d.kancelarie) || {};
+      Object.keys(PV.m).forEach(function (k) { PV.m[k]._k = "m:" + k; }); Object.keys(PV.k).forEach(function (k) { PV.k[k]._k = "k:" + k; });
       pvVypln(document); pvMiniStyl();
     }, function () { PV.nacitanie = null; });
     return PV.nacitanie;
@@ -1123,7 +1124,7 @@
     if (!x) return "";
     var v = Array.isArray(x.vyhody) ? x.vyhody : [], o = Array.isArray(x.overene) ? x.overene : [];
     var sl = Array.isArray(x.sluzby) ? x.sluzby : [], ka = x.kancelaria || null;
-    return '<div class="pv-roll" id="' + id + '"><div class="pv-roll-in"><div class="pv-panel">' + pvPecat(kanc, x.zena) +
+    return '<div class="pv-roll" id="' + id + '"' + (x._k ? ' data-pv-kluc="' + esc(x._k) + '"' : "") + '><div class="pv-roll-in"><div class="pv-panel">' + pvPecat(kanc, x.zena) +
       '<div class="pv-obsah"><b class="pv-nadpis">' + pvNazov(x, kanc) + "</b>" +
         '<p class="pv-text">' + esc(x.text || PV_TEXT[kanc ? "k" : x.zena ? "z" : "m"]) + "</p></div>" +
       (v.length ? '<ul class="pv-vyhody">' + v.map(function (a) {
@@ -1147,6 +1148,18 @@
       e.innerHTML = cast === "panel" ? pvPanel(x, kanc, id) : cast === "hlavne" ? (x ? pvHlavneHtml(x, 3, id) : "") : cast === "pecat" ? pvAvPecat(x, id) : pvOdznak(x, kanc, true, id);
     });
   }
+  // počítadlo záujmu o pečať: rozbalenie a klik na kontakt overeného (každé raz za návštevu stránky)
+  var PV_POSLANE = {};
+  function pvUdalost(kluc, typ) {
+    if (!kluc || PV_POSLANE[typ + kluc]) return;
+    PV_POSLANE[typ + kluc] = 1;
+    try { rpc("portal_pv_udalost", { p_kluc: kluc, p_typ: typ }).then(function () {}, function () {}); } catch (e) { /* nič */ }
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target.closest('[data-akcia="telefon"], a[href^="mailto:"], a[href^="tel:"], .mk-akcie a[target="_blank"]') : null; if (!t) return;
+    var karta = t.closest(".mk, .makler, .kn-hlava"); if (!karta) return;
+    var r = karta.querySelector(".pv-roll[data-pv-kluc]"); if (r) pvUdalost(r.getAttribute("data-pv-kluc"), "kontakt");
+  }, true);
   // klik na odznak: rozbaliť / zbaliť (bez novej stránky)
   document.addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest(".pv-odznak[aria-controls], [data-pv-otvor]") : null; if (!b) return;
@@ -1154,6 +1167,7 @@
     e.preventDefault();
     var otv = !p.classList.contains("otv");
     p.classList.toggle("otv", otv);
+    if (otv) pvUdalost(p.getAttribute("data-pv-kluc"), "rozbalenie");
     document.querySelectorAll('[aria-controls="' + id + '"]').forEach(function (x) { x.setAttribute("aria-expanded", otv ? "true" : "false"); });
   });
 
@@ -1338,6 +1352,61 @@
       return rpc("portal_ziadost", { p_typ: "makler", p_meno: ZM.v.meno, p_kontakt: ZM.v.kontakt, p_co: ZM.v.co || null,
         p_udaje: { okres: ZM.v.okres || null, prax: ZM.v.prax || null }, p_overenie: { ts: ov.ts, n: ov.n, med: med } });
     }).then(function () { ZM.posiela = false; ZM.hotovo = true; kresliFormularMakler(); }, function (e) { ZM.posiela = false; ZM.chyba = e.message; kresliFormularMakler(); });
+  }
+
+  // ================================================================ žiadosť o overenie (pečať)
+  var ZO = { posiela: false, chyba: "", hotovo: false, v: { druh: "makler" } };
+  function formularOverenie() {
+    if (ZO.hotovo) {
+      return '<div class="fz-hotovo"><h3>Žiadosť je u nás</h3><p>Ďakujeme. Ozveme sa vám a povieme, aké podklady budeme potrebovať. Overenie začína krátkym videohovorom.</p>' +
+        '<button type="button" class="btn btn-ink" data-akcia="zavriet">Zavrieť</button></div>';
+    }
+    var v = ZO.v, kanc = v.druh === "kancelaria";
+    return '<form class="fz" id="form-overenie" novalidate>' +
+      '<p class="fz-uvod">Vyplňte pár údajov. Ozveme sa vám a prejdeme spolu, čo budeme overovať.</p>' +
+      '<fieldset><legend>O overenie žiada</legend><div class="volby">' + [["makler", "Maklér / maklérka"], ["kancelaria", "Realitná kancelária"]].map(function (x) {
+        return '<button type="button" data-zo-druh="' + x[0] + '" aria-pressed="' + (v.druh === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div></fieldset>" +
+      "<label>" + (kanc ? "Názov kancelárie" : "Meno a priezvisko") + '<input class="vstup" name="nazov" autocomplete="' + (kanc ? "organization" : "name") + '" maxlength="160" required value="' + esc(v.nazov || "") + '"></label>' +
+      (kanc ? "" : '<label>Kancelária, pre ktorú pracujete (nepovinné)<input class="vstup" name="kancelaria" autocomplete="organization" maxlength="160" value="' + esc(v.kancelaria || "") + '"></label>') +
+      '<label>Telefón<input class="vstup" name="telefon" type="tel" autocomplete="tel" maxlength="60" value="' + esc(v.telefon || "") + '"></label>' +
+      '<label>E-mail<input class="vstup" name="email" type="email" autocomplete="email" maxlength="160" value="' + esc(v.email || "") + '"></label>' +
+      '<label>Kde pôsobíte (nepovinné)<input class="vstup" name="oblast" maxlength="300" placeholder="mestá alebo okresy" value="' + esc(v.oblast || "") + '"></label>' +
+      '<label>Web (nepovinné)<input class="vstup" name="webstranka" maxlength="300" placeholder="napr. vasweb.sk" value="' + esc(v.web || "") + '"></label>' +
+      '<label>Správa (nepovinné)<textarea class="vstup" name="sprava" rows="3" maxlength="1500">' + esc(v.sprava || "") + "</textarea></label>" +
+      '<input class="med" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      (ZO.chyba ? '<p class="chyba" role="alert">' + esc(ZO.chyba) + "</p>" : "") +
+      '<button class="btn btn-zlate" type="submit"' + (ZO.posiela ? " disabled" : "") + ">" + (ZO.posiela ? '<span class="toci" aria-hidden="true"></span>Odosielam…' : "Požiadať o overenie") + "</button>" +
+      '<p class="fz-pozn">Vaše údaje použijeme iba na vybavenie žiadosti o overenie. <a href="' + esc(ROOT) + 'ochrana-udajov.html" target="_blank" rel="noopener">Ochrana osobných údajov</a></p></form>';
+  }
+  function zoZFormu(f) {
+    if (!f) return;
+    ZO.v = { druh: ZO.v.druh, nazov: f.nazov.value.trim(), kancelaria: f.kancelaria ? f.kancelaria.value.trim() : "", telefon: f.telefon.value.trim(), email: f.email.value.trim(),
+             oblast: f.oblast.value.trim(), web: f.webstranka.value.trim(), sprava: f.sprava.value.trim() };
+  }
+  function kresliFormularOverenie(fokus) {
+    var t = $("#panel-telo-overenie"); if (!t) return;
+    t.innerHTML = formularOverenie();
+    var f = $("#form-overenie");
+    if (f) f.addEventListener("focusin", function () { overenie("portal-overenie", "overenie"); }, { once: true });
+    if (fokus) { var x = $('[name="' + fokus + '"]', t); if (x) x.focus(); }
+  }
+  function otvorZiadostOverenie() {
+    if (ZO.hotovo) ZO = { posiela: false, chyba: "", hotovo: false, v: { druh: "makler" } };
+    otvorPanel("Požiadať o overenie", "panel-telo-overenie");
+    kresliFormularOverenie();
+    setTimeout(function () { var x = $('#form-overenie [name="nazov"]'); if (x) x.focus(); }, 60);
+  }
+  function odosliOverenie(f) {
+    zoZFormu(f);
+    var med = f.web.value, v = ZO.v;
+    if (v.nazov.length < 2) { ZO.chyba = v.druh === "kancelaria" ? "Napíšte názov kancelárie." : "Napíšte meno a priezvisko."; kresliFormularOverenie("nazov"); return; }
+    if (!v.telefon && !v.email) { ZO.chyba = "Doplňte telefón alebo e-mail, aby sme sa vám mohli ozvať."; kresliFormularOverenie("telefon"); return; }
+    ZO.chyba = ""; ZO.posiela = true; kresliFormularOverenie();
+    overenie("portal-overenie", "overenie").then(function (ov) {
+      delete POW.overenie;
+      return rpc("portal_ziadost_overenie", { p_druh: v.druh, p_nazov: v.nazov, p_telefon: v.telefon || null, p_email: v.email || null,
+        p_udaje: { kancelaria: v.kancelaria || null, web: v.web || null, oblast: v.oblast || null, sprava: v.sprava || null }, p_overenie: { ts: ov.ts, n: ov.n, med: med } });
+    }).then(function () { ZO.posiela = false; ZO.hotovo = true; kresliFormularOverenie(); }, function (e) { ZO.posiela = false; ZO.chyba = e.message; kresliFormularOverenie(); });
   }
 
   // ================================================================ spoločné: bočný panel s formulárom
@@ -2088,7 +2157,7 @@
       '<section class="ov-pozn"><h3>Pečať je náš záväzok</h3><p>Za každou pečaťou stojí overenie, ktoré sme spravili my. Na kvalitu overených maklérov dohliadame aj po udelení pečate – a ak by sa vám niečo nepáčilo, ' +
         'napíšte nám na <a href="mailto:info@realitnytypek.sk?subject=Podnet%20k%20overen%C3%A9mu%20makl%C3%A9rovi">info@realitnytypek.sk</a>. Každý podnet osobne preveríme.</p></section>' +
       '<section class="ov-cta"><div><h2>Si maklér alebo realitná kancelária?</h2><p>Požiadaj o overenie. Ak spĺňaš podmienky, pečať ukáže klientom, že sa na teba môžu stopercentne spoľahnúť.</p></div>' +
-        '<a class="btn btn-zlate" href="mailto:info@realitnytypek.sk?subject=%C5%BDiados%C5%A5%20o%20overenie%20(Overen%C3%BD%20makl%C3%A9r)">Požiadať o overenie</a></section>' +
+        '<button type="button" class="btn btn-zlate" data-akcia="ziadost-overenie">Požiadať o overenie</button></section>' +
       "</div></div>";
     odkryvaj(el);
     var skok = el.querySelector("[data-ov-skok]");
@@ -2252,6 +2321,7 @@
       $$(b.dataset.pdDruh ? "[data-pd-druh]" : "[data-pd-kedy]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.pdDruh ? x.dataset.pdDruh === PD.v.druh : x.dataset.pdKedy === PD.v.kedy)); });
       return;
     }
+    if (b.dataset.zoDruh) { zoZFormu($("#form-overenie")); ZO.v.druh = b.dataset.zoDruh; ZO.chyba = ""; kresliFormularOverenie(); return; }
     if (b.dataset.prax) { ZM.v.prax = ZM.v.prax === b.dataset.prax ? "" : b.dataset.prax; $$("[data-prax]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.prax === ZM.v.prax)); }); return; }
     if (b.dataset.obl) { e.preventDefault(); prepniObl(Number(b.dataset.obl), b.classList.contains("srdce") ? b : null); return; }
     if (b.dataset.listuj) { var pas = $("[data-pas]", b.closest(".karta-foto")); if (pas) pas.scrollBy({ left: Number(b.dataset.listuj) * pas.clientWidth, behavior: MALO_POHYBU ? "auto" : "smooth" }); return; }
@@ -2328,6 +2398,7 @@
     if (ak === "filtre") { otvorFiltre(); return; }
     if (ak === "vm-cela") { prepniCeluMapu(); return; }
     if (ak === "chcem-makler") { otvorChcemMakler(); return; }
+    if (ak === "ziadost-overenie") { otvorZiadostOverenie(); return; }
     if (ak === "chcem-predat") { otvorPredaj(); return; }
     if (ak === "strazca") { otvorStrazcu(); return; }
     if (ak === "sledovat-cenu" && P) { otvorStrazcu({ id: P.id, nazov: nazov(P) + (P.obec ? ", " + P.obec : "") + " · " + cenaText(P) }); return; }
@@ -2387,6 +2458,7 @@
     }
     if (e.target.id === "form-zaujem") { e.preventDefault(); if (!Z.posiela) odosliFormular(e.target); }
     if (e.target.id === "form-makler") { e.preventDefault(); if (!ZM.posiela) odosliMakler(e.target); }
+    if (e.target.id === "form-overenie") { e.preventDefault(); if (!ZO.posiela) odosliOverenie(e.target); }
     if (e.target.id === "form-strazca") { e.preventDefault(); if (!SZ.posiela) odosliStrazcu(e.target); }
     if (e.target.id === "form-odhad") { e.preventDefault(); if (!OD.posiela) odosliOdhad(e.target); }
     if (e.target.id === "form-predaj") { e.preventDefault(); if (!PD.posiela) odosliPredaj(e.target); }

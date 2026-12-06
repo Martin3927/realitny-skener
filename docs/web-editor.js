@@ -317,7 +317,7 @@ function renderPanel() {
     upl("Fotka makléra", "photo", { round: 1, max: 900 }) + upl("Druhá fotka makléra", "photo2", { max: 1400 }) + '<p class="note">Druhá fotka sa ukáže v sekcii O mne a pri kontakte. Hodí sa fotka pri práci, s klientom alebo pred nehnuteľnosťou. Bez nej sa použije hlavná fotka.</p>' + fld("Meno a priezvisko", "name") + fld("Kde pôsobí", "area") + fld("Kancelária", "office") + '<p class="note">Kým nenahráš svoju fotku, ukážka ukazuje ilustračnú fotku od AI. Na zverejnenom webe sa bez fotky zobrazia iniciály.</p>';
   while (s.stats.length < 2) s.stats.push({ n: "", t: "" });
   $("fCisla").innerHTML = '<p class="note" style="margin-top:0">Ku každému číslu si napíš vlastný popis, napríklad <b>300+</b> a <b>dozorovaných predajov</b>. Ukážu sa vo výraznom páse hneď pod úvodom a pekne sa napočítajú. Prázdne riadky sa nezobrazia.</p>' +
-    '<div class="cis-r"><span>1</span>' + fld("Číslo", "years", { half: 1, ph: "napr. 16+" }) + fld("Popis", "yearsTx", { half: 1, ph: "rokov v realitách" }) + "</div>" +
+    '<div class="cis-r"><span>1</span>' + fld("Číslo (každý rok samo pribudne)", "years", { half: 1, ph: "napr. 16+" }) + fld("Popis", "yearsTx", { half: 1, ph: "rokov v realitách" }) + "</div>" +
     '<div class="cis-r"><span>2</span>' + fld("Číslo", "sold", { half: 1, ph: "napr. 250+" }) + fld("Popis", "soldTx", { half: 1, ph: "predaných nehnuteľností" }) + "</div>" +
     '<div class="cis-r"><span>3</span>' + fld("Číslo", "stats.0.n", { half: 1, ph: "napr. 300+" }) + fld("Popis", "stats.0.t", { half: 1, ph: "napr. dozorovaných predajov" }) + "</div>" +
     '<div class="cis-r"><span>4</span>' + fld("Číslo", "stats.1.n", { half: 1, ph: "napr. 20+" }) + fld("Popis", "stats.1.t", { half: 1, ph: "napr. výkupov" }) + "</div>";
@@ -682,6 +682,7 @@ $("addCustom").addEventListener("click", function () { var k = "c" + Date.now().
 $("panel").addEventListener("input", function (e) {
   if (e.target.dataset.dim !== undefined) { var dv = +e.target.value; S().heroDim = dv; if (W.root) W.root.style.setProperty("--hdim", dv); $("dimOut").textContent = dv ? dv + " %" : "bez stmavenia"; save(); return; }
   var t = e.target, p = t.dataset.bind; if (!p) return; var v = t.value; if ("num" in t.dataset) v = parseFloat(String(v).replace(",", ".")) || 0; setDeep(p, v);
+  if (p === "years") S().yearsAt = String(v).trim() ? String(new Date().getFullYear()) : "";
   if (p === "gdpr.gaId" || p === "gdpr.fbId") { var bl = t.closest(".mer-blok"), st = bl && bl.querySelector(".mer-stav"), TRK = T.trk(), ok = p === "gdpr.gaId" ? !!TRK.ga : !!TRK.fb, vypl = !!String(v || "").trim(); if (st) { st.className = "mer-stav" + (ok ? " ok" : vypl ? " zle" : ""); st.textContent = ok ? "Napojené" : vypl ? "Zlý tvar ID" : "Nenapojené"; } }
   if (p === "n") $("nOut").textContent = v;
   if (p === "heroBtn") { all(); return; }

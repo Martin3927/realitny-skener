@@ -74,6 +74,12 @@
 
   var vlozene = document.getElementById("web-data"), nacitanie;
   try { nacitanie = vlozene && !nahlad ? Promise.resolve({ data: JSON.parse(vlozene.textContent) }) : null; } catch (e) { nacitanie = null; }
+  // pečať Overená kancelária: web na ňu nečaká, pás nad pätičkou sa doplní, keď príde odpoveď
+  sb.rpc("web_pecat", { p_adresa: adresa }).then(function (x) {
+    K.PECAT = x && !x.error ? x.data : null;
+    var f = document.querySelector("footer.foot");
+    if (K.PECAT && f && !document.querySelector("[data-pecat-pas]") && typeof pecatPas === "function") f.insertAdjacentHTML("beforebegin", pecatPas(K.PECAT));
+  }, function () {});
   (nacitanie || sb.rpc("verejny_web", { p_adresa: adresa, p_nahlad: nahlad })).then(function (r) {
     if (r.error) throw r.error;
     var d = r.data;

@@ -1381,7 +1381,17 @@
       ((x.sluzby || []).length ? '<p class="pv-nahlad-sl"><b>' + (kanc ? "Čo pre vás kancelária zabezpečí:" : "Čo pre vás zabezpečí:") + "</b> " + x.sluzby.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</p>" : "") +
       (x.kancelaria ? '<p class="sp-pozn"><b>' + (x.kancelaria.bez ? "Bez kamennej kancelárie" : "Kancelária:") + "</b> " + (x.kancelaria.bez ? (kanc ? "prídu za vami" : "príde za vami") : esc(x.kancelaria.adresa)) + "</p>" : "") +
       (o.length ? '<p class="sp-pozn"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +
-      '<p class="sp-pozn">' + esc(kde) + " Náhľad je podľa uložených údajov.</p>";
+      '<p class="sp-pozn">' + esc(kde) + " Náhľad je podľa uložených údajov.</p>" + '<p class="sp-pozn" id="pv-zaujem"></p>';
+    pvZaujem(p);
+  }
+  // záujem o pečať na portáli: rozbalenia a kliky na kontakt
+  async function pvZaujem(p) {
+    var r = await sb.from("preverenia_statistika").select("den,rozbalenia,kontakty").eq("preverenie_id", p.id);
+    var el = $("#pv-zaujem"); if (!el || r.error) return;
+    var od = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), s30 = [0, 0], sv = [0, 0];
+    (r.data || []).forEach(function (x) { sv[0] += x.rozbalenia; sv[1] += x.kontakty; if (x.den >= od) { s30[0] += x.rozbalenia; s30[1] += x.kontakty; } });
+    el.innerHTML = "<b>Záujem na portáli:</b> za posledných 30 dní " + s30[0] + "× rozbalená pečať, " + s30[1] + "× klik na kontakt" +
+      (sv[0] + sv[1] > s30[0] + s30[1] ? " · spolu " + sv[0] + "× a " + sv[1] + "×" : "") + ".";
   }
   async function pvVTypku(p) {
     var el = $("#pv-vtypku"); if (!el || !(p.kancelaria_id || p.makler_id)) return;

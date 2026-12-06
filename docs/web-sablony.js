@@ -50,7 +50,7 @@ var DEF = { tpl: "susedska", color: "zlata", cc: "#1D6F8F", b2: "", hcol: "text"
   btn: "pill", btnFill: "fill", ph: "plain", anim: true, heroMedia: "foto", heroImg: "", heroVideo: "", heroAiImg: "", heroAiVid: "", heroPos: "", heroFoc: "", heroDim: "", bub: "polo",
   order: ["ponuky", "strazca", "omne", "preco", "tim", "postup", "sluzby", "vykup", "cennik", "predane", "hladam", "lokality", "video", "recenzie", "obhliadka", "ocenenie", "callback", "stiahnut", "faq", "dotaznik", "fotka", "hypoteka", "clanok", "kontakt"],
   on: { ponuky: true, hladam: false, vykup: false, cennik: false, preco: false, tim: false, predane: true, strazca: true, omne: true, postup: true, sluzby: true, lokality: false, video: false, recenzie: true, obhliadka: true, ocenenie: true, callback: true, stiahnut: false, faq: true, dotaznik: false, fotka: false, hypoteka: false, clanok: false, kontakt: true },
-  n: 6, name: "", area: "Spišská Nová Ves a Levoča", office: "", phone: "", email: "", wa: "", photo: "", photo2: "", logo: "", years: "", sold: "", yearsTx: "", soldTx: "",
+  n: 6, name: "", area: "Spišská Nová Ves a Levoča", office: "", phone: "", email: "", wa: "", photo: "", photo2: "", logo: "", years: "", yearsAt: "", sold: "", yearsTx: "", soldTx: "",
   soc: { fb: "", ig: "", li: "", x: "", tt: "", yt: "" },
   stats: [], addr: "", hours: "", kava: true, online: false, mbar: true,
   hl: { max: 6, prenajom: true },
@@ -374,9 +374,25 @@ function errMsg(f) { return W.ERR[f] ? '<p class="err" role="alert">' + esc(W.ER
 function rec() { return W.CTX.recenzie && W.CTX.recenzie.pocet ? W.CTX.recenzie : null; }
 function avg() { var r = rec(); return r ? String(r.priemer).replace(".", ",") : ""; }
 function cislo(v) { v = String(v).trim(); var m = v.match(/^(\d{1,6})(\D{0,6})$/); return m ? '<b class="num" data-count="' + m[1] + '" data-suf="' + esc(m[2]) + '">' + esc(v) + "</b>" : '<b class="num">' + esc(v) + "</b>"; }
+// roky v realitách samy pribúdajú: číslo zadané v roku yearsAt sa každý ďalší rok zvýši o 1 (prípona, napr. „+“, ostáva)
+function rokyTeraz(s) {
+  var v = String(s.years == null ? "" : s.years).trim(), m = v.match(/^(\d{1,2})(\D{0,6})$/), od = parseInt(s.yearsAt, 10), teraz = new Date().getFullYear();
+  if (!m || !(od >= 2000 && od <= teraz)) return v;
+  return Math.min(99, parseInt(m[1], 10) + (teraz - od)) + m[2];
+}
+// pečať Overený maklér / Overená kancelária z Týpkových nehnuteľností (pás nad pätičkou); p = { druh, zena } alebo null
+function pecatPas(p) {
+  if (!p) return "";
+  var kanc = p.druh === "kancelaria", n = kanc ? "Overená kancelária" : p.zena ? "Overená maklérka" : "Overený maklér";
+  return '<section data-pecat-pas aria-label="' + n + '" style="padding:22px 16px;background:#1E2A35;color:#F2E4C6;text-align:center">' +
+    '<a href="https://realitnytypek.sk/nehnutelnosti/overenie" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:14px;color:inherit;text-decoration:none;text-align:left">' +
+    '<svg width="56" height="56" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="#DB9522" stroke-width=".5"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#DB9522" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+    '<span><b style="display:block;font-size:18px;line-height:1.25;color:#fff">' + n + '</b>' +
+    '<span style="font-size:14px;line-height:1.4;opacity:.9">' + (kanc || p.zena ? "Prešla" : "Prešiel") + ' overením Realitného týpka. <u>Čo to znamená</u> →</span></span></a></section>';
+}
 function facts(cls, bezRokov) {
   var s = W.S, f = [];
-  if (String(s.years).trim() && !bezRokov) f.push("<div>" + cislo(s.years) + "<span>" + esc(String(s.yearsTx || "").trim() || "rokov v realitách") + "</span></div>");
+  if (String(s.years).trim() && !bezRokov) f.push("<div>" + cislo(rokyTeraz(s)) + "<span>" + esc(String(s.yearsTx || "").trim() || "rokov v realitách") + "</span></div>");
   if (String(s.sold).trim()) f.push("<div>" + cislo(s.sold) + "<span>" + esc(String(s.soldTx || "").trim() || "predaných nehnuteľností") + "</span></div>");
   (s.stats || []).forEach(function (x) { if (String(x.n || "").trim() && String(x.t || "").trim()) f.push("<div>" + cislo(x.n) + "<span>" + esc(x.t) + "</span></div>"); });
   var a = avg(); if (f.length < 2 && a) f.push('<div><b class="num">' + a + "</b><span>priemer z " + rec().pocet + (rec().pocet === 1 ? " recenzie" : " recenzií") + "</span></div>");
@@ -861,6 +877,7 @@ function render() {
   if (W.PAGE.v === "home") W.SEKCIE = vykreslene;
   out = phFhd() + nav() + out;
   var aiVizual = out.indexOf(AI_BASE) >= 0;
+  if (W.PAGE.v !== "gdpr") out += pecatPas(W.PECAT);
   out += '<footer><div class="w"><span style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px">' + (s.logo ? '<img class="logoimg" src="' + esc(s.logo) + '" alt="">' : "") + "© " + new Date().getFullYear() + " " + esc(s.name) + (s.office ? " · " + esc(s.office) : "") +
     ' · <button type="button" class="flink" data-gdpr>Ochrana osobných údajov</button>' + (s.gdpr.bar || trk().any ? ' · <button type="button" class="flink" data-ckopen>Nastavenie cookies</button>' : "") + "</span>" + socRow() + fFirma() + (aiVizual ? '<p class="ai-pozn">' + AI_NOTE + "</p>" : "") + "</div></footer>";
   var TR = trk(), ckOn = (s.gdpr.bar || TR.any) && W.CK.bar;
