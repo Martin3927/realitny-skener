@@ -38,7 +38,7 @@ begin
   assert t not like '%Poistenie%', 'poistenie „netýka sa“ je na portáli';
   assert exists (select 1 from jsonb_array_elements(j->'vyhody') x where x->>'t' like 'Plní povinnosti%' and x->>'d' = 'registrácia v goAML a školenie AML'), 'zlý AML';
   assert j->>'text' = 'Jana je najlepšia na byty v Spišskej.', 'vlastný text odporúčania: ' || coalesce(j->>'text', 'null');
-  assert j->'overene' ? 'totožnosť' and not (j->'overene' ? 'uzavreté obchody') and not (j->'overene' ? 'poistenie'), 'zlý zoznam overených bodov';
+  assert j->'overene' ? 'osobný videohovor' and not (j->'overene' ? 'totožnosť') and not (j->'overene' ? 'uzavreté obchody') and not (j->'overene' ? 'poistenie'), 'zlý zoznam overených bodov';
   assert (j->>'do')::date = current_date + 364, 'zlá platnosť';
   -- kancelária: 1 rok na trhu, bez RSc. (to je len pre makléra), predvolený text
   t := (select string_agg(x->>'t', ' | ') from jsonb_array_elements(k->'vyhody') x);

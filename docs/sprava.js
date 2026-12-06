@@ -1015,16 +1015,14 @@
   var PV_CENA = { kancelaria: 149, makler: 79, makler_pod: 49 };
   // kontrolný zoznam: [kľúč, názov, povinné, pre koho (k = kancelária, m = maklér), ako overiť, maklér ho môže prevziať z kancelárie]
   var PV_KONTROLY = [
-    ["totoznost", "Totožnosť", true, "km", "občiansky preukaz a krátky videohovor (pri kancelárii konateľ)"],
+    ["totoznost", "Osobný videohovor", true, "km", "krátky videohovor s maklérom (pri kancelárii s konateľom) – bez dokladu totožnosti"],
     ["opravnenie", "Oprávnenie na realitnú činnosť", true, "km", "živnostenský alebo obchodný register; maklér aj cez kanceláriu, pre ktorú pracuje", true],
     ["kancelaria", "Potvrdenie od kancelárie", true, "m", "majiteľ kancelárie potvrdí, že pre ňu maklér pracuje (stačí e-mail); pri samostatnom maklérovi netýka sa"],
     ["goaml", "Registrácia v goAML", true, "km", "potvrdenie o registrácii kancelárie", true],
-    ["poistenie", "Poistenie zodpovednosti za škodu", true, "km", "platná poistná zmluva; maklérovi stačí poistenie kancelárie", true],
     ["prax", "Prax v obore", true, "km", "aspoň 2 roky (návrh); pri kancelárii na trhu"],
     ["obchody", "Uzavreté obchody", true, "km", "aspoň 5 za posledných 12 mesiacov (návrh), zmluvy so začiernenými údajmi klientov"],
     ["aml_skolenie", "AML školenie", true, "m", "certifikát nie starší ako 12 mesiacov"],
     ["recenzie", "Recenzie Google", true, "km", "priemer aspoň 4,5 z aspoň 10 recenzií (návrh), bez nafúknutých"],
-    ["referencie", "Referencie klientov", true, "km", "2 – 3 klienti, ktorým zavoláš"],
     ["zalohy", "Zálohy kupujúcich", true, "km", "úschova u notára, v banke alebo na vyhradenom účte – nie v hotovosti do ruky", true],
     ["zmluvy", "Písomná zmluva a provízia", true, "km", "vzor zmluvy o sprostredkovaní s jasnou províziou", true],
     ["inzeraty", "Pravdivé inzeráty", true, "km", "skener: žiadne vymyslené ceny, neinzeruje ako súkromná osoba"],
@@ -1043,8 +1041,6 @@
       ["opravnenie_druh", "Oprávnenie", "vyber", "km", [["", "–"], ["zivnost", "vlastná živnosť"], ["sro", "obchodná spoločnosť (ORSR)"], ["kancelaria", "cez kanceláriu, pre ktorú pracuje"]]],
       ["opravnenie", "Číslo v živnostenskom / obchodnom registri alebo odkaz", "text", "km"],
       ["goaml", "Registrácia v goAML", "datum", "km"],
-      ["poistovna", "Poistenie zodpovednosti – poisťovňa", "text", "km"],
-      ["poistenie_do", "Poistenie platí do", "datum", "km"],
       ["aml_skolenie", "Posledné AML školenie", "datum", "km"],
     ]],
     ["Školenia a členstvá", [
@@ -1061,9 +1057,6 @@
       ["fb_odkaz", "Facebook recenzie – odkaz", "url", "km"],
       ["fb_hodnotenie", "Facebook – priemer (1 – 5)", "hodnotenie", "km"],
       ["fb_pocet", "Facebook – počet recenzií", "cislo", "km"],
-    ]],
-    ["Referencie", [
-      ["referencie", "Referencie – meno, telefón a čo klient povedal (jeden na riadok)", "dlhy", "km"],
     ]],
     ["Služby a kancelária", [
       ["sluzby", "Čo zabezpečí", "zoznam", "km"],
@@ -1243,13 +1236,11 @@
       return { ok: Number(u.google_hodnotenie) >= 4.5 && Number(u.google_pocet || 0) >= 10, t: "Google " + String(u.google_hodnotenie).replace(".", ",") + " z " + (u.google_pocet || 0) + " recenzií" };
     }
     if (kluc === "aml_skolenie" && u.aml_skolenie) { n = rozdielDni(u.aml_skolenie); return { ok: n >= -365, t: "školenie " + dat(u.aml_skolenie) }; }
-    if (kluc === "poistenie" && u.poistenie_do) { return { ok: rozdielDni(u.poistenie_do) >= 0, t: (u.poistovna ? u.poistovna + ", " : "") + "platí do " + dat(u.poistenie_do) }; }
     if (kluc === "goaml" && u.goaml) return { ok: true, t: "registrácia " + dat(u.goaml) };
     if (kluc === "opravnenie" && (u.opravnenie || u.opravnenie_druh)) return { ok: true, t: [{ zivnost: "vlastná živnosť", sro: "ORSR", kancelaria: "cez kanceláriu" }[u.opravnenie_druh], u.opravnenie].filter(Boolean).join(" · ") };
     if (kluc === "skolenia" && (u.rsc || u.skolenia)) return { ok: true, t: [u.rsc ? "RSc." : "", u.skolenia ? String(u.skolenia).split("\n").filter(Boolean).length + " školení" : ""].filter(Boolean).join(", ") };
     if (kluc === "clenstvo" && (u.narks || u.rusr)) return { ok: true, t: [u.narks ? "NARKS" : "", u.rusr ? "Realitná únia SR" : ""].filter(Boolean).join(", ") };
     if (kluc === "facebook" && u.fb_hodnotenie) return { ok: Number(u.fb_hodnotenie) >= 4.5, t: "Facebook " + String(u.fb_hodnotenie).replace(".", ",") + " z " + (u.fb_pocet || 0) };
-    if (kluc === "referencie" && u.referencie) { n = String(u.referencie).split("\n").filter(function (x) { return x.trim(); }).length; return { ok: n >= 2, t: n + " " + (n === 1 ? "referencia" : n < 5 ? "referencie" : "referencií") }; }
     return null;
   }
   function pvPole(f, druh, u) {
@@ -1371,7 +1362,7 @@
     el.innerHTML = "<h3>Čo uvidia kupujúci po kliknutí na odznak</h3>" +
       '<div class="pv-nahlad-hl">' + pvPecat(kanc) + "<div><b>" + (kanc ? "Overená kancelária" : "Overený maklér") + "</b><p>" + esc(x.text || PV_TEXT[p.druh]) + "</p></div></div>" +
       (v.length ? '<ul class="pv-nahlad-v">' + v.map(function (a) { return "<li><b>" + esc(a.t) + "</b>" + (a.d ? "<small>" + esc(a.d) + "</small>" : "") + "</li>"; }).join("") + "</ul>"
-        : '<p class="sp-nic">Zatiaľ žiadne výhody – ukážu sa pri bodoch, ktoré označíš ako splnené (RSc. pri školeniach, prax, obchody, recenzie, členstvo, zálohy, poistenie, goAML, skúšobný dopyt).</p>') +
+        : '<p class="sp-nic">Zatiaľ žiadne výhody – ukážu sa pri bodoch, ktoré označíš ako splnené (RSc. pri školeniach, prax, obchody, recenzie, členstvo, zálohy, goAML, skúšobný dopyt).</p>') +
       ((x.sluzby || []).length ? '<p class="pv-nahlad-sl"><b>' + (kanc ? "Čo pre vás kancelária zabezpečí:" : "Čo pre vás zabezpečí:") + "</b> " + x.sluzby.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</p>" : "") +
       (x.kancelaria ? '<p class="sp-pozn"><b>' + (x.kancelaria.bez ? "Bez kamennej kancelárie" : "Kancelária:") + "</b> " + (x.kancelaria.bez ? (kanc ? "prídu za vami" : "príde za vami") : esc(x.kancelaria.adresa)) + "</p>" : "") +
       (o.length ? '<p class="sp-pozn"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +

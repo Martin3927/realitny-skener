@@ -1969,19 +1969,19 @@
   // ================================================================ STRÁNKA OVERENIA (/nehnutelnosti/overenie)
   // ako prebieha overenie makléra a kancelárie, čo overujeme, prečo sa pečať nedá kúpiť + zoznam overených
   var OV_KROKY = [
-    ["Žiadosť", "Maklér alebo kancelária požiada o overenie a pošle podklady: doklady, oprávnenie, zmluvy so začiernenými údajmi klientov a kontakty na referencie."],
+    ["Žiadosť", "Maklér alebo kancelária požiada o overenie a pošle podklady: oprávnenie na realitnú činnosť a zmluvy so začiernenými údajmi klientov."],
     ["Kontrola v Týpkovi", "Overíme registre (živnostenský a obchodný register, goAML), recenzie a inzeráty. Realitný skener ukáže, či maklér neinzeruje ako súkromná osoba alebo s vymyslenými cenami."],
-    ["Osobné overenie", "Videohovor s dokladom totožnosti, telefonáty klientom, s ktorými maklér predával alebo kupoval, a skúšobný dopyt – zisťujeme, ako rýchlo a ako odpovie."],
+    ["Osobné overenie", "Osobný videohovor s maklérom a skúšobný dopyt – zisťujeme, ako rýchlo a ako ochotne odpovie, keď mu napíšete."],
     ["Rozhodnutie", "Ak niečo chýba, maklér to musí doplniť. Kto nesplní povinné body, toho zamietneme."],
     ["Pečať na 12 mesiacov", "Kto prejde všetkými povinnými bodmi, dostane pečať na rok. Ukáže sa pri jeho mene a ponukách – po kliknutí na ňu vidíte, čo sme overili a dokedy platí."],
     ["Sledujeme ďalej", "Pečať odoberieme pri nepravdivých údajoch, opakovaných sťažnostiach alebo inzerovaní ako súkromná osoba. Po roku overujeme znova."],
   ];
   var OV_OBLASTI = [
-    ["Totožnosť a oprávnenie", ["totožnosť – doklad a videohovor", "oprávnenie na realitnú činnosť v živnostenskom alebo obchodnom registri", "potvrdenie od kancelárie, pre ktorú maklér pracuje"]],
+    ["Kto je váš maklér", ["osobný videohovor s maklérom", "oprávnenie na realitnú činnosť v živnostenskom alebo obchodnom registri", "potvrdenie od kancelárie, pre ktorú maklér pracuje"]],
     ["Prax a výsledky", ["aspoň 2 roky v realitách", "aspoň 5 uzavretých obchodov za posledný rok – podľa zmlúv", "školenia (napríklad titul RSc.) a členstvo v asociáciách"]],
-    ["Bezpečnosť vašich peňazí", ["zálohy len cez úschovu u notára, v banke alebo na vyhradenom účte", "písomná zmluva s jasnou províziou", "poistenie zodpovednosti za škodu"]],
+    ["Bezpečnosť vašich peňazí", ["zálohy len cez úschovu u notára, v banke alebo na vyhradenom účte", "písomná zmluva s jasnou províziou"]],
     ["Zákonné povinnosti", ["registrácia v goAML", "školenie AML za posledný rok"]],
-    ["Spokojnosť klientov", ["hodnotenie na Googli aspoň 4,5 z najmenej 10 recenzií, bez nafúknutých", "telefonát 2 – 3 klientom", "skúšobný dopyt – odpoveď do 24 hodín", "pravdivé inzeráty"]],
+    ["Spokojnosť klientov", ["hodnotenie na Googli aspoň 4,5 z najmenej 10 recenzií, bez nafúknutých", "skúšobný dopyt – odpoveď do 24 hodín", "pravdivé inzeráty"]],
   ];
   function ukazOverenie() {
     if (!S.detail) { S.zoznamY = window.scrollY; S.zoznamUrl = $("#zoznam").hidden ? S.zoznamUrl : adresaZoznamu(); }
@@ -2000,14 +2000,14 @@
         '<div class="ov-uvod"><span class="ov-stitok">Pečať Realitného týpka</span>' +
           "<h1>Pečať Overený maklér nedostane hocikto</h1>" +
           '<p class="ov-lead">Dostane ju len maklér alebo realitná kancelária, ktorí prejdú naším dôkladným overením. Keď si vyberiete niekoho s touto pečaťou, máte istotu, že ste v dobrých rukách.</p>' +
-          '<div class="ov-cipy"><span>' + PV_FAJKA + "14 povinných bodov</span><span>" + PV_FAJKA + "osobný videohovor</span><span>" + PV_FAJKA + "telefonáty klientom</span><span>" + PV_FAJKA + "overenie každý rok</span></div>" +
+          '<div class="ov-cipy"><span>' + PV_FAJKA + "12 povinných bodov</span><span>" + PV_FAJKA + "osobný videohovor</span><span>" + PV_FAJKA + "skúšobný dopyt</span><span>" + PV_FAJKA + "overenie každý rok</span></div>" +
           '<a class="btn btn-zlate" href="#ov-zoznam" data-ov-skok>Pozrieť overených maklérov' + IC.sipka + "</a></div>" +
       "</section>" +
       '<section class="ov-slub" aria-labelledby="ov-slub-h"><span class="ov-uvodzovky" aria-hidden="true">“</span>' +
         '<p id="ov-slub-h">Ak budete využívať služby overenej kancelárie alebo overeného makléra, môžete si byť istí, že urobia všetko pre to, aby všetko prebehlo podľa vašich predstáv – a aby ste boli <em>naozaj spokojní</em>.</p>' +
         '<span class="ov-podpis">' + PV_IKONA + "Realitný týpek</span></section>" +
       '<div class="ov-preco">' + [
-        ["Viete, s kým máte do činenia", "Overili sme totožnosť, oprávnenie na realitnú činnosť aj kanceláriu, pre ktorú maklér pracuje. Zavolali sme jeho klientom."],
+        ["Viete, s kým máte do činenia", "Overili sme oprávnenie na realitnú činnosť aj kanceláriu, pre ktorú maklér pracuje, a s maklérom sme sa osobne spojili cez videohovor."],
         ["Vaše peniaze sú v bezpečí", "Zálohy len cez úschovu u notára, v banke alebo na vyhradenom účte. Písomná zmluva s jasnou províziou, bez prekvapení."],
         ["Skúsenosti, ktoré sa dajú overiť", "Roky praxe, uzavreté obchody podľa zmlúv, výborné hodnotenia klientov a rýchla odpoveď na každý dopyt."],
       ].map(function (x, i) { return '<article class="ov-preco-k" data-rv style="--rd:' + i * 80 + 'ms">' + PV_IKONA + "<h3>" + esc(x[0]) + "</h3><p>" + esc(x[1]) + "</p></article>"; }).join("") + "</div>" +
