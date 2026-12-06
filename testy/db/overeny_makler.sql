@@ -57,6 +57,14 @@ do $$ begin
   perform _preverenie_verejne(p) from preverenia p;
   assert false, 'anonym volá _preverenie_verejne';
 exception when insufficient_privilege then null; end $$;
+-- 183: overený maklér je medzi maklérmi portálu aj bez ponúk a bez webu, neoverený nie
+do $$ declare z jsonb := portal_makleri(); begin
+  assert exists (select 1 from jsonb_array_elements(z->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222' and (x->>'ponuk')::int = 0),
+    'overená Jana bez ponúk nie je medzi maklérmi portálu: ' || (z->'makleri')::text;
+  assert exists (select 1 from jsonb_array_elements(z->'makleri') x where x->>'id' = '33333333-3333-3333-3333-333333333333'), 'overený Peter pod kanceláriou chýba';
+  assert not exists (select 1 from jsonb_array_elements(z->'makleri') x where x->>'id' = '11111111-1111-1111-1111-111111111111'), 'neoverený maklér bez ponúk je na portáli';
+  assert z->'kancelarie' ? 'alpha', 'chýba kancelária overeného makléra';
+end $$;
 reset role;
 
 -- náhľad v Správe zákazníkov: hlavný správca áno, maklér nie
@@ -75,3 +83,15 @@ reset role;
 -- po vypnutí odznakov nič
 update nastavenia set hodnota = 'false' where kluc = 'preverenia_portal';
 do $$ begin assert portal_preverenia() = '{"makleri": {}, "kancelarie": {}}'::jsonb, 'vypnuté odznaky sú na portáli'; end $$;
+-- 183: po vypnutí odznakov overený maklér bez ponúk a bez webu z portálu zmizne
+set role anon;
+do $$ begin
+  assert not exists (select 1 from jsonb_array_elements(portal_makleri()->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222'), 'maklér bez ponúk je na portáli pri vypnutých odznakoch';
+end $$;
+reset role;
+-- 183: po skončení platnosti tiež nie
+update nastavenia set hodnota = 'true' where kluc = 'preverenia_portal';
+update preverenia set platne_od = current_date - 366, platne_do = current_date - 1 where id = 9101;
+do $$ begin
+  assert not exists (select 1 from jsonb_array_elements(portal_makleri()->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222'), 'maklér s prepadnutou pečaťou bez ponúk je na portáli';
+end $$;
