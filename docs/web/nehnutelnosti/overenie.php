@@ -17,7 +17,7 @@ if ($sablona === false) { http_response_code(500); exit('Stránka sa nenašla.')
 $sablona = str_replace(['="../', '="./', 'href="portal.css', 'src="portal.js'], ['="/', '="/nehnutelnosti/', 'href="/nehnutelnosti/portal.css', 'src="/nehnutelnosti/portal.js'], $sablona);
 
 $titul = 'Overený maklér – ako overujeme maklérov a kancelárie · Týpkove nehnuteľnosti';
-$popis = 'Pečať Overený maklér dostane len maklér alebo kancelária, ktorí prejdú naším overením – totožnosť, oprávnenie, prax, obchody, recenzie aj bezpečnosť záloh. Platí sa až po schválení.';
+$popis = 'Pečať Overený maklér dostane len maklér alebo kancelária, ktorí prejdú naším dôkladným overením. S overeným maklérom máte istotu, že urobí všetko pre to, aby všetko prebehlo podľa vašich predstáv.';
 $url = 'https://realitnytypek.sk/nehnutelnosti/overenie';
 
 try {

@@ -1078,7 +1078,8 @@
   // služby na výber (do udaje.sluzby sa ukladá priamo text, ktorý uvidia kupujúci)
   var PV_SLUZBY = ["Predaj nehnuteľností", "Prenájom nehnuteľností", "Výkup nehnuteľností", "Odhad ceny nehnuteľnosti", "Profesionálne fotografie",
     "3D virtuálne prehliadky", "Fotenie a točenie dronom", "Video prehliadka", "Home staging", "Právny servis a úschova peňazí", "Pomoc s hypotékou", "Energetický certifikát"];
-  var PV_TEXT = { makler: "Tohto makléra Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti.", kancelaria: "Túto kanceláriu Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti." };
+  var PV_TEXT = { makler: "Tohto makléra Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti. Urobí všetko pre to, aby všetko prebehlo podľa Vašich predstáv.",
+                  kancelaria: "Túto kanceláriu Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti. Urobí všetko pre to, aby všetko prebehlo podľa Vašich predstáv." };
   S.pv = null;
   S.pvFilter = { druh: "", stav: "bezne", q: "" };
 

@@ -1041,7 +1041,8 @@
   // odznak po preverení Realitným týpkom (portal_preverenia, migrácie 178 a 179); keď sú odznaky vypnuté, príde prázdny zoznam.
   // Klik na odznak rozbalí pečať, odporúčanie a výhody – len to, čo hlavný správca overil.
   var PV = { m: {}, k: {}, nacitanie: null, n: 0 };
-  var PV_TEXT = { m: "Tohto makléra Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti.", k: "Túto kanceláriu Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti." };
+  var PV_TEXT = { m: "Tohto makléra Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti. Urobí všetko pre to, aby všetko prebehlo podľa Vašich predstáv.",
+                  k: "Túto kanceláriu Vám odporúčame na predaj alebo kúpu Vašej nehnuteľnosti. Urobí všetko pre to, aby všetko prebehlo podľa Vašich predstáv." };
   var PV_HRANA = "60.0,1.0 65.3,5.8 71.5,2.1 75.8,7.8 82.6,5.5 85.7,11.9 92.8,10.9 94.6,17.9 101.7,18.3 102.1,25.4 109.1,27.2 108.1,34.3 114.5,37.4 112.2,44.2 117.9,48.5 114.2,54.7 119.0,60.0 114.2,65.3 117.9,71.5 112.2,75.8 114.5,82.6 108.1,85.7 109.1,92.8 102.1,94.6 101.7,101.7 94.6,102.1 92.8,109.1 85.7,108.1 82.6,114.5 75.8,112.2 71.5,117.9 65.3,114.2 60.0,119.0 54.7,114.2 48.5,117.9 44.2,112.2 37.4,114.5 34.3,108.1 27.2,109.1 25.4,102.1 18.3,101.7 17.9,94.6 10.9,92.8 11.9,85.7 5.5,82.6 7.8,75.8 2.1,71.5 5.8,65.3 1.0,60.0 5.8,54.7 2.1,48.5 7.8,44.2 5.5,37.4 11.9,34.3 10.9,27.2 17.9,25.4 18.3,18.3 25.4,17.9 27.2,10.9 34.3,11.9 37.4,5.5 44.2,7.8 48.5,2.1 54.7,5.8";
   var PV_IKONA = '<svg class="pv-ik" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var PV_SIP = '<svg class="pv-sip" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -1972,7 +1973,7 @@
     ["Kontrola v Týpkovi", "Overíme registre (živnostenský a obchodný register, goAML), recenzie a inzeráty. Realitný skener ukáže, či maklér neinzeruje ako súkromná osoba alebo s vymyslenými cenami."],
     ["Osobné overenie", "Videohovor s dokladom totožnosti, telefonáty klientom, s ktorými maklér predával alebo kupoval, a skúšobný dopyt – zisťujeme, ako rýchlo a ako odpovie."],
     ["Rozhodnutie", "Ak niečo chýba, maklér to musí doplniť. Kto nesplní povinné body, toho zamietneme."],
-    ["Pečať na 12 mesiacov", "Až po schválení maklér zaplatí a pečať sa ukáže pri jeho mene a ponukách. Po kliknutí na ňu vidíte, čo sme overili a dokedy platí."],
+    ["Pečať na 12 mesiacov", "Kto prejde všetkými povinnými bodmi, dostane pečať na rok. Ukáže sa pri jeho mene a ponukách – po kliknutí na ňu vidíte, čo sme overili a dokedy platí."],
     ["Sledujeme ďalej", "Pečať odoberieme pri nepravdivých údajoch, opakovaných sťažnostiach alebo inzerovaní ako súkromná osoba. Po roku overujeme znova."],
   ];
   var OV_OBLASTI = [
@@ -1998,10 +1999,18 @@
         '<div class="ov-pecat">' + pvPecat(false) + "</div>" +
         '<div class="ov-uvod"><span class="ov-stitok">Pečať Realitného týpka</span>' +
           "<h1>Pečať Overený maklér nedostane hocikto</h1>" +
-          '<p class="ov-lead">Dostane ju len maklér alebo realitná kancelária, ktorí prejdú naším overením. Platí sa až po schválení – kto podmienky nesplní, pečať nedostane, ani keby chcel zaplatiť.</p>' +
+          '<p class="ov-lead">Dostane ju len maklér alebo realitná kancelária, ktorí prejdú naším dôkladným overením. Keď si vyberiete niekoho s touto pečaťou, máte istotu, že ste v dobrých rukách.</p>' +
           '<div class="ov-cipy"><span>' + PV_FAJKA + "14 povinných bodov</span><span>" + PV_FAJKA + "osobný videohovor</span><span>" + PV_FAJKA + "telefonáty klientom</span><span>" + PV_FAJKA + "overenie každý rok</span></div>" +
           '<a class="btn btn-zlate" href="#ov-zoznam" data-ov-skok>Pozrieť overených maklérov' + IC.sipka + "</a></div>" +
       "</section>" +
+      '<section class="ov-slub" aria-labelledby="ov-slub-h"><span class="ov-uvodzovky" aria-hidden="true">“</span>' +
+        '<p id="ov-slub-h">Ak budete využívať služby overenej kancelárie alebo overeného makléra, môžete si byť istí, že urobia všetko pre to, aby všetko prebehlo podľa vašich predstáv – a aby ste boli <em>naozaj spokojní</em>.</p>' +
+        '<span class="ov-podpis">' + PV_IKONA + "Realitný týpek</span></section>" +
+      '<div class="ov-preco">' + [
+        ["Viete, s kým máte do činenia", "Overili sme totožnosť, oprávnenie na realitnú činnosť aj kanceláriu, pre ktorú maklér pracuje. Zavolali sme jeho klientom."],
+        ["Vaše peniaze sú v bezpečí", "Zálohy len cez úschovu u notára, v banke alebo na vyhradenom účte. Písomná zmluva s jasnou províziou, bez prekvapení."],
+        ["Skúsenosti, ktoré sa dajú overiť", "Roky praxe, uzavreté obchody podľa zmlúv, výborné hodnotenia klientov a rýchla odpoveď na každý dopyt."],
+      ].map(function (x, i) { return '<article class="ov-preco-k" data-rv style="--rd:' + i * 80 + 'ms">' + PV_IKONA + "<h3>" + esc(x[0]) + "</h3><p>" + esc(x[1]) + "</p></article>"; }).join("") + "</div>" +
       '<section class="kn-sek ov-sek" aria-labelledby="ov-ako"><h2 id="ov-ako">Ako prebieha overenie</h2>' +
         '<p class="ov-pod">Šesť krokov. Pečať je až na konci – a len pre toho, kto prejde všetkými povinnými bodmi.</p>' +
         '<ol class="ov-kroky">' + OV_KROKY.map(function (k, i) {
@@ -2013,17 +2022,17 @@
           return '<article class="ov-oblast" data-rv style="--rd:' + Math.min(i, 5) * 70 + 'ms"><h3>' + esc(o[0]) + "</h3><ul>" +
             o[1].map(function (x) { return "<li>" + PV_FAJKA + "<span>" + esc(x) + "</span></li>"; }).join("") + "</ul></article>";
         }).join("") + "</div></section>" +
-      '<section class="ov-pravidla" aria-labelledby="ov-kupit"><div class="ov-pravidla-hl">' + pvPecat(false) + '<h2 id="ov-kupit">Pečať sa nedá kúpiť</h2></div><ul>' +
-        "<li><b>Najprv overenie, potom platba.</b> Platí sa až po schválení. Kto neprejde, neplatí nič – a pečať nedostane.</li>" +
+      '<section class="ov-pravidla" aria-labelledby="ov-kupit"><div class="ov-pravidla-hl">' + pvPecat(false) + '<h2 id="ov-kupit">Pečať sa nedá kúpiť – treba si ju zaslúžiť</h2></div><ul>' +
+        "<li><b>Žiadne skratky.</b> Pečať dostane len ten, kto splní všetky povinné body. Nedá sa vybaviť ani kúpiť inak.</li>" +
         "<li><b>Rovnaké pravidlá pre všetkých.</b> Tie isté body musí splniť každý maklér aj každá kancelária.</li>" +
         "<li><b>Platí rok.</b> Potom overujeme znova – prax, recenzie aj inzeráty.</li>" +
         "<li><b>Dá sa stratiť.</b> Pri nepravdivých údajoch alebo opakovaných sťažnostiach pečať odoberieme hneď.</li></ul></section>" +
       '<section class="kn-sek ov-sek" id="ov-zoznam" aria-labelledby="ov-kto"><h2 id="ov-kto">Overení makléri a kancelárie</h2>' +
         '<p class="ov-pod">Kliknite na pečať pri mene a uvidíte, čo sme overili a dokedy platí.</p>' +
         '<div id="ov-mriezka" class="kn-mriezka">' + kostry(3) + "</div></section>" +
-      '<section class="ov-pozn"><h3>Čo pečať znamená</h3><p>Pečať hovorí, že sme údaje makléra overili a že spĺňa naše podmienky. Nie je to záruka za každý obchod – zmluvy si vždy prečítajte a zálohy posielajte len do úschovy. ' +
-        'Ak máte s overeným maklérom problém, napíšte nám na <a href="mailto:info@realitnytypek.sk?subject=Podnet%20k%20overen%C3%A9mu%20makl%C3%A9rovi">info@realitnytypek.sk</a> – každý podnet preveríme.</p></section>' +
-      '<section class="ov-cta"><div><h2>Si maklér alebo realitná kancelária?</h2><p>Požiadaj o overenie. Ak spĺňaš podmienky, pečať ti pomôže získať dôveru klientov – a platíš, až keď ťa schválime.</p></div>' +
+      '<section class="ov-pozn"><h3>Pečať je náš záväzok</h3><p>Za každou pečaťou stojí overenie, ktoré sme spravili my. Na kvalitu overených maklérov dohliadame aj po udelení pečate – a ak by sa vám niečo nepáčilo, ' +
+        'napíšte nám na <a href="mailto:info@realitnytypek.sk?subject=Podnet%20k%20overen%C3%A9mu%20makl%C3%A9rovi">info@realitnytypek.sk</a>. Každý podnet osobne preveríme.</p></section>' +
+      '<section class="ov-cta"><div><h2>Si maklér alebo realitná kancelária?</h2><p>Požiadaj o overenie. Ak spĺňaš podmienky, pečať ukáže klientom, že sa na teba môžu stopercentne spoľahnúť.</p></div>' +
         '<a class="btn btn-zlate" href="mailto:info@realitnytypek.sk?subject=%C5%BDiados%C5%A5%20o%20overenie%20(Overen%C3%BD%20makl%C3%A9r)">Požiadať o overenie</a></section>' +
       "</div></div>";
     odkryvaj(el);
