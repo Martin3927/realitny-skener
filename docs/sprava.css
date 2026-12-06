@@ -289,3 +289,7 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
 .pv-zoznam legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--muted) }
 .pv-nahlad-sl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 13.5px }
 .pv-nahlad-sl span { padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600 }
+/* oprávnenie na realitnú činnosť – odklik (182) */
+.pv-volba { display: grid; gap: 6px }
+.pv-volba .pv-chk { align-items: flex-start; line-height: 1.4 }
+.pv-volba .pv-chk input { margin-top: 2px; flex: none }

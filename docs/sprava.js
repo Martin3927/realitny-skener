@@ -1038,7 +1038,12 @@
       ["prax_od", "V realitách od roku", "rok", "km"],
       ["obchody_12m", "Uzavreté obchody za posledných 12 mesiacov", "cislo", "km"],
       ["pocet_maklerov", "Počet maklérov", "cislo", "k"],
-      ["opravnenie_druh", "Oprávnenie", "vyber", "km", [["", "–"], ["zivnost", "vlastná živnosť"], ["sro", "obchodná spoločnosť (ORSR)"], ["kancelaria", "cez kanceláriu, pre ktorú pracuje"]]],
+      ["opravnenie_druh", "Oprávnenie na realitnú činnosť – ukáže sa v pečati, keď je bod Oprávnenie splnený", "volba", "km", [
+        ["", "Zatiaľ neuvedené", "Zatiaľ neuvedené"],
+        ["zivnost", "Maklér má oprávnenie na viazanú živnosť: Sprostredkovanie predaja, prenájmu a kúpy nehnuteľností (realitná činnosť)",
+                    "Kancelária má oprávnenie na viazanú živnosť: Sprostredkovanie predaja, prenájmu a kúpy nehnuteľností (realitná činnosť)"],
+        ["kancelaria", "Viazanú živnosť vykonáva na základe zmluvy s realitnou kanceláriou", null],
+        ["sro", "Spoločnosť s oprávnením na realitnú činnosť (obchodný register)", "Spoločnosť s oprávnením na realitnú činnosť (obchodný register)"]]],
       ["opravnenie", "Číslo v živnostenskom / obchodnom registri alebo odkaz", "text", "km"],
       ["goaml", "Registrácia v goAML", "datum", "km"],
       ["aml_skolenie", "Posledné AML školenie", "datum", "km"],
@@ -1237,7 +1242,7 @@
     }
     if (kluc === "aml_skolenie" && u.aml_skolenie) { n = rozdielDni(u.aml_skolenie); return { ok: n >= -365, t: "školenie " + dat(u.aml_skolenie) }; }
     if (kluc === "goaml" && u.goaml) return { ok: true, t: "registrácia " + dat(u.goaml) };
-    if (kluc === "opravnenie" && (u.opravnenie || u.opravnenie_druh)) return { ok: true, t: [{ zivnost: "vlastná živnosť", sro: "ORSR", kancelaria: "cez kanceláriu" }[u.opravnenie_druh], u.opravnenie].filter(Boolean).join(" · ") };
+    if (kluc === "opravnenie" && (u.opravnenie || u.opravnenie_druh)) return { ok: true, t: [{ zivnost: "viazaná živnosť – realitná činnosť", sro: "obchodný register", kancelaria: "na základe zmluvy s realitnou kanceláriou" }[u.opravnenie_druh], u.opravnenie].filter(Boolean).join(" · ") };
     if (kluc === "skolenia" && (u.rsc || u.skolenia)) return { ok: true, t: [u.rsc ? "RSc." : "", u.skolenia ? String(u.skolenia).split("\n").filter(Boolean).length + " školení" : ""].filter(Boolean).join(", ") };
     if (kluc === "clenstvo" && (u.narks || u.rusr)) return { ok: true, t: [u.narks ? "NARKS" : "", u.rusr ? "Realitná únia SR" : ""].filter(Boolean).join(", ") };
     if (kluc === "facebook" && u.fb_hodnotenie) return { ok: Number(u.fb_hodnotenie) >= 4.5, t: "Facebook " + String(u.fb_hodnotenie).replace(".", ",") + " z " + (u.fb_pocet || 0) };
@@ -1246,6 +1251,11 @@
   function pvPole(f, druh, u) {
     var k = f[0], v = u[k], id = "pvu-" + k, n = k === "prax_od" && druh === "kancelaria" ? "Na trhu od roku" : f[1];
     if (f[2] === "ano") return '<label class="chk pv-chk"><input type="checkbox" id="' + id + '"' + (v ? " checked" : "") + ">" + esc(n) + "</label>";
+    if (f[2] === "volba") {
+      return '<fieldset class="pv-zoznam pv-volba" id="' + id + '"><legend>' + esc(n) + "</legend>" + f[4].filter(function (o) { return druh === "kancelaria" ? o[2] : o[1]; }).map(function (o) {
+        return '<label class="chk pv-chk"><input type="radio" name="' + id + '" value="' + o[0] + '"' + ((v || "") === o[0] ? " checked" : "") + ">" + esc(druh === "kancelaria" ? o[2] : o[1]) + "</label>";
+      }).join("") + "</fieldset>";
+    }
     if (f[2] === "zoznam") {
       var zv = Array.isArray(v) ? v : [], ine = zv.filter(function (x) { return PV_SLUZBY.indexOf(x) < 0; });
       return '<fieldset class="pv-zoznam" id="' + id + '"><legend>' + esc(n) + '</legend><div class="sp-moduly">' + PV_SLUZBY.concat(ine).map(function (o) {
@@ -1266,6 +1276,9 @@
         if (f[3].indexOf(pvPre(druh)) < 0) return;
         var el = $("#pvu-" + f[0]); if (!el) return;
         if (f[2] === "ano") { if (el.checked) u[f[0]] = true; return; }
+        if (f[2] === "volba") {
+          var zv = el.querySelector("input:checked"); if (zv && zv.value) u[f[0]] = zv.value; return;
+        }
         if (f[2] === "zoznam") {
           var vyb = Array.prototype.map.call(el.querySelectorAll('input[data-pvz]:checked'), function (x) { return x.value; });
           if (vyb.length) u[f[0]] = vyb; return;
@@ -1464,8 +1477,8 @@
         pvTypekHtml(p) +
         '<section class="sp-box pv-udaje"><h3>Údaje</h3>' + PV_UDAJE.map(function (g) {
           var polia = g[1].filter(function (f) { return f[3].indexOf(pvPre(p.druh)) >= 0; });
-          var ano = polia.filter(function (f) { return f[2] === "ano"; }), ine = polia.filter(function (f) { return f[2] !== "ano" && f[2] !== "zoznam"; });
-          var zoz = polia.filter(function (f) { return f[2] === "zoznam"; });
+          var ano = polia.filter(function (f) { return f[2] === "ano"; }), ine = polia.filter(function (f) { return f[2] !== "ano" && f[2] !== "zoznam" && f[2] !== "volba"; });
+          var zoz = polia.filter(function (f) { return f[2] === "zoznam" || f[2] === "volba"; });
           return '<h4 class="pv-podnadpis">' + esc(g[0]) + "</h4>" + zoz.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") +
             (ano.length ? '<div class="sp-moduly">' + ano.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") + "</div>" : "") +
             '<div class="form-grid">' + ine.map(function (f) { return pvPole(f, p.druh, p.udaje || {}); }).join("") + "</div>";

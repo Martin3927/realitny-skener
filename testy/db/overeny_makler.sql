@@ -6,8 +6,8 @@ insert into preverenia (id, druh, nazov, makler_id, stav, udaje, kontroly) overr
   jsonb_build_object('rsc', true, 'prax_od', extract(year from current_date)::int - 11, 'obchody_12m', 8, 'google_hodnotenie', 4.9, 'google_pocet', 120,
                      'narks', true, 'fb_hodnotenie', 4.7, 'fb_pocet', 3, 'odporucanie', '  Jana je najlepšia na byty v Spišskej.  ',
                      'sluzby', jsonb_build_array('Výkup nehnuteľností', '3D virtuálne prehliadky'), 'sluzby_ine', E'Fotenie a točenie dronom\nVideo prehliadka, Výkup nehnuteľností',
-                     'bez_kancelarie', true, 'adresa_kancelarie', 'Nepoužije sa 5'),
-  '{"totoznost":{"s":"ok"},"skolenia":{"s":"ok"},"prax":{"s":"ok"},"obchody":{"s":"nie"},"recenzie":{"s":"ok"},"clenstvo":{"s":"ok"},
+                     'bez_kancelarie', true, 'adresa_kancelarie', 'Nepoužije sa 5', 'opravnenie_druh', 'zivnost'),
+  '{"totoznost":{"s":"ok"},"opravnenie":{"s":"ok"},"skolenia":{"s":"ok"},"prax":{"s":"ok"},"obchody":{"s":"nie"},"recenzie":{"s":"ok"},"clenstvo":{"s":"ok"},
     "zalohy":{"s":"ok"},"goaml":{"s":"ok"},"aml_skolenie":{"s":"ok"},"poistenie":{"s":"na"},"facebook":{"s":"ok"}}'::jsonb);
 insert into preverenia_platby (preverenie_id, suma, obdobie_od, obdobie_do) values (9101, 0, current_date, current_date + 364);
 insert into preverenia (id, druh, nazov, kancelaria_id, adresa, stav, udaje, kontroly) overriding system value values
@@ -27,7 +27,8 @@ declare j jsonb := portal_preverenia()->'makleri'->'22222222-2222-2222-2222-2222
 begin
   assert j is not null, 'Jana nemá odznak na portáli';
   t := (select string_agg(x->>'t', ' | ') from jsonb_array_elements(j->'vyhody') x);
-  assert t like 'Titul RSc.%', 'RSc. nie je prvá výhoda: ' || t;
+  assert t like 'Oprávnenie na realitnú činnosť | Titul RSc.%', 'oprávnenie a RSc. nie sú prvé výhody: ' || t;
+  assert (j->'vyhody'->0->>'d') = 'má oprávnenie na viazanú živnosť: Sprostredkovanie predaja, prenájmu a kúpy nehnuteľností (realitná činnosť)', 'zlý popis oprávnenia';
   assert t like '%11 rokov v realitách%', 'chýba prax: ' || t;
   assert t not like '%obchod%', 'neoverené obchody sú na portáli: ' || t;
   assert t like '%Hodnotenie 4,9 na Googli%', 'chýba Google: ' || t;
@@ -43,6 +44,7 @@ begin
   -- kancelária: 1 rok na trhu, bez RSc. (to je len pre makléra), predvolený text
   t := (select string_agg(x->>'t', ' | ') from jsonb_array_elements(k->'vyhody') x);
   assert t = '1 rok na trhu | Rýchla odpoveď', 'výhody kancelárie: ' || coalesce(t, 'null');
+  assert not exists (select 1 from jsonb_array_elements(k->'vyhody') x where x->>'t' like 'Oprávnenie%'), 'neoverené oprávnenie kancelárie je na portáli';
   assert k->>'text' is null, 'kancelária má text bez zadania';
   -- služby a kancelária
   assert j->'sluzby' = '["Výkup nehnuteľností", "3D virtuálne prehliadky", "Fotenie a točenie dronom", "Video prehliadka"]'::jsonb, 'služby makléra: ' || (j->'sluzby')::text;
@@ -61,7 +63,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', false);
 do $$ begin
-  assert jsonb_array_length(preverenie_nahlad(9101)->'vyhody') = 7, 'náhľad nemá 7 výhod: ' || (preverenie_nahlad(9101)->'vyhody')::text;
+  assert jsonb_array_length(preverenie_nahlad(9101)->'vyhody') = 8, 'náhľad nemá 8 výhod: ' || (preverenie_nahlad(9101)->'vyhody')::text;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
 do $$ begin
