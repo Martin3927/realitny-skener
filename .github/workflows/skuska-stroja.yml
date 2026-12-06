@@ -37,12 +37,16 @@ jobs:
           echo "jadier: $(nproc), pamäť: $(awk '/MemTotal/ {printf "%.1f GB", $2/1048576}' /proc/meminfo)"
           python --version
 
-      # jeden vymyslený aktívny záznam na každý portál a okres – bez neho by skener bral všetko ako prvé načítanie (plná kontrola)
+      # Bazoš sa v skúške vynecháva: bez skutočného stavu z databázy by prechádzal tisíce inzerátov (v prevádzke ich pozná).
+      # Ostatné tri portály robia to isté čo v prevádzke: stiahnu 1. stranu výsledkov a spracujú ju.
       - name: Východiskový stav
         run: |
           python - <<'PY'
           import json
           from datetime import datetime, timezone
+          c = json.load(open("config.json", encoding="utf-8"))
+          c["portaly"] = [p for p in c["portaly"] if p != "bazos"]
+          json.dump(c, open("config.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
           import skener
           teraz = datetime.now(timezone.utc).isoformat()
           d = {}
@@ -54,21 +58,42 @@ jobs:
                   d[z["id"]] = z
           skener.DATA_FILE.write_text(json.dumps({"meta": {"posledny_plny": teraz, "posledna_kontrola": teraz}, "inzeraty": d},
                                                  ensure_ascii=False), encoding="utf-8")
-          print("záznamov:", len(d))
+          print("portály:", skener.CONFIG["portaly"], "záznamov:", len(d))
           PY
 
-      - name: 1. rýchla kontrola (všetko je nové – ťažšia než v prevádzke)
-        timeout-minutes: 12
+      - name: 1. rýchla kontrola (tri portály)
+        timeout-minutes: 6
         run: |
-          s=$(date +%s); python skener.py --rychly --bez-emailu; echo "PRVA=$(( $(date +%s) - s ))" >> "$GITHUB_ENV"
+          s=$(date +%s.%N); python skener.py --rychly --bez-emailu; echo "PRVA=$(echo "$(date +%s.%N) - $s" | bc)" >> "$GITHUB_ENV"
 
-      - name: 2. rýchla kontrola (inzeráty už pozná – ako v prevádzke)
-        timeout-minutes: 8
+      - name: 2. rýchla kontrola (tri portály)
+        timeout-minutes: 6
         run: |
-          s=$(date +%s); python skener.py --rychly --bez-emailu; echo "DRUHA=$(( $(date +%s) - s ))" >> "$GITHUB_ENV"
+          s=$(date +%s.%N); python skener.py --rychly --bez-emailu; echo "DRUHA=$(echo "$(date +%s.%N) - $s" | bc)" >> "$GITHUB_ENV"
+
+      # čistý výpočet bez siete: 8 000 vymyslených inzerátov (toľko je dnes v databáze) – porovnanie cien, uloženie a načítanie
+      - name: Výpočet na 8 000 inzerátoch
+        run: |
+          python - <<'PY'
+          import json, random, resource, time
+          import skener
+          r = random.Random(1); d = {}
+          for i in range(8000):
+              typ = r.choice(["byt"] * 4 + ["dom"] * 3 + ["pozemok"] * 3 + ["chata", "garaz"])
+              plocha = r.randint(40, 300); cena = r.randint(30000, 300000)
+              d[f"p:{i}"] = {"id": f"p:{i}", "typ": typ, "okres": r.choice(["Spišská Nová Ves", "Levoča"]), "obec": f"Obec {r.randint(1, 400)}",
+                             "nazov": "Ponuka číslo %d s balkónom a pivnicou" % i, "popis": "text " * 60, "plocha": plocha, "cena": cena,
+                             "cena_m2": round(cena / plocha, 1), "izby": r.randint(1, 5), "aktivny": True, "duplikat_z": None}
+          t = time.perf_counter(); skener.vyhodnot_ceny(d); a = time.perf_counter() - t
+          t = time.perf_counter(); s = json.dumps(d, ensure_ascii=False); json.loads(s); b = time.perf_counter() - t
+          zs = list(d.values()); t = time.perf_counter()
+          n = sum(skener.je_duplikat(zs[i], zs[i + 1]) for i in range(0, 7999)); k = [skener.klasifikuj_text(z["popis"]) for z in zs]
+          c = time.perf_counter() - t
+          print(f"VYPOCET ceny {a:.2f} s, json {b:.2f} s, duplicity+texty {c:.2f} s, spolu {a + b + c:.2f} s, "
+                f"pamäť {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")
+          PY
 
       - name: Výsledok
         if: always()
         run: |
           echo "STROJ ${{ matrix.stroj }}: 1. kontrola ${PRVA:-?} s, 2. kontrola ${DRUHA:-?} s"
-          echo "| ${{ matrix.stroj }} | ${PRVA:-?} s | ${DRUHA:-?} s |" >> "$GITHUB_STEP_SUMMARY"
