@@ -78,7 +78,7 @@
   sb.rpc("web_pecat", { p_adresa: adresa }).then(function (x) {
     K.PECAT = x && !x.error ? x.data : null;
     var f = document.querySelector("footer.foot");
-    if (K.PECAT && f && !document.querySelector("[data-pecat-pas]") && typeof pecatPas === "function") f.insertAdjacentHTML("beforebegin", pecatPas(K.PECAT));
+    if (K.PECAT && f && !document.querySelector("[data-pecat-pas]") && window.TYPEK_PECAT) f.insertAdjacentHTML("beforebegin", window.TYPEK_PECAT(K.PECAT));
   }, function () {});
   (nacitanie || sb.rpc("verejny_web", { p_adresa: adresa, p_nahlad: nahlad })).then(function (r) {
     if (r.error) throw r.error;

@@ -218,6 +218,15 @@ with sync_playwright() as p:
     w.goto(BASE + "stranka.html?m=peter-bez"); w.wait_for_selector("footer", timeout=15000); w.wait_for_timeout(1200)
     check("web neovereného makléra: bez pásu s pečaťou", w.locator("[data-pecat-pas]").count() == 0)
     w.close()
+    # pečať príde až po vykreslení webu (ako pri údajoch pripravených serverom) → pás sa doplní dodatočne
+    w=b.new_page(viewport={"width":1200,"height":900}); w.on("pageerror", lambda e: errs.append(str(e)))
+    w.route(lambda u: not u.startswith(BASE) and not u.startswith("data:"), lambda r: r.abort())
+    def neskor(route): w.wait_for_timeout(1500); route.continue_()
+    w.route("**/rpc/web_pecat*", neskor)
+    w.goto(BASE + "stranka.html?m=jana-pecat"); w.wait_for_selector("footer", timeout=15000)
+    w.wait_for_selector("[data-pecat-pas]", timeout=8000)
+    check("web makléra: pás sa doplní aj keď pečať príde neskôr", w.locator("[data-pecat-pas]").count() == 1)
+    w.close()
 
     pg=otvor(b, PORTAL + "?id=" + BYT_J)
     pg.wait_for_selector(".makler-hl", timeout=15000); pg.wait_for_timeout(1500)

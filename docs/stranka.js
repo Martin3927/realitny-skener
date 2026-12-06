@@ -55,7 +55,7 @@
   sb.rpc("web_pecat", { p_adresa: adresa }).then(function (x) {
     W.PECAT = x && !x.error ? x.data : null;
     var f = document.querySelector("#site footer, footer");
-    if (W.PECAT && f && !document.querySelector("[data-pecat-pas]") && typeof pecatPas === "function") f.insertAdjacentHTML("beforebegin", pecatPas(W.PECAT));
+    if (W.PECAT && f && !document.querySelector("[data-pecat-pas]") && window.TYPEK_PECAT && (W.PAGE || {}).v !== "gdpr") f.insertAdjacentHTML("beforebegin", window.TYPEK_PECAT(W.PECAT));
   }, function () {});
   (nacitanie || sb.rpc("verejny_web", { p_adresa: adresa, p_nahlad: nahlad })).then(function (r) {
     if (r.error) throw r.error;
