@@ -300,6 +300,17 @@
   // ---------------------------------------------------------------- skladačka karty nehnuteľnosti (poradie, stĺpec, zapnuté)
   var KARTA_BLOKY = ["galeria", "zaklad", "media", "popis", "parametre", "vybavenie", "mapa", "hypoteka", "makler", "zaujem"];
   var KARTA_BOK = { makler: 1, zaujem: 1 };
+  // vzhľad karty: titulná fotka, video na titulke, animácie, galéria, ikony, rohy, karty, lišta s cenou
+  var KARTA_VZHLAD = { titulka: false, titVyska: "stredna", titStried: false, titVideo: false, anim: "ziadne", galeria: "pas", ikony: false, rohy: "makke", karty: "ram", lista: false };
+  var KARTA_VOLBY = { titVyska: ["stredna", "vysoka"], anim: ["ziadne", "jemne", "vyrazne"], galeria: ["pas", "mozaika"], rohy: ["hranate", "makke", "oble"], karty: ["ram", "tien"] };
+  function normVzhlad(v) {
+    v = v && typeof v === "object" ? v : {};
+    var o = {};
+    Object.keys(KARTA_VZHLAD).forEach(function (k) {
+      o[k] = KARTA_VOLBY[k] ? (KARTA_VOLBY[k].indexOf(v[k]) >= 0 ? v[k] : KARTA_VZHLAD[k]) : v[k] === true;
+    });
+    return o;
+  }
   function normKarta(k) {
     k = k && typeof k === "object" ? k : {};
     var out = [], videne = {};
@@ -311,6 +322,7 @@
     KARTA_BLOKY.forEach(function (id) { if (!videne[id]) out.push({ id: id, stlpec: KARTA_BOK[id] ? "bok" : "hlavny", zap: true }); });
     var m = k.moznosti || {}, u = Number(m.urok), f = k.farby, hex = function (x) { return /^#[0-9a-f]{6}$/i.test(String(x || "")); };
     return { bloky: out, moznosti: { termin: m.termin !== false, dalsie: m.dalsie !== false, zdielat: m.zdielat !== false, urok: u >= 0.5 && u <= 10 ? Math.round(u * 10) / 10 : 3.9 },
+      vzhlad: normVzhlad(k.vzhlad),
       farby: f && hex(f.a) ? { a: f.a.toLowerCase(), b: hex(f.b) ? f.b.toLowerCase() : null, bg: ["svetle", "kremove", "tmave"].indexOf(f.bg) >= 0 ? f.bg : "kremove", zdroj: f.zdroj === "web" ? "web" : "vlastne" } : null };
   }
 

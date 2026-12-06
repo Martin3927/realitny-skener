@@ -235,3 +235,138 @@ h1.v-nazov { font-family: var(--display); font-size: clamp(22px, 3.2vw, 30px); l
 
 /* Mobil: písmo polí aspoň 16 px – iPhone inak pri ťuknutí do poľa priblíži celú stránku */
 @media (max-width: 640px) { input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size: 16px !important } }
+
+/* ==== Vzhľad karty nehnuteľnosti (Správa → Karta nehnuteľnosti → Vzhľad a animácie) ==== */
+/* ---- veľká titulná fotka ---- */
+.v-tit { position: relative; display: grid; align-items: end; min-height: min(62vh, 560px); background: var(--graphite); color: #fff; overflow: hidden; isolation: isolate }
+.v-tit-vysoka { min-height: max(480px, calc(100vh - 64px)); min-height: max(480px, calc(100svh - 64px)) }
+.v-tit-foto, .v-tit-tien { position: absolute; inset: 0 }
+.v-tit-foto { z-index: -2 }
+.v-tit-foto img, .v-tit-foto video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block }
+.v-tit-foto img { opacity: 0; transition: opacity 1.4s ease }
+.v-tit-foto img.on { opacity: 1 }
+.v-tit-tien { z-index: -1; background: linear-gradient(180deg, rgba(10,14,19,.18) 0%, rgba(10,14,19,0) 28%, rgba(10,14,19,.42) 62%, rgba(10,14,19,.86) 100%) }
+.v-tit-in { width: 100%; padding-top: 96px; padding-bottom: 36px }
+.v-tit-txt { max-width: 760px; display: grid; gap: 8px; justify-items: start }
+.v-tit-tr { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.16); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px) }
+.v-tit h1.v-nazov { font-size: clamp(27px, 4.6vw, 50px); line-height: 1.08; margin: 4px 0 0; color: #fff; text-shadow: 0 2px 24px rgba(0,0,0,.35); text-wrap: balance }
+.v-tit-lok { display: flex; align-items: center; gap: 6px; font-size: 16px; color: rgba(255,255,255,.9) }
+.v-tit-lok svg { flex: 0 0 auto }
+.v-tit-cena { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 3.8vw, 40px); line-height: 1.15; margin-top: 6px; font-variant-numeric: tabular-nums; color: #fff }
+.v-tit-cena small { display: block; font-family: var(--body); font-weight: 500; font-size: 14px; color: rgba(255,255,255,.82) }
+.v-tit .v-cipy { margin-top: 4px }
+.v-tit .v-cip { background: rgba(255,255,255,.92); color: #1e2a35 }
+.v-tit .v-cip.zlava { background: #fff; color: #b4462b }
+.v-tit-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px }
+.v-tit-b { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,.55); background: rgba(16,21,27,.38);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer }
+.v-tit-b:hover { background: rgba(16,21,27,.6); border-color: #fff }
+.v-tit-b.hlavne { background: var(--gold-strong); border-color: var(--gold-strong); color: var(--on-gold, #1f1b12) }
+.v-tit-b.hlavne:hover { filter: brightness(1.06) }
+.v-tit-hrat { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-left: -8px; border-radius: 50%; background: rgba(0,0,0,.16) }
+.v-tit-pozn { margin: 2px 0 0; font-size: 12.5px; color: rgba(255,255,255,.72) }
+.v-tit-bodky { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 18px; display: flex; gap: 6px }
+.v-tit-bodky i { width: 8px; height: 8px; border-radius: 999px; background: rgba(255,255,255,.45); transition: width .4s, background .4s }
+.v-tit-bodky i.on { width: 22px; background: #fff }
+body.ma-titulku .v-grid { padding-top: 24px }
+.v-zaklad-kr .v-kluc { margin-top: 12px }
+.v-lb-video { padding: 16px }
+.v-lb-ramec { width: min(1100px, 100%); aspect-ratio: 16 / 9; max-height: 86vh; background: #000; border-radius: 12px; overflow: hidden }
+.v-lb-ramec.vysoke { width: auto; height: min(86vh, 820px); aspect-ratio: 9 / 16; max-width: 100% }
+.v-lb-ramec iframe { width: 100%; height: 100%; border: 0; display: block }
+
+/* ---- galéria ako mozaika ---- */
+.v-moz { position: relative; display: grid; gap: 6px; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 2 / 1; border: 0; background: none }
+.v-moz button[data-moz]:not(.v-moz-vs) { padding: 0; border: 0; background: var(--gold-soft); cursor: zoom-in; overflow: hidden; min-width: 0; min-height: 0 }
+.v-moz button:first-child { grid-row: 1 / 3 }
+.v-moz img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease }
+.v-moz-3 { grid-template-columns: 2fr 1fr }
+.v-moz-vs { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 0; background: rgba(255,255,255,.94); color: #1e2a35;
+  font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.18) }
+.v-moz button[data-moz]:not(.v-moz-vs):hover img { transform: scale(1.04) }
+
+/* ---- ikony pri údajoch a nadpisoch ---- */
+.v-h-ik { display: inline-grid; place-items: center; width: 34px; height: 34px; margin-right: 10px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); vertical-align: middle }
+.ma-ikony .v-box h2 { display: flex; align-items: center }
+.ma-ikony .v-kluc div { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center }
+.v-kluc-ik { grid-row: 1 / 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--surface); color: var(--gold); font-style: normal }
+.ma-ikony .v-kluc { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) }
+.ma-ikony .v-side .v-kluc { grid-template-columns: minmax(0, 1fr) }
+
+/* ---- rohy a karty ---- */
+.rh-hranate .v-box, .rh-hranate .v-gal, .rh-hranate .v-karta, .rh-hranate .v-mapa, .rh-hranate .v-hypo-vys, .rh-hranate .v-hypo-form, .rh-hranate .v-lb-ramec { border-radius: 4px }
+.rh-hranate .v-btn, .rh-hranate .v-kluc div, .rh-hranate .v-form input, .rh-hranate .v-form textarea, .rh-hranate .v-stav, .rh-hranate .v-kluc-ik, .rh-hranate .v-h-ik,
+.rh-hranate .v-tit-b, .rh-hranate .v-tit-tr, .rh-hranate .v-cip, .rh-hranate .v-vyb span, .rh-hranate .v-volby button, .rh-hranate .v-zdiel, .rh-hranate .v-moz-vs, .rh-hranate .v-dni button, .rh-hranate .v-casy button { border-radius: 3px }
+.rh-oble .v-box, .rh-oble .v-gal, .rh-oble .v-karta, .rh-oble .v-hypo-vys, .rh-oble .v-hypo-form { border-radius: 24px }
+.rh-oble .v-mapa, .rh-oble .v-kluc div { border-radius: 16px }
+.rh-oble .v-btn { border-radius: 999px }
+.rh-oble .v-form input, .rh-oble .v-form textarea { border-radius: 14px }
+.rh-oble .v-box { padding: 24px }
+.kt-tien .v-box, .kt-tien .v-karta, .kt-tien .v-gal:not(.v-moz) { border-color: transparent; box-shadow: 0 1px 2px rgba(20,30,40,.05), 0 10px 30px rgba(20,30,40,.08) }
+:root[data-theme="dark"] .kt-tien .v-box, :root[data-theme="dark"] .kt-tien .v-karta, :root[data-theme="dark"] .kt-tien .v-gal:not(.v-moz) { box-shadow: 0 10px 30px rgba(0,0,0,.4) }
+.v-moz { overflow: hidden }
+
+/* ---- lišta s názvom a cenou pri posúvaní ---- */
+.v-plista { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.08);
+  transform: translateY(-110%); visibility: hidden; transition: transform .28s ease, visibility 0s .28s }
+.v-plista.on { transform: none; visibility: visible; transition: transform .28s ease }
+.v-plista .v-wrap { display: flex; align-items: center; gap: 16px; min-height: 60px; padding-top: 8px; padding-bottom: 8px }
+.v-plista-t { min-width: 0; flex: 1 1 auto; display: grid }
+.v-plista-t b { font-family: var(--display); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.v-plista-t span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.v-plista strong { flex: 0 0 auto; font-family: var(--display); font-size: 19px; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap }
+.v-plista .v-btn { flex: 0 0 auto; min-height: 42px }
+body:has(.v-plista.on) .v-zaujem { scroll-margin-top: 76px }
+
+/* ---- animácie (len keď ich má kancelária zapnuté a návštevník nemá obmedzený pohyb) ---- */
+.an-jemne .rv, .an-vyrazne .rv { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1) }
+.an-vyrazne .rv { transform: translateY(34px) scale(.985); transition-duration: .8s, .8s }
+.an-jemne .rv.rv-on, .an-vyrazne .rv.rv-on { opacity: 1; transform: none }
+.an-jemne .v-side .rv:nth-child(2), .an-vyrazne .v-side .rv:nth-child(2) { transition-delay: .12s }
+.an-jemne .v-btn, .an-vyrazne .v-btn, .an-jemne .v-karta, .an-vyrazne .v-karta, .an-jemne .v-tit-b, .an-vyrazne .v-tit-b { transition: transform .2s ease, box-shadow .2s ease, border-color .15s, background .15s, filter .15s }
+.an-jemne .v-btn:hover, .an-vyrazne .v-btn:hover, .an-jemne .v-tit-b:hover, .an-vyrazne .v-tit-b:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.12) }
+.an-jemne .v-karta:hover, .an-vyrazne .v-karta:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.14) }
+.an-jemne .v-karta-f img, .an-vyrazne .v-karta-f img { transition: transform .6s ease }
+.an-jemne .v-karta:hover .v-karta-f img, .an-vyrazne .v-karta:hover .v-karta-f img { transform: scale(1.06) }
+.an-jemne .v-gal-hl img, .an-vyrazne .v-gal-hl img { animation: v-prelni .4s ease both }
+.an-jemne .v-lb img, .an-vyrazne .v-lb img { animation: v-prelni .3s ease both }
+@keyframes v-prelni { from { opacity: .25 } to { opacity: 1 } }
+.rv-tit .v-tit-txt > * { animation: v-hore .7s cubic-bezier(.2,.7,.2,1) both }
+.rv-tit .v-tit-txt > :nth-child(2) { animation-delay: .08s } .rv-tit .v-tit-txt > :nth-child(3) { animation-delay: .16s }
+.rv-tit .v-tit-txt > :nth-child(4) { animation-delay: .24s } .rv-tit .v-tit-txt > :nth-child(5) { animation-delay: .32s }
+.rv-tit .v-tit-txt > :nth-child(n+6) { animation-delay: .4s }
+@keyframes v-hore { from { opacity: 0; transform: translateY(22px) } to { opacity: 1; transform: none } }
+/* výrazné: titulná fotka sa pomaly približuje, dlaždice a vybavenie nabiehajú postupne, tlačidlo videa pulzuje */
+.an-vyrazne .v-tit-foto img.on { animation: v-priblizenie 16s ease-out both }
+@keyframes v-priblizenie { from { transform: scale(1) } to { transform: scale(1.09) } }
+.an-vyrazne .rv .v-kluc > div, .an-vyrazne .rv .v-vyb > span { opacity: 0; transform: translateY(12px) scale(.96); transition: opacity .45s ease, transform .45s ease }
+.an-vyrazne .rv.rv-on .v-kluc > div, .an-vyrazne .rv.rv-on .v-vyb > span { opacity: 1; transform: none }
+.an-vyrazne .rv.rv-on .v-kluc > div:nth-child(2), .an-vyrazne .rv.rv-on .v-vyb > span:nth-child(3n+2) { transition-delay: .1s }
+.an-vyrazne .rv.rv-on .v-kluc > div:nth-child(3), .an-vyrazne .rv.rv-on .v-vyb > span:nth-child(3n) { transition-delay: .2s }
+.an-vyrazne .rv.rv-on .v-kluc > div:nth-child(4) { transition-delay: .3s }
+.an-vyrazne .v-box h2::after { content: ""; flex: 1 1 auto; height: 2px; margin-left: 14px; border-radius: 2px; background: linear-gradient(90deg, var(--gold-strong), transparent); transform-origin: left; transform: scaleX(0); transition: transform .9s .2s ease }
+.an-vyrazne .v-box h2 { display: flex; align-items: center }
+.an-vyrazne .rv.rv-on h2::after, .an-vyrazne .v-box:not(.rv) h2::after { transform: scaleX(1) }
+.an-vyrazne .v-tit-hrat { animation: v-pulz 2.2s ease-out infinite }
+@keyframes v-pulz { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.55) } 70%, 100% { box-shadow: 0 0 0 12px rgba(255,255,255,0) } }
+
+@media (max-width: 860px) {
+  .v-tit { min-height: min(58vh, 480px) }
+  .v-tit-vysoka { min-height: calc(100vh - 64px - 76px); min-height: calc(100svh - 64px - 76px) }
+  .v-tit-in { padding-top: 72px; padding-bottom: 26px }
+  .v-tit-b { flex: 1 1 auto; justify-content: center; padding: 10px 14px }
+  .v-tit-bodky { bottom: 10px }
+  /* mozaika na mobile = posúvací pás fotiek */
+  .v-moz, .v-moz-3 { display: flex; aspect-ratio: auto; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 6px; padding: 0 max(16px, env(safe-area-inset-left, 0px)) }
+  .v-moz::-webkit-scrollbar { display: none }
+  .v-moz button[data-moz]:not(.v-moz-vs) { flex: 0 0 84%; aspect-ratio: 3 / 2; scroll-snap-align: center; border-radius: 10px }
+  .v-moz-vs { position: sticky; right: 12px; align-self: flex-end; margin: 0 0 10px -150px; flex: 0 0 auto; white-space: nowrap; font-size: 13px; padding: 7px 12px }
+  .ma-ikony .v-kluc { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .v-plista .v-btn { display: none }
+  .v-plista .v-wrap { min-height: 52px; gap: 10px }
+  .v-plista strong { font-size: 16px }
+  .v-plista-t span { display: none }
+}
+.v-tit-lok, .v-tit-cena, .v-tit-pozn { text-shadow: 0 1px 12px rgba(0,0,0,.45) }
+.rh-hranate .tm-okno, .rh-hranate .tm-ramec { border-radius: 4px }
+.rh-oble .tm-okno { border-radius: 24px }
