@@ -25,6 +25,20 @@ button{font:inherit;color:inherit}
 .obal{max-width:1240px;margin:0 auto;padding:0 24px}
 
 /* ---------------------------------------------------------------- hlavička */
+/* pás nad hlavičkou: tlačidlo na hlavný web Realitného týpka (odskroluje sa, hlavička ostáva hore) */
+.tn-pas{background:var(--ink);color:var(--mist);font-size:13px;line-height:1.3}
+.tn-pas-in{max-width:1240px;margin:0 auto;padding:0 24px;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tn-pas-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-pas-t b{color:var(--goldsoft);font-weight:700}
+.tn-pas-btn{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:2px 13px;border-radius:999px;border:1px solid rgba(219,149,34,.6);color:var(--goldsoft);font-weight:700;text-decoration:none;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
+.tn-pas-btn:hover,.tn-pas-btn:focus-visible{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.tn-pas-btn svg{flex:none}
+.tn-pas-sip{margin-left:2px;transition:transform .2s}
+.tn-pas-btn:hover .tn-pas-sip{transform:translateX(2px)}
+@media (max-width:860px){.tn-pas-d{display:none}}
+@media (max-width:640px){.tn-pas-in{padding:0 16px;min-height:40px}.tn-pas-btn{min-height:32px}}
+@media (max-width:420px){.tn-pas-dlhy{display:none}}
+@media print{.tn-pas{display:none}}
 .tn-hlava{position:sticky;top:0;z-index:40;background:rgba(247,242,232,.86);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);transition:box-shadow .3s}
 .tn-hlava.tien{box-shadow:0 1px 0 rgba(30,42,53,.06),0 14px 30px -24px rgba(30,42,53,.5)}
 .tn-hlava-in{max-width:1240px;margin:0 auto;padding:0 24px;height:var(--hlava);display:flex;align-items:center;justify-content:space-between;gap:16px}
