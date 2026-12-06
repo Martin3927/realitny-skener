@@ -106,6 +106,20 @@ do $$ begin
   assert false, 'uložil sa zlý odkaz na fotku';
 exception when check_violation then null; end $$;
 
+-- 185: titul RSc. – popis v pečati a pri mene overeného makléra; „RSc“ bez bodky sa opraví
+update makleri set titul_pred = null, titul_za = null where id = '22222222-2222-2222-2222-222222222222';
+update makleri set titul_pred = 'Mgr.', titul_za = 'PhD., rsc' where id = '33333333-3333-3333-3333-333333333333';
+set role anon;
+do $$ declare z jsonb := portal_makleri()->'makleri'; begin
+  assert (select x->>'meno' from jsonb_array_elements(z) x where x->>'id' = '22222222-2222-2222-2222-222222222222') = 'Jana Nováková, RSc.',
+    'overené RSc. pri mene: ' || coalesce((select x->>'meno' from jsonb_array_elements(z) x where x->>'id' = '22222222-2222-2222-2222-222222222222'), 'null');
+  assert (select x->>'meno' from jsonb_array_elements(z) x where x->>'id' = '33333333-3333-3333-3333-333333333333') = 'Mgr. Peter Kováč, PhD., RSc.',
+    'RSc. z profilu s bodkou na konci: ' || coalesce((select x->>'meno' from jsonb_array_elements(z) x where x->>'id' = '33333333-3333-3333-3333-333333333333'), 'null');
+  assert exists (select 1 from jsonb_array_elements(portal_preverenia()->'makleri'->'22222222-2222-2222-2222-222222222222'->'vyhody') v
+                 where v->>'t' = 'Titul RSc.' and v->>'d' = 'najvyšší kariérny titul v realitách na Slovensku'), 'popis RSc. v pečati';
+end $$;
+reset role;
+
 -- po vypnutí odznakov nič
 update nastavenia set hodnota = 'false' where kluc = 'preverenia_portal';
 do $$ begin assert portal_preverenia() = '{"makleri": {}, "kancelarie": {}}'::jsonb, 'vypnuté odznaky sú na portáli'; end $$;
