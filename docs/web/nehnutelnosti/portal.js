@@ -478,13 +478,63 @@
     });
     return leafletP;
   }
+  // vychytávky mapy: satelitný pohľad, celá obrazovka, moja poloha, mierka
+  var SATELIT = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+  var SAT_POPISY = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+  var MI = {
+    sat: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+    cela: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    ja: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>'
+  };
+  function mapaNavyse(mapa) {
+    if (!mapa || mapa._typekNavyse) return; mapa._typekNavyse = true;
+    var el = mapa.getContainer(), sat = null, popisy = null, ja = null;
+    L.control.scale({ imperial: false, position: "bottomleft" }).addTo(mapa);
+    function tl(obal, ikona, popis, fn) {
+      var b = L.DomUtil.create("button", "mn-tl", obal); b.type = "button"; b.innerHTML = ikona + "<span>" + popis + "</span>"; b.title = popis; b.setAttribute("aria-label", popis); b.setAttribute("aria-pressed", "false");
+      L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b, "click", function (e) { L.DomEvent.preventDefault(e); fn(b); });
+      return b;
+    }
+    function cela(zap, b) {
+      el.classList.toggle("mapa-cela", zap); document.documentElement.classList.toggle("mapa-cela-otv", zap);
+      b.setAttribute("aria-pressed", zap ? "true" : "false"); b.querySelector("span").textContent = zap ? "Zavrieť" : "Celá obrazovka";
+      if (zap) mapa.scrollWheelZoom.enable();
+      setTimeout(function () { mapa.invalidateSize(); }, 60);
+    }
+    var C = L.Control.extend({ options: { position: "topright" }, onAdd: function () {
+      var o = L.DomUtil.create("div", "mn"); L.DomEvent.disableScrollPropagation(o);
+      tl(o, MI.sat, "Satelit", function (b) {
+        var zap = !sat || !mapa.hasLayer(sat);
+        if (zap) {
+          if (!sat) { sat = L.tileLayer(SATELIT, { maxZoom: 19, maxNativeZoom: 18, zIndex: 2, attribution: "Satelit © Esri, Maxar, Earthstar Geographics" }); popisy = L.tileLayer(SAT_POPISY, { maxZoom: 19, maxNativeZoom: 18, zIndex: 3 }); }
+          sat.addTo(mapa); popisy.addTo(mapa);
+        } else { mapa.removeLayer(sat); mapa.removeLayer(popisy); }
+        el.classList.toggle("mapa-sat", zap); b.setAttribute("aria-pressed", zap ? "true" : "false"); b.querySelector("span").textContent = zap ? "Mapa" : "Satelit";
+      });
+      var bc = tl(o, MI.cela, "Celá obrazovka", function (b) { cela(!el.classList.contains("mapa-cela"), b); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && el.classList.contains("mapa-cela")) cela(false, bc); });
+      if (navigator.geolocation) tl(o, MI.ja, "Moja poloha", function (b) {
+        b.disabled = true;
+        navigator.geolocation.getCurrentPosition(function (p) {
+          b.disabled = false;
+          var ll = [p.coords.latitude, p.coords.longitude];
+          if (ja) mapa.removeLayer(ja);
+          ja = L.layerGroup([L.circle(ll, { radius: Math.min(p.coords.accuracy || 50, 2000), color: "#2a78d6", weight: 1, fillOpacity: .12 }),
+                             L.circleMarker(ll, { radius: 7, color: "#fff", weight: 3, fillColor: "#2a78d6", fillOpacity: 1 })]).addTo(mapa);
+          mapa.setView(ll, Math.max(mapa.getZoom(), 12));
+        }, function () { b.disabled = false; toast("Polohu sa nepodarilo zistiť. Povoľte ju v prehliadači."); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+      });
+      return o;
+    } });
+    mapa.addControl(new C());
+  }
   function kresliMapu() {
     nacitajLeaflet().then(function () {
       if (F.pohlad !== "mapa" || S.detail) return;
       if (!S.mapa) {
         S.mapa = L.map("mapa", { zoomControl: true, scrollWheelZoom: true, tap: false });
         L.tileLayer(OSM, { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(S.mapa);
-        S.vrstva = L.layerGroup().addTo(S.mapa);
+        S.vrstva = L.layerGroup().addTo(S.mapa); mapaNavyse(S.mapa);
         S.mapa.on("click", function () { zavriMapovuKartu(); });
       }
       S.vrstva.clearLayers(); S.piny = {};
@@ -563,7 +613,7 @@
       if (!VM.mapa) {
         VM.mapa = L.map(el, { zoomControl: true, scrollWheelZoom: false, tap: false, zoomSnap: 0.5 });
         L.tileLayer(OSM, { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(VM.mapa);
-        VM.vrstva = L.layerGroup().addTo(VM.mapa);
+        VM.vrstva = L.layerGroup().addTo(VM.mapa); mapaNavyse(VM.mapa);
         VM.mapa.on("click", function () { zavriKartuVM(); VM.mapa.scrollWheelZoom.enable(); $("#vm-obal").classList.add("aktivna"); });
         VM.mapa.on("focus", function () { VM.mapa.scrollWheelZoom.enable(); });
         el.addEventListener("mouseleave", function () { VM.mapa.scrollWheelZoom.disable(); $("#vm-obal").classList.remove("aktivna"); });
@@ -1870,7 +1920,7 @@
       if (!CN.mapa) {
         CN.mapa = L.map(el, { zoomControl: true, scrollWheelZoom: false, tap: false, zoomSnap: 0.5 });
         L.tileLayer(OSM, { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(CN.mapa);
-        CN.vrstva = L.layerGroup().addTo(CN.mapa);
+        CN.vrstva = L.layerGroup().addTo(CN.mapa); mapaNavyse(CN.mapa);
         el.addEventListener("click", function () { CN.mapa.scrollWheelZoom.enable(); });
         el.addEventListener("mouseleave", function () { CN.mapa.scrollWheelZoom.disable(); });
       }
@@ -2332,7 +2382,7 @@
     nacitajLeaflet().then(function () {
       if (S.detail !== "overenie" || !$("#ov-mapa") || OVF.mapa) return;
       OVF.mapa = L.map(el, { zoomControl: true, scrollWheelZoom: false, tap: false, zoomSnap: 0.5 });
-      L.tileLayer(OSM, { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(OVF.mapa);
+      L.tileLayer(OSM, { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(OVF.mapa); mapaNavyse(OVF.mapa);
       el.addEventListener("click", function () { OVF.mapa.scrollWheelZoom.enable(); });
       el.addEventListener("mouseleave", function () { OVF.mapa.scrollWheelZoom.disable(); });
       nazvy.forEach(function (n) {
