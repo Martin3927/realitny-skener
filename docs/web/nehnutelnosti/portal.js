@@ -1934,6 +1934,7 @@
   }
   function odidZDetailu() {
     P = null;
+    document.body.classList.remove("v-overenie");
     document.body.classList.remove("je-ponuka");
     if (S.dIo) { S.dIo.disconnect(); S.dIo = null; }
     if (S.dMapa) { S.dMapa.remove(); S.dMapa = null; }
@@ -1993,6 +1994,7 @@
     var el = $("#detail"); el.hidden = false;
     window.scrollTo(0, 0);
     document.title = "Overený maklér – ako overujeme maklérov a kancelárie · Týpkove nehnuteľnosti";
+    document.body.classList.add("v-overenie");
     el.innerHTML = '<div class="detail ov"><div class="obal">' +
       '<div class="omrvinky"><a class="spat" href="' + esc(S.zoznamUrl || ROOT) + '" data-akcia="spat">' + IC.vlavo + "Späť</a><span>Overení makléri a kancelárie</span></div>" +
       '<section class="ov-hlava">' +
@@ -2126,6 +2128,7 @@
     var aov = t.closest("a[data-overenie]");
     if (aov && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault();
+      var mdo = $("#tn-menu"); if (mdo) mdo.open = false;
       if (S.detail === "overenie") { window.scrollTo({ top: 0, behavior: MALO_POHYBU ? "auto" : "smooth" }); return; }
       chodNa(odkazOverenie(), ukazOverenie);
       return;
