@@ -1086,9 +1086,29 @@ body:not(.v-predat) #predat,body:not(.v-predat) #ceny{display:none}
 .ov-preco-k p{margin:0;font-size:15px;line-height:1.5;color:rgba(247,242,232,.82)}
 @media (max-width:820px){.ov-preco{grid-template-columns:1fr}}
 /* položka Overení makléri v menu */
-.tn-nav>.tn-overeni{gap:7px;white-space:nowrap}
-.tn-nav>.tn-overeni .tn-pecat{flex:none;width:20px;height:20px}
-body.v-overenie .tn-nav>.tn-overeni{background:var(--ink);color:var(--cream)}
+/* Overení makléri: položka s rozbaľovacou ponukou (makléri / kancelárie) */
+.tn-ov{position:relative;display:flex}
+.tn-ov>.tn-overeni{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:999px;color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;transition:background .2s,color .2s}
+.tn-ov>.tn-overeni:hover,.tn-ov:focus-within>.tn-overeni{background:var(--cream2)}
+.tn-ov .tn-pecat{flex:none;width:20px;height:20px}
+.tn-sip{flex:none;margin-left:-1px;opacity:.7;transition:transform .2s}
+.tn-ov:hover .tn-sip,.tn-ov:focus-within .tn-sip{transform:rotate(180deg)}
+body.v-overenie .tn-ov>.tn-overeni{background:var(--ink);color:var(--cream)}
+.tn-ov-p{position:absolute;left:50%;top:calc(100% + 10px);z-index:50;width:300px;display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:20px;background:var(--paper);box-shadow:var(--tien2);opacity:0;visibility:hidden;translate:-50% 6px;transition:opacity .18s,translate .18s,visibility 0s .18s}
+.tn-ov-p::before{content:"";position:absolute;left:0;right:0;top:-12px;height:12px}
+.tn-ov:hover .tn-ov-p,.tn-ov:focus-within .tn-ov-p{opacity:1;visibility:visible;translate:-50% 0;transition:opacity .18s,translate .18s}
+.tn-ov-p a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;color:var(--ink);text-decoration:none}
+.tn-ov-p a:hover,.tn-ov-p a:focus-visible{background:var(--cream)}
+.tn-ov-p .tn-pecat{width:30px;height:30px}
+.tn-ov-p b{display:block;font-size:15px;font-weight:700}
+.tn-ov-p small{display:block;margin-top:1px;color:var(--slate);font-size:13px;font-weight:500}
+/* srdiečko Obľúbené v hornom menu bez textu (miesto pre rubriky) */
+.tn-nav>button[data-akcia="oblubene"] .t-text{display:none}
+@media (max-width:1300px){
+  .tn-nav{gap:3px}
+  .tn-nav>a,.tn-nav>button,.tn-ov>.tn-overeni{padding:0 11px}
+}
 .tn-menu-p .tn-overeni{justify-content:flex-start;gap:10px}
 .tn-menu-p .tn-overeni::after{margin-left:auto}
 .tn-menu-p .tn-overeni .tn-pecat{flex:none}
+.ov-sek[id]{scroll-margin-top:calc(var(--hlava) + 28px)}

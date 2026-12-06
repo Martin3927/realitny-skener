@@ -2029,7 +2029,10 @@
         "<li><b>Rovnaké pravidlá pre všetkých.</b> Tie isté body musí splniť každý maklér aj každá kancelária.</li>" +
         "<li><b>Platí rok.</b> Potom overujeme znova – prax, recenzie aj inzeráty.</li>" +
         "<li><b>Dá sa stratiť.</b> Pri nepravdivých údajoch alebo opakovaných sťažnostiach pečať odoberieme hneď.</li></ul></section>" +
-      '<section class="kn-sek ov-sek" id="ov-zoznam" aria-labelledby="ov-kto"><h2 id="ov-kto">Overení makléri a kancelárie</h2>' +
+      '<section class="kn-sek ov-sek" id="ov-kancelarie" aria-labelledby="ov-kto-k"><h2 id="ov-kto-k">Overené realitné kancelárie</h2>' +
+        '<p class="ov-pod">Kancelárie, ktoré prešli naším overením. Kliknite na pečať a uvidíte, čo sme overili a dokedy platí.</p>' +
+        '<div id="ov-mriezka-k" class="kn-mriezka">' + kostry(1) + "</div></section>" +
+      '<section class="kn-sek ov-sek" id="ov-zoznam" aria-labelledby="ov-kto"><h2 id="ov-kto">Overení makléri</h2>' +
         '<p class="ov-pod">Kliknite na pečať pri mene a uvidíte, čo sme overili a dokedy platí.</p>' +
         '<div id="ov-mriezka" class="kn-mriezka">' + kostry(3) + "</div></section>" +
       '<section class="ov-pozn"><h3>Pečať je náš záväzok</h3><p>Za každou pečaťou stojí overenie, ktoré sme spravili my. Na kvalitu overených maklérov dohliadame aj po udelení pečate – a ak by sa vám niečo nepáčilo, ' +
@@ -2040,9 +2043,10 @@
     odkryvaj(el);
     var skok = el.querySelector("[data-ov-skok]");
     if (skok) skok.addEventListener("click", function (e) { e.preventDefault(); $("#ov-zoznam").scrollIntoView({ behavior: MALO_POHYBU ? "auto" : "smooth" }); });
+    if (ovCiel()) ovSkoc(ovCiel(), true);
     Promise.all([nacitajMaklerov(), nacitajPreverenia()]).then(function () {
       if (S.detail !== "overenie") return;
-      var g = $("#ov-mriezka"); if (!g) return;
+      var g = $("#ov-mriezka"), gk = $("#ov-mriezka-k"); if (!g || !gk) return;
       var kanc = Object.keys(PV.k).map(function (slug) {
         var k = MK.kancelarie[slug] || S.kancelarie[slug] || {}, id = pvId();
         return '<article class="mk ov-kn" data-rv><div class="mk-hl"><span class="mk-foto ov-kn-logo">' + (k.logo && /^https:\/\//.test(k.logo) ? '<img src="' + esc(k.logo) + '" alt="" loading="lazy">' : IC.budova) + "</span>" +
@@ -2051,9 +2055,20 @@
           '<div class="mk-akcie"><a class="btn btn-ink" href="' + esc(odkazKancelarie(slug)) + '" data-kancelaria="' + esc(slug) + '">Stránka kancelárie</a></div></article>';
       }).join("");
       var mk = MK.zoznam.filter(function (m) { return PV.m[m.id]; }).map(kartaMaklera).join("");
-      g.innerHTML = kanc + mk || '<div class="mk-nic">Overených maklérov tu pribúda postupne – každého najprv overíme. Zatiaľ je zoznam prázdny.</div>';
-      odkryvaj(g);
-    }, function () { var g = $("#ov-mriezka"); if (g) g.innerHTML = '<div class="mk-nic">Zoznam sa nepodarilo načítať. Skúste to o chvíľu.</div>'; });
+      gk.innerHTML = kanc || '<div class="mk-nic">Overené kancelárie tu pribúdajú postupne – každú najprv dôkladne overíme.</div>';
+      g.innerHTML = mk || '<div class="mk-nic">Overených maklérov tu pribúda postupne – každého najprv overíme. Zatiaľ je zoznam prázdny.</div>';
+      odkryvaj(gk); odkryvaj(g);
+      if (ovCiel()) ovSkoc(ovCiel(), true);
+    }, function () {
+      ["#ov-mriezka", "#ov-mriezka-k"].forEach(function (s) { var g = $(s); if (g) g.innerHTML = '<div class="mk-nic">Zoznam sa nepodarilo načítať. Skúste to o chvíľu.</div>'; });
+    });
+  }
+  // cieľ na stránke overenia podľa adresy (#kancelarie = zoznam overených kancelárií)
+  function ovCiel() { return location.hash === "#kancelarie" ? "kancelarie" : ""; }
+  function ovSkoc(kam, hned) {
+    var ako = hned || MALO_POHYBU ? "instant" : "smooth";
+    var c = kam === "kancelarie" ? $("#ov-kancelarie") : null;
+    if (c) c.scrollIntoView({ behavior: ako, block: "start" }); else window.scrollTo({ top: 0, behavior: ako });
   }
   function ukazDetail(id) {
     if (!S.detail) { S.zoznamY = window.scrollY; S.zoznamUrl = $("#zoznam").hidden ? S.zoznamUrl : adresaZoznamu(); }
@@ -2129,8 +2144,10 @@
     if (aov && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault();
       var mdo = $("#tn-menu"); if (mdo) mdo.open = false;
-      if (S.detail === "overenie") { window.scrollTo({ top: 0, behavior: MALO_POHYBU ? "auto" : "smooth" }); return; }
-      chodNa(odkazOverenie(), ukazOverenie);
+      var kam = aov.dataset.overenie === "kancelarie" ? "kancelarie" : "", ciel = odkazOverenie() + (kam ? "#" + kam : "");
+      if (aov.blur) aov.blur();
+      if (S.detail === "overenie") { history.replaceState(history.state, "", ciel); ovSkoc(kam); return; }
+      chodNa(ciel, ukazOverenie);
       return;
     }
     var ac = t.closest("a[data-clanok]");

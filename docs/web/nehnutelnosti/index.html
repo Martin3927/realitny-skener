@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="../typek-head.png?v=202610251300">
 <link rel="preconnect" href="https://uwxziqapghlyktwpipjd.supabase.co" crossorigin>
 <link rel="stylesheet" href="../pisma/pisma.css?v=20261105">
-<link rel="stylesheet" href="portal.css?v=202612061540">
+<link rel="stylesheet" href="portal.css?v=202612061610">
 <script>
   // všetky animácie aj pri obmedzenom pohybe v systéme: adresa ?pohyb=1
   if (/[?&]pohyb=1/.test(location.search)) document.documentElement.classList.add("pohyb-vzdy");
@@ -37,9 +37,15 @@
       <a class="nd" href="./predat#ceny" data-nav="ceny">Ceny</a>
       <a class="nd" href="./predat" data-nav="predat">Predať</a>
       <a class="nd" href="./#makleri" data-nav="makleri">Makléri</a>
-      <a class="nd tn-overeni" href="./overenie" data-overenie><svg class="tn-pecat" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Overení makléri</a>
+      <div class="nd tn-ov">
+        <a class="tn-overeni" href="./overenie" data-overenie><svg class="tn-pecat" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Overení makléri<svg class="tn-sip" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.6l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="tn-ov-p">
+          <a href="./overenie" data-overenie><svg class="tn-pecat" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Overení makléri</b><small>Makléri, ktorí prešli naším overením</small></span></a>
+          <a href="./overenie#kancelarie" data-overenie="kancelarie"><svg class="tn-pecat" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Overené kancelárie</b><small>Realitné kancelárie s našou pečaťou</small></span></a>
+        </div>
+      </div>
       <a class="nd" href="./#clanky" data-nav="clanky">Články</a>
-      <button type="button" data-akcia="oblubene" aria-pressed="false" aria-label="Obľúbené"><svg class="srdce-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.3-9.2C1.5 7.6 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.5 3.1 4.3 6.3C19.5 15.4 12 20 12 20z"/></svg><span class="t-text">Obľúbené</span><span class="tn-pocet" id="pocet-obl" hidden>0</span></button>
+      <button type="button" data-akcia="oblubene" aria-pressed="false" aria-label="Obľúbené" title="Obľúbené"><svg class="srdce-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.3-9.2C1.5 7.6 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.5 3.1 4.3 6.3C19.5 15.4 12 20 12 20z"/></svg><span class="t-text">Obľúbené</span><span class="tn-pocet" id="pocet-obl" hidden>0</span></button>
       <a class="tn-pre nd" href="./#inzerovat" data-nav="inzerovat">Inzerovať</a>
       <details class="tn-menu" id="tn-menu">
         <summary aria-label="Menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></summary>
@@ -51,6 +57,7 @@
           <a href="./predat#ceny" data-nav="ceny">Cenová mapa</a>
           <a href="./#makleri" data-nav="makleri">Vyhľadať makléra</a>
           <a class="tn-overeni" href="./overenie" data-overenie><svg class="tn-pecat" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Overení makléri</a>
+          <a class="tn-overeni" href="./overenie#kancelarie" data-overenie="kancelarie"><svg class="tn-pecat" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.0,0.5 14.5,2.7 17.8,2.0 18.8,5.2 22.0,6.2 21.3,9.5 23.5,12.0 21.3,14.5 22.0,17.8 18.8,18.8 17.8,22.0 14.5,21.3 12.0,23.5 9.5,21.3 6.3,22.0 5.2,18.8 2.0,17.8 2.7,14.5 0.5,12.0 2.7,9.5 2.0,6.2 5.2,5.2 6.2,2.0 9.5,2.7" fill="#DB9522"/><circle cx="12" cy="12" r="8.2" fill="#1E2A35"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9" fill="none" stroke="#F2E4C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Overené kancelárie</a>
           <a href="./#clanky" data-nav="clanky">Články</a>
           <a href="./#pre-vas" data-nav="pre-vas">Chcem byť maklér</a>
           <a class="btn btn-zlate" href="./#inzerovat" data-nav="inzerovat">Inzerovať u Týpka</a>
@@ -269,6 +276,7 @@
     <nav aria-label="Odkazy v pätičke">
       <a href="./#makleri" data-nav="makleri">Makléri</a>
       <a href="./overenie" data-overenie>Overení makléri</a>
+      <a href="./overenie#kancelarie" data-overenie="kancelarie">Overené kancelárie</a>
       <a href="./predat" data-nav="predat">Predať nehnuteľnosť</a>
       <a href="./predat#ceny" data-nav="ceny">Cenová mapa</a>
       <a href="../odhad/">Odhad hodnoty od makléra</a>
@@ -283,6 +291,6 @@
 <div class="por-lista" id="por-lista" aria-hidden="true"></div>
 <div class="tn-toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="max-width:640px;margin:20px auto;padding:16px;border-radius:16px;background:#FFFDF8">Ponuky sa zobrazia po zapnutí JavaScriptu v prehliadači.</p></noscript>
-<script src="portal.js?v=202612061540" defer></script>
+<script src="portal.js?v=202612061610" defer></script>
 </body>
 </html>
