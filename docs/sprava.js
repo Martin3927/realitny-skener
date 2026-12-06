@@ -1094,6 +1094,8 @@
       sb.rpc("preverenia_portal"),
     ]);
     r.forEach(function (x) { if (x.error) throw x.error; });
+    var od = await sb.rpc("preverenia_odpoved");
+    S.pvOdpoved = od.error ? null : od.data;
     S.pv = { zoz: r[0].data || [], platby: r[1].data || [], typek: r[2].data || { kancelarie: [], makleri: [] }, portal: r[3].data === true };
   }
   function pvPre(druh) { return druh === "kancelaria" ? "k" : "m"; }
@@ -1156,12 +1158,30 @@
       var z = S.pv.zoz.filter(function (p) { return p.stav === g[0]; }).sort(function (a, b) { return String(a.vytvorene).localeCompare(String(b.vytvorene)); });
       if (!z.length) return "";
       return '<section class="pv-caka" data-caka="' + g[0] + '"><div class="pv-h"><h3>' + esc(g[1]) + ' <small class="pv-caka-n">' + z.length + '</small></h3><span class="pv-sum">' + esc(g[2]) + "</span></div>" +
-        '<div class="sp-tab" role="table">' + hlava + z.map(function (p) { return pvRiadok(p); }).join("") + "</div></section>";
+        '<div class="sp-tab" role="table">' + hlava + z.map(function (p) {
+          var tl = g[0] === "ziadost" ? '<button type="button" class="btn primary" data-pvq="preverovanie|' + p.id + '">Začať preverovanie</button><button type="button" class="btn ghost danger" data-pvq="zamietnute|' + p.id + '">Zamietnuť</button>'
+            : g[0] === "preverovanie" ? '<a class="btn" href="#prev/' + p.id + '">Pokračovať v kontrole</a>'
+            : g[0] === "doplnit" ? '<button type="button" class="btn" data-pvq="preverovanie|' + p.id + '">Podklady sú doplnené</button>'
+            : '<a class="btn primary" href="#prev/' + p.id + '">Zapísať platbu</a>';
+          var kont = [p.telefon, p.email].filter(Boolean).join(" · ");
+          return pvRiadok(p) + '<div class="pv-caka-akcie" role="row"><span class="pv-sum">žiadosť od ' + dat(p.vytvorene) + (kont ? " · " + esc(kont) : "") + (p.zdroj ? " · " + esc(p.zdroj) : "") + "</span><span>" + tl + "</span></div>";
+        }).join("") + "</div></section>";
     }).join("");
     $("#sp").innerHTML = zalozky("kt") +
       '<div class="sp-uvod"><div><h1>Čaká na kontrolu</h1><p>Všetko, čo pri prevereniach čaká na teba. Kliknutím na riadok otvoríš preverenie.</p></div>' +
         '<span class="sp-novy-tl"><a class="btn" href="#preverenia">Všetky preverenia</a></span></div>' +
       (skupiny || '<div class="sp-prazdne"><img src="typek-postava.png" alt="" width="110" height="124"><h3>Nič nečaká na kontrolu</h3><p>Nové žiadosti z portálu sa ukážu tu a príde ti aj pripomienka.</p></div>');
+    $("#sp").querySelectorAll("[data-pvq]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        var x = b.dataset.pvq.split("|"), zmena = { stav: x[0] };
+        if (x[0] === "zamietnute") { var d = prompt("Prečo zamietnuť? (uloží sa do histórie)", ""); if (d == null) return; zmena.dovod = d.trim() || null; }
+        b.disabled = true;
+        var r = await sb.from("preverenia").update(zmena).eq("id", Number(x[1]));
+        if (r.error) { b.disabled = false; return toast(chybaText(r.error), true); }
+        toast(x[0] === "zamietnute" ? "Žiadosť je zamietnutá." : "Preveruje sa.");
+        pvKontrola();
+      });
+    });
   }
   async function pvPrehlad() {
     $("#sp").innerHTML = zalozky("pv") + '<div class="boot">Načítavam preverenia…</div>';
@@ -1183,6 +1203,12 @@
         '<p class="sp-pozn">' + (S.pv.portal ? "Kupujúci vidia odznak pri " + naPortali + " " + (naPortali === 1 ? "platnom preverení" : "platných prevereniach") + " prepojených s účtom v Týpkovi." :
           "Kupujúci odznaky zatiaľ nevidia. Zapni ich, keď bude na portáli viac kancelárií.") + "</p></div>" +
         '<button type="button" class="btn' + (S.pv.portal ? "" : " primary") + '" id="pv-portal">' + (S.pv.portal ? "Vypnúť odznaky" : "Zapnúť odznaky na portáli") + "</button></section>" +
+      (S.pvOdpoved ? '<details class="sp-box pv-odpoved" id="pv-odpoved"><summary><b>Automatická odpoveď na žiadosť o overenie:</b> ' + (S.pvOdpoved.zapnuta ? "zapnutá" : "vypnutá") + " – upraviť text</summary>" +
+        '<p class="sp-pozn">Tento e-mail dostane každý, kto pošle žiadosť cez formulár na portáli a uvedie e-mail. Namiesto {meno} sa doplní meno alebo názov zo žiadosti. Prázdny riadok oddeľuje odseky.</p>' +
+        '<label class="chk pv-chk"><input type="checkbox" id="pvo-zap"' + (S.pvOdpoved.zapnuta ? " checked" : "") + "> Posielať automatickú odpoveď</label>" +
+        '<label class="field"><span>Predmet e-mailu</span><input id="pvo-predmet" maxlength="150" value="' + esc(S.pvOdpoved.predmet) + '"></label>' +
+        '<label class="field"><span>Text e-mailu (aj s cenou a tým, čo si má žiadateľ pripraviť)</span><textarea id="pvo-text" rows="14" maxlength="6000">' + esc(S.pvOdpoved.text) + "</textarea></label>" +
+        '<div class="sp-uloz"><button type="button" class="btn primary" id="pvo-uloz">Uložiť odpoveď</button></div></details>' : "") +
       '<div class="sp-dlazdice">' +
         pvDl("platne", dlazdica("Platné odznaky", platne.length, "prepojené s Týpkom: " + naPortali)) +
         pvDl("#kontrola", dlazdica("Na kontrole", kontrola.length, nove ? nove + " " + (nove === 1 ? "nová žiadosť" : nove < 5 ? "nové žiadosti" : "nových žiadostí") : "nové, preverujú sa, doplniť", nove ? "pozor" : "")) +
@@ -1201,6 +1227,13 @@
         }).join("") + "</div></div>" +
       '<div id="pv-zoznam"></div>';
     $("#pv-stav").value = S.pvFilter.stav;
+    if ($("#pvo-uloz")) $("#pvo-uloz").addEventListener("click", async function () {
+      this.disabled = true;
+      var r = await sb.rpc("preverenia_odpoved_nastav", { p_zapnuta: $("#pvo-zap").checked, p_predmet: $("#pvo-predmet").value, p_text: $("#pvo-text").value });
+      this.disabled = false;
+      if (r.error) return toast(chybaText(r.error), true);
+      S.pvOdpoved = r.data; toast("Automatická odpoveď je uložená."); pvKresli();
+    });
     $("#sp").querySelectorAll("[data-pv-dl]").forEach(function (b) { b.onclick = function () { S.pvFilter.stav = b.dataset.pvDl; S.pvFilter.druh = ""; pvKresli(); var zz = $("#pv-zoznam"); if (zz) zz.scrollIntoView({ behavior: "smooth", block: "start" }); }; });
     $("#pv-q").addEventListener("input", function (e) { S.pvFilter.q = e.target.value; pvZoznam(); });
     $("#pv-stav").addEventListener("change", function (e) { S.pvFilter.stav = e.target.value; pvKresli(); });
@@ -1420,6 +1453,24 @@
       '<p class="sp-pozn">' + esc(kde) + " Náhľad je podľa uložených údajov.</p>" + '<p class="sp-pozn" id="pv-zaujem"></p>';
     pvZaujem(p);
   }
+  // podnety z portálu (Nahlásiť problém) k tomuto overeniu
+  async function pvPodnety(p) {
+    var r = await sb.from("preverenia_podnety").select("*").eq("preverenie_id", p.id).order("vytvorene", { ascending: false });
+    var el = $("#pv-podnety"); if (!el || r.error || !(r.data || []).length) return;
+    var otv = r.data.filter(function (x) { return !x.vybavene; }).length;
+    el.innerHTML = '<section class="sp-box pv-podnety' + (otv ? " pozor" : "") + '"><h3>Podnety z portálu' + (otv ? " – " + otv + " nevybavené" : "") + "</h3>" + r.data.map(function (x) {
+      return '<div class="pv-podnet' + (x.vybavene ? " hotovy" : "") + '"><p>' + esc(x.sprava) + "</p><small>" + dat(x.vytvorene) + (x.kontakt ? " · kontakt: " + esc(x.kontakt) : " · bez kontaktu") +
+        (x.vybavene ? " · vybavené " + dat(x.vybavene) : "") + "</small>" + (x.vybavene ? "" : '<button type="button" class="btn" data-podnet="' + x.id + '">Označiť ako vybavené</button>') + "</div>";
+    }).join("") + "</section>";
+    el.querySelectorAll("[data-podnet]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        b.disabled = true;
+        var u = await sb.from("preverenia_podnety").update({ vybavene: new Date().toISOString() }).eq("id", Number(b.dataset.podnet));
+        if (u.error) { b.disabled = false; return toast(chybaText(u.error), true); }
+        toast("Podnet je vybavený."); pvPodnety(p);
+      });
+    });
+  }
   // záujem o pečať na portáli: rozbalenia a kliky na kontakt
   async function pvZaujem(p) {
     var r = await sb.from("preverenia_statistika").select("den,rozbalenia,kontakty").eq("preverenie_id", p.id);
@@ -1513,6 +1564,10 @@
             " · žiadosť od " + dat(p.vytvorene) + (p.dovod && (p.stav === "doplnit" || p.stav === "zamietnute" || p.stav === "odobrate") ? '<br><span class="pv-dovod">' + esc(p.dovod) + "</span>" : "") + "</p>") + "</div>" +
         (novy ? "" : '<div class="sp-sumar"><span>Základné body</span><b>' + b.hotove + " z " + b.spolu + "</b></div>") + "</div>" +
       (novy ? "" : pvAkcie(p)) + (p.stav === "schvalene" && !novy ? pvPlatbyHtml(p) : "") +
+      (!novy && p.stav === "aktivne" && p.pecat_token ? '<section class="sp-box pv-pecat-odkaz"><div><h3>Pečať na stiahnutie</h3><p class="sp-pozn">Pošli tento odkaz ' + (kanc ? "kancelárii" : "maklérovi") +
+        ' – stiahne si pečať ako obrázok (PNG, SVG) na web, sociálne siete a vizitky. Funguje len počas platnosti pečate.</p><input id="pv-pecat-url" readonly value="https://realitnytypek.sk/nehnutelnosti/?pecat=' + esc(p.pecat_token) + '"></div>' +
+        '<button type="button" class="btn primary" id="pv-pecat-kopiruj">Skopírovať odkaz</button></section>' : "") +
+      (novy ? "" : '<div id="pv-podnety"></div>') +
       '<form id="pv-form" class="sp-form" novalidate>' +
         '<section class="sp-box"><h3>' + (kanc ? "Kancelária" : "Maklér") + "</h3>" +
           (kanc ? "" : '<div class="form-grid"><label class="field"><span>Kancelária, v ktorej pracuje</span><select id="pv-nadr"><option value="">Samostatný maklér alebo kancelária mimo zoznamu</option>' +
@@ -1598,6 +1653,12 @@
       });
       pvNahlad(p);
       pvFotoUdalosti(p);
+      pvPodnety(p);
+      if ($("#pv-pecat-kopiruj")) $("#pv-pecat-kopiruj").addEventListener("click", function () {
+        var u = $("#pv-pecat-url"); u.select();
+        (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u.value) : Promise.reject()).then(function () { toast("Odkaz je skopírovaný."); },
+          function () { try { document.execCommand("copy"); toast("Odkaz je skopírovaný."); } catch (e) { toast("Odkaz označ a skopíruj ručne.", true); } });
+      });
       $("#pv-zmaz").addEventListener("click", function () { pvZmaz(p); });
       pvPlatbyUdalosti(p);
       pvVTypku(p);

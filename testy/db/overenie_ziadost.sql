@@ -84,3 +84,61 @@ do $$ declare j jsonb; begin
   update preverenia set oblast = null where id = 9201;
   assert (select miesta = '[]'::jsonb from preverenia where id = 9201), 'miesta sa po zmazaní oblasti nevyprázdnili';
 end $$;
+
+-- 189: Ozvite sa mi, podnet, automatická odpoveď, odkaz na pečať
+create function pg_temp.ov2(a text, z text) returns jsonb language plpgsql as $$
+declare ts bigint := extract(epoch from now())::bigint; n int := (random() * 1000000)::int;
+begin
+  loop n := n + 1; exit when left(encode(extensions.digest('typek1|' || a || '|' || z || '|' || ts || '|' || n, 'sha256'), 'hex'), 4) = '0000'; end loop;
+  return jsonb_build_object('ts', ts::text, 'n', n::text);
+end $$;
+update preverenia set oblast = 'Levoča', platne_do = current_date + 300 where id = 9201;
+delete from pripomienky;
+do $$ declare t text; begin
+  -- kontakt overenému maklérovi
+  assert portal_kontakt_makler('22222222-2222-2222-2222-222222222222', 'Klient Novák', '0911 222 333', 'Chcem predať byt', pg_temp.ov2('portal-ozvat', 'ozvat')) = 'ok';
+  assert exists (select 1 from web_kontakty where makler_id = '22222222-2222-2222-2222-222222222222' and zdroj = 'callback' and portal and co like 'Chce, aby ste sa mu ozvali%Chcem predať byt'), 'kontakt maklérovi';
+  assert exists (select 1 from pripomienky where makler_id = '22222222-2222-2222-2222-222222222222' and poznamka like '%chce, aby ste sa ozvali: Klient Novák%'), 'pripomienka maklérovi';
+  begin
+    perform portal_kontakt_makler('33333333-3333-3333-3333-333333333333', 'Klient', '0911 222 333', null, pg_temp.ov2('portal-ozvat', 'ozvat'));
+    assert false, 'kontakt neoverenému maklérovi prešiel';
+  exception when sqlstate '22023' then null; end;
+  -- podnet
+  assert portal_pv_podnet('m:22222222-2222-2222-2222-222222222222', 'Maklérka neprišla na dohodnutú obhliadku.', 'klient@test.sk', pg_temp.ov2('portal-podnet', 'podnet')) = 'ok';
+  assert (select count(*) from preverenia_podnety where preverenie_id = 9201 and kontakt = 'klient@test.sk') = 1, 'podnet sa nezapísal';
+  assert exists (select 1 from pripomienky where poznamka like '⚠️ Podnet k pečati – Jana Nováková:%'), 'správca nedostal podnet';
+  begin
+    perform portal_pv_podnet('m:22222222-2222-2222-2222-222222222222', 'krátke', null, pg_temp.ov2('portal-podnet', 'podnet'));
+    assert false, 'krátky podnet prešiel';
+  exception when sqlstate '22023' then null; end;
+  -- odkaz na pečať: platí len pre aktívnu pečať
+  select pecat_token into t from preverenia where id = 9201;
+  assert t ~ '^[0-9a-f]{40}$', 'token pečate';
+  assert portal_pecat(t)->>'nazov' = 'Jana Nováková' and (portal_pecat(t)->>'zena')::boolean, 'pečať podľa odkazu';
+  assert portal_pecat('x') is null and portal_pecat(repeat('a', 40)) is null, 'pečať pre zlý odkaz';
+  update preverenia set stav = 'odobrate', dovod = 'test' where id = 9201;
+  assert portal_pecat(t) is null, 'odobratá pečať sa dá stiahnuť';
+end $$;
+-- automatická odpoveď: nová žiadosť z portálu sa zaberie raz, ručne zapísané preverenia nie
+do $$ declare j jsonb; begin
+  update preverenia set odpoved_odoslana = null where nazov = 'Eva Testová';
+  j := _preverenia_odpovede(10);
+  assert jsonb_array_length(j->'zoznam') = 1 and j->'zoznam'->0->>'email' = 'eva@test.sk' and j->>'text' like '%{meno}%149 €%', 'odpoveď žiadateľovi: ' || j::text;
+  assert jsonb_array_length(_preverenia_odpovede(10)->'zoznam') = 0, 'odpoveď by odišla dvakrát';
+  assert not has_function_privilege('anon', '_preverenia_odpovede(int)', 'execute') and not has_function_privilege('authenticated', '_preverenia_odpovede(int)', 'execute'), 'odpovede sú dostupné zvonka';
+end $$;
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', false);
+do $$ begin
+  perform preverenia_odpoved_nastav(false, 'x', 'y');
+  assert false, 'maklér zmenil automatickú odpoveď';
+exception when raise_exception then null; end $$;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', false);
+do $$ begin
+  assert (preverenia_odpoved_nastav(false, 'Predmet', 'Nový text odpovede pre žiadateľa.')->>'zapnuta')::boolean = false, 'vypnutie odpovede';
+end $$;
+reset role;
+do $$ begin
+  update preverenia set odpoved_odoslana = null where nazov = 'Eva Testová';
+  assert jsonb_array_length(_preverenia_odpovede(10)->'zoznam') = 0, 'vypnutá odpoveď sa posiela';
+end $$;

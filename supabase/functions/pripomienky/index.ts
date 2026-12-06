@@ -903,6 +903,31 @@ async function odhadEmaily(db: any) {
   return { ok: vysl.chyby.length === 0, ...vysl };
 }
 
+// automatická odpoveď žiadateľovi o overenie (pečať Overený maklér); text si hlavný správca upravuje v Správe zákazníkov
+// deno-lint-ignore no-explicit-any
+async function overenieOdpovede(db: any) {
+  const { data, error } = await db.rpc("_preverenia_odpovede", { p_limit: 10 });
+  if (error) return { ok: false, chyba: error.message };
+  // deno-lint-ignore no-explicit-any
+  const zoz = ((data?.zoznam as any[]) ?? []), predmet = String(data?.predmet || "Vaša žiadosť o overenie"), text = String(data?.text || "");
+  if (!text.trim()) return { ok: true, odoslane: 0 };
+  let odoslane = 0;
+  const chyby: string[] = [];
+  for (const z of zoz) {
+    try {
+      if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(String(z.email || ""))) continue;
+      const odseky = text.split("{meno}").join(String(z.meno || "").trim()).split(/\n\s*\n/).map((o) => o.trim()).filter(Boolean)
+        .map((o) => `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">${esc(o).replace(/\n/g, "<br>")}</p>`).join("");
+      const html = obalPortalu(odseky, "Tento e-mail ste dostali, lebo ste na portáli Týpkove nehnuteľnosti požiadali o overenie. Ak ste žiadosť neposlali vy, napíšte nám a zmažeme ju.");
+      await posli(z.email, predmet.slice(0, 150), html, { odMeno: PORTAL_OD, odpovedat: PORTAL_ODPOVED });
+      odoslane++;
+    } catch (e) {
+      chyby.push(String((e as Error).message || e).slice(0, 200));
+    }
+  }
+  return { ok: chyby.length === 0, odoslane, chyby };
+}
+
 Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
@@ -982,5 +1007,6 @@ Deno.serve(async (req) => {
   };
   const odhad = await odhadEmaily(db).catch((e) => ({ ok: false, chyba: String((e as Error).message || e) }));
   const webPotvrdene = await webPotvrdenia(db).catch((e) => ({ ok: false, chyba: String((e as Error).message || e) }));
-  return Response.json({ ok: true, odoslane, web, registracie, skusobna, potvrdenia, strazca, portal, odhad, webPotvrdene });
+  const overenie = await overenieOdpovede(db).catch((e) => ({ ok: false, chyba: String((e as Error).message || e) }));
+  return Response.json({ ok: true, odoslane, web, registracie, skusobna, potvrdenia, strazca, portal, odhad, webPotvrdene, overenie });
 });

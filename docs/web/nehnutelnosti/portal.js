@@ -1070,6 +1070,7 @@
     var st = document.getElementById("pv-mini-styl") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "pv-mini-styl" }));
     st.textContent = sel.length ? sel.join(",") + "{display:inline-flex}" : "";
     var len = document.getElementById("mk-len"); if (len) len.hidden = !sel.length;
+    var ovp = document.getElementById("ovp"); if (ovp) ovp.hidden = !sel.length;
   }
   // pečať: zlatý ozubený okraj, tmavý stred, nápis hore aj dole, fajka v strede
   function pvNazov(x, kanc) { return kanc ? "Overená kancelária" : x && x.zena ? "Overená maklérka" : "Overený maklér"; }
@@ -1138,6 +1139,7 @@
       (o.length ? '<p class="pv-overili"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +
       '<p class="pv-plati">Overil Realitný týpek' + (x.od ? " " + datumText(x.od) : "") + (x.do ? " · platí do " + datumText(x.do) : "") + "</p>" +
       '<a class="pv-ako" href="' + esc(odkazOverenie()) + '" data-overenie>Ako overujeme ' + (kanc ? "kancelárie" : "maklérov") + " a prečo pečať nedostane hocikto" + IC.sipka + "</a>" +
+      (x._k ? '<button type="button" class="pv-podnet" data-akcia="podnet" data-kluc="' + esc(x._k) + '" data-meno="' + (kanc ? "overenou kanceláriou" : x.zena ? "overenou maklérkou" : "overeným maklérom") + '">Nahlásiť problém</button>' : "") +
       "</div></div></div>";
   }
   // miesta v detaile ponuky (data-pv = "m:id" alebo "k:slug", data-pv-cast = odznak / panel) – vyplnia sa, keď prídu odznaky
@@ -1206,6 +1208,7 @@
           (m.roky && !pvMaPrax(PV.m[m.id]) ? "<span>" + m.roky + " " + sklon(m.roky, "rok", "roky", "rokov") + " v realitách</span>" : "") + "</div>" +
         (PV.m[m.id] ? pvHlavneHtml(PV.m[m.id], 4, pvid) : "") + pvPanel(PV.m[m.id], false, pvid) +
         '<div class="mk-akcie">' +
+          (PV.m[m.id] ? '<button type="button" class="btn btn-zlate mk-ozvat" data-akcia="ozvat" data-makler="' + esc(m.id) + '" data-meno="' + esc(m.meno) + '">Chcem, aby sa mi ozval' + (PV.m[m.id].zena ? "a" : "") + "</button>" : "") +
           (m.ponuk ? '<button type="button" class="btn btn-ink" data-mk-ponuky="' + esc(m.id) + '">Ponuky makléra</button>' : "") +
           (m.telefon ? '<button type="button" class="btn btn-obrys" data-akcia="telefon" data-tel="' + esc(m.telefon) + '">' + IC.tel + "Telefón</button>" : "") +
           (m.web ? '<a class="btn btn-jemne" href="' + esc(m.web) + '" target="_blank" rel="noopener">' + IC.web + "Web makléra</a>" : "") +
@@ -1407,6 +1410,101 @@
       return rpc("portal_ziadost_overenie", { p_druh: v.druh, p_nazov: v.nazov, p_telefon: v.telefon || null, p_email: v.email || null,
         p_udaje: { kancelaria: v.kancelaria || null, web: v.web || null, oblast: v.oblast || null, sprava: v.sprava || null }, p_overenie: { ts: ov.ts, n: ov.n, med: med } });
     }).then(function () { ZO.posiela = false; ZO.hotovo = true; kresliFormularOverenie(); }, function (e) { ZO.posiela = false; ZO.chyba = e.message; kresliFormularOverenie(); });
+  }
+
+  // ================================================================ Ozvite sa mi (overený maklér) a Nahlásiť problém
+  var MF = null;
+  function mfHtml() {
+    var o = MF.typ === "ozvat", v = MF.v;
+    if (MF.hotovo) {
+      return '<div class="fz-hotovo"><h3>' + (o ? "Správa je odoslaná" : "Ďakujeme za podnet") + "</h3><p>" +
+        (o ? esc(MF.meno || "Maklér") + " dostane váš kontakt a ozve sa vám." : "Každý podnet osobne preveríme. Ak ste nechali kontakt, dáme vám vedieť, ako to dopadlo.") + "</p>" +
+        '<button type="button" class="btn btn-ink" data-akcia="zavriet">Zavrieť</button></div>';
+    }
+    return '<form class="fz" id="form-mf" novalidate>' +
+      '<p class="fz-uvod">' + (o ? "Nechajte kontakt a " + esc(MF.meno || "maklér") + " sa vám ozve." : "Napíšte, čo sa stalo pri spolupráci s " + esc(MF.meno || "overeným maklérom") + ". Podnet príde nám, nie maklérovi.") + "</p>" +
+      (o ? '<label>Meno a priezvisko<input class="vstup" name="meno" autocomplete="name" maxlength="80" required value="' + esc(v.meno || "") + '"></label>' +
+           '<label>Telefón alebo e-mail<input class="vstup" name="kontakt" autocomplete="tel" maxlength="120" required value="' + esc(v.kontakt || "") + '"></label>' +
+           '<label>S čím potrebujete pomôcť? (nepovinné)<textarea class="vstup" name="co" rows="3" maxlength="1500" placeholder="napr. chcem predať byt v Levoči">' + esc(v.co || "") + "</textarea></label>"
+         : '<label>Čo sa stalo?<textarea class="vstup" name="co" rows="5" maxlength="2000" required>' + esc(v.co || "") + "</textarea></label>" +
+           '<label>Váš telefón alebo e-mail (nepovinné)<input class="vstup" name="kontakt" maxlength="160" value="' + esc(v.kontakt || "") + '"></label>') +
+      '<input class="med" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      (MF.chyba ? '<p class="chyba" role="alert">' + esc(MF.chyba) + "</p>" : "") +
+      '<button class="btn btn-zlate" type="submit"' + (MF.posiela ? " disabled" : "") + ">" + (MF.posiela ? '<span class="toci" aria-hidden="true"></span>Odosielam…' : o ? "Odoslať" : "Odoslať podnet") + "</button>" +
+      '<p class="fz-pozn">Vaše údaje použijeme iba na vybavenie tejto správy. <a href="' + esc(ROOT) + 'ochrana-udajov.html" target="_blank" rel="noopener">Ochrana osobných údajov</a></p></form>';
+  }
+  function mfKresli(fokus) {
+    var t = $("#panel-telo-mf"); if (!t || !MF) return;
+    t.innerHTML = mfHtml();
+    var f = $("#form-mf");
+    if (f) f.addEventListener("focusin", function () { overenie("portal-" + MF.typ, MF.typ); }, { once: true });
+    if (fokus) { var x = $('[name="' + fokus + '"]', t); if (x) x.focus(); }
+  }
+  function mfOtvor(typ, kluc, meno) {
+    MF = { typ: typ, kluc: kluc, meno: meno, posiela: false, chyba: "", hotovo: false, v: {} };
+    otvorPanel(typ === "ozvat" ? "Ozvite sa mi" : "Nahlásiť problém", "panel-telo-mf");
+    mfKresli();
+    setTimeout(function () { var x = $("#form-mf .vstup"); if (x) x.focus(); }, 60);
+  }
+  function mfOdosli(f) {
+    var o = MF.typ === "ozvat", med = f.web.value;
+    MF.v = { meno: f.meno ? f.meno.value.trim() : "", kontakt: f.kontakt.value.trim(), co: f.co.value.trim() };
+    if (o && MF.v.meno.length < 2) { MF.chyba = "Napíšte svoje meno."; mfKresli("meno"); return; }
+    if (o && MF.v.kontakt.length < 5) { MF.chyba = "Napíšte telefón alebo e-mail, aby sa vám maklér mohol ozvať."; mfKresli("kontakt"); return; }
+    if (!o && MF.v.co.length < 10) { MF.chyba = "Napíšte prosím, čo sa stalo (aspoň pár slov)."; mfKresli("co"); return; }
+    MF.chyba = ""; MF.posiela = true; mfKresli();
+    var typ = MF.typ;
+    overenie("portal-" + typ, typ).then(function (ov) {
+      delete POW[typ];
+      var ovr = { ts: ov.ts, n: ov.n, med: med };
+      return o ? rpc("portal_kontakt_makler", { p_makler: MF.kluc, p_meno: MF.v.meno, p_kontakt: MF.v.kontakt, p_co: MF.v.co || null, p_overenie: ovr })
+               : rpc("portal_pv_podnet", { p_kluc: MF.kluc, p_sprava: MF.v.co, p_kontakt: MF.v.kontakt || null, p_overenie: ovr });
+    }).then(function () { MF.posiela = false; MF.hotovo = true; mfKresli(); }, function (e) { MF.posiela = false; MF.chyba = e.message; mfKresli(); });
+  }
+
+  // ================================================================ stiahnutie pečate (odkaz dostane overený po zaplatení)
+  function pecatZAdresy() { var t = new URLSearchParams(location.search).get("pecat"); return t && /^[0-9a-f]{40}$/.test(t) ? t : ""; }
+  function pecatSvg(kanc, zena, px) {
+    var d = document.createElement("div"); d.innerHTML = pvPecat(kanc, zena);
+    var sv = d.firstChild; sv.setAttribute("xmlns", "http://www.w3.org/2000/svg"); sv.setAttribute("width", px); sv.setAttribute("height", px);
+    sv.setAttribute("font-family", "Arial, Helvetica, sans-serif"); sv.removeAttribute("class");
+    return new XMLSerializer().serializeToString(sv);
+  }
+  function stiahni(blob, nazov) {
+    var a = document.createElement("a"), u = URL.createObjectURL(blob);
+    a.href = u; a.download = nazov; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+  }
+  function pecatStiahni(kanc, zena, format, px) {
+    var meno = "pecat-" + (kanc ? "overena-kancelaria" : zena ? "overena-maklerka" : "overeny-makler"), svg = pecatSvg(kanc, zena, px);
+    if (format === "svg") return stiahni(new Blob([svg], { type: "image/svg+xml" }), meno + ".svg");
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement("canvas"); c.width = px; c.height = px; c.getContext("2d").drawImage(img, 0, 0, px, px);
+      c.toBlob(function (b) { if (b) stiahni(b, meno + "-" + px + ".png"); else toast("Obrázok sa nepodarilo pripraviť. Skúste formát SVG."); }, "image/png");
+    };
+    img.onerror = function () { toast("Obrázok sa nepodarilo pripraviť. Skúste formát SVG."); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  function ukazPecat(token) {
+    odidZDetailu();
+    S.detail = "pecat"; S.predat = false; document.body.classList.remove("v-predat"); document.body.classList.add("je-detail");
+    $("#zoznam").hidden = true;
+    var el = $("#detail"); el.hidden = false; window.scrollTo(0, 0);
+    document.title = "Vaša pečať · Týpkove nehnuteľnosti";
+    el.innerHTML = '<div class="detail ov"><div class="obal"><div class="pc" id="pc"><div class="boot">Načítavam pečať…</div></div></div></div>';
+    rpc("portal_pecat", { p_token: token }).then(function (d) {
+      var b = $("#pc"); if (!b || S.detail !== "pecat") return;
+      if (!d) { b.innerHTML = prazdne("Tento odkaz už neplatí", "Pečať je možné stiahnuť len počas platnosti overenia. Napíšte nám na info@realitnytypek.sk.", '<a class="btn btn-ink" href="' + esc(ROOT) + '" data-akcia="spat">Na portál</a>'); return; }
+      var kanc = d.druh === "kancelaria", n = pvNazov(d, kanc);
+      b.innerHTML = '<div class="pc-pecat">' + pvPecat(kanc, d.zena) + "</div>" +
+        '<div class="pc-tx"><span class="ov-stitok">Pečať Realitného týpka</span><h1>' + esc(d.nazov) + "</h1>" +
+        "<p>Gratulujeme – pečať <b>" + n + "</b> je vaša" + (d.do ? " do " + esc(datumText(d.do)) : "") + ". Stiahnite si ju a použite na webe, sociálnych sieťach, v podpise e-mailu alebo na vizitke.</p>" +
+        '<div class="pc-tl"><button type="button" class="btn btn-zlate" data-pecat-stiahni="png|1200">Stiahnuť obrázok (PNG, veľký)</button>' +
+          '<button type="button" class="btn btn-obrys" data-pecat-stiahni="png|400">PNG malý</button>' +
+          '<button type="button" class="btn btn-obrys" data-pecat-stiahni="svg|1200">SVG pre tlač</button></div>' +
+        '<p class="pc-pozn">Tip: pečať prepojte s odkazom <b>realitnytypek.sk/nehnutelnosti/overenie</b>, aby si klienti mohli overiť, čo znamená. Pečať sa smie používať len počas platnosti overenia.</p></div>';
+      b.dataset.kanc = kanc ? "1" : ""; b.dataset.zena = d.zena ? "1" : "";
+    }, function (e) { var b = $("#pc"); if (b) b.innerHTML = prazdne("Pečať sa nepodarilo načítať", e.message, ""); });
   }
 
   // ================================================================ spoločné: bočný panel s formulárom
@@ -2163,6 +2261,13 @@
         '<div id="ov-mriezka" class="kn-mriezka">' + kostry(3) + "</div></section>" +
       '<section class="ov-pozn"><h3>Pečať je náš záväzok</h3><p>Za každou pečaťou stojí overenie, ktoré sme spravili my. Na kvalitu overených maklérov dohliadame aj po udelení pečate – a ak by sa vám niečo nepáčilo, ' +
         'napíšte nám na <a href="mailto:info@realitnytypek.sk?subject=Podnet%20k%20overen%C3%A9mu%20makl%C3%A9rovi">info@realitnytypek.sk</a>. Každý podnet osobne preveríme.</p></section>' +
+      '<section class="kn-sek ov-sek" aria-labelledby="ov-ziskate"><h2 id="ov-ziskate">Čo overením získate</h2>' +
+        '<p class="ov-pod">Pre maklérov a realitné kancelárie, ktorí chcú, aby ich klienti našli a verili im.</p>' +
+        '<div class="ov-preco">' + [
+          ["Pečať, ktorú je vidieť", "Pri vašom mene, na každej ponuke aj na vašom webe. Dostanete ju aj ako obrázok na sociálne siete, do podpisu a na vizitku."],
+          ["Prednosť v zozname a na mape", "Overení makléri sú v zozname prví a klienti vás nájdu na mape podľa mesta, kde pôsobíte."],
+          ["Karta, ktorá predáva za vás", "Prax, výsledky, recenzie a služby na jednom mieste – a tlačidlo, ktorým vám klient nechá kontakt."],
+        ].map(function (x, i) { return '<article class="ov-preco-k ov-ziskate-k" data-rv style="--rd:' + i * 80 + 'ms">' + PV_IKONA + "<h3>" + esc(x[0]) + "</h3><p>" + esc(x[1]) + "</p></article>"; }).join("") + "</div></section>" +
       '<section class="ov-cta"><div><h2>Si maklér alebo realitná kancelária?</h2><p>Požiadaj o overenie. Ak spĺňaš podmienky, pečať ukáže klientom, že sa na teba môžu stopercentne spoľahnúť.</p></div>' +
         '<button type="button" class="btn btn-zlate" data-akcia="ziadost-overenie">Požiadať o overenie</button></section>' +
       "</div></div>";
@@ -2172,7 +2277,8 @@
     if (ovCiel()) ovSkoc(ovCiel(), true);
     Promise.all([nacitajMaklerov(), nacitajPreverenia()]).then(function () {
       if (S.detail !== "overenie") return;
-      OVF.q = ""; OVF.mapa = null;
+      OVF.q = OVF.start || ""; OVF.start = ""; OVF.mapa = null;
+      var oq = $("#ov-q"); if (oq) oq.value = OVF.q;
       ovKresliZoznamy(); ovKresliMapu();
       var dl = $("#ov-miesta"); if (dl) dl.innerHTML = Object.keys(ovMiesta()).sort(function (a, b) { return a.localeCompare(b, "sk"); }).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
       if (ovCiel()) ovSkoc(ovCiel(), true);
@@ -2244,10 +2350,10 @@
     }, function () { el.hidden = true; });
   }
   // cieľ na stránke overenia podľa adresy (#kancelarie = zoznam overených kancelárií)
-  function ovCiel() { return location.hash === "#kancelarie" ? "kancelarie" : ""; }
+  function ovCiel() { return location.hash === "#kancelarie" ? "kancelarie" : location.hash === "#hladaj" ? "hladaj" : ""; }
   function ovSkoc(kam, hned) {
     var ako = hned || MALO_POHYBU ? "instant" : "smooth";
-    var c = kam === "kancelarie" ? $("#ov-kancelarie") : null;
+    var c = kam === "kancelarie" ? $("#ov-kancelarie") : kam === "hladaj" ? $("#ov-hladaj") : null;
     if (c) c.scrollIntoView({ behavior: ako, block: "start" }); else window.scrollTo({ top: 0, behavior: ako });
   }
   function ukazDetail(id) {
@@ -2295,6 +2401,7 @@
     if (kn) return ukazKancelariu(kn);
     if (predatZAdresy()) return ukazPredat((location.hash || "").slice(1));
     if (overenieZAdresy()) return ukazOverenie();
+    if (pecatZAdresy()) return ukazPecat(pecatZAdresy());
     var id = idZAdresy();
     if (id) ukazDetail(id); else ukazZoznam(obnovScroll);
   }
@@ -2308,6 +2415,8 @@
     var t = e.target;
     if (!(t.closest && t.closest(".tn-ov"))) $$(".tn-ov.otv").forEach(function (x) { x.classList.remove("otv"); });
     if (t.closest && t.closest("#ov-zrus")) { ovVyber("", false); return; }
+    var bps = t.closest && t.closest("[data-pecat-stiahni]");
+    if (bps) { var pp = bps.dataset.pecatStiahni.split("|"), pc = $("#pc"); if (pc) pecatStiahni(!!pc.dataset.kanc, !!pc.dataset.zena, pp[0], +pp[1]); return; }
     var blen = t.closest && t.closest("#mk-len");
     if (blen) { MK.len = !MK.len; blen.setAttribute("aria-pressed", MK.len ? "true" : "false"); kresliMaklerov(); return; }
     // odkaz na ponuku
@@ -2461,6 +2570,8 @@
     if (ak === "vm-cela") { prepniCeluMapu(); return; }
     if (ak === "chcem-makler") { otvorChcemMakler(); return; }
     if (ak === "ziadost-overenie") { otvorZiadostOverenie(); return; }
+    if (ak === "ozvat") { mfOtvor("ozvat", b.dataset.makler, b.dataset.meno); return; }
+    if (ak === "podnet") { mfOtvor("podnet", b.dataset.kluc, b.dataset.meno); return; }
     if (ak === "chcem-predat") { otvorPredaj(); return; }
     if (ak === "strazca") { otvorStrazcu(); return; }
     if (ak === "sledovat-cenu" && P) { otvorStrazcu({ id: P.id, nazov: nazov(P) + (P.obec ? ", " + P.obec : "") + " · " + cenaText(P) }); return; }
@@ -2520,6 +2631,12 @@
     }
     if (e.target.id === "form-zaujem") { e.preventDefault(); if (!Z.posiela) odosliFormular(e.target); }
     if (e.target.id === "form-makler") { e.preventDefault(); if (!ZM.posiela) odosliMakler(e.target); }
+    if (e.target.id === "form-mf") { e.preventDefault(); if (MF && !MF.posiela) mfOdosli(e.target); }
+    if (e.target.id === "ovp-form") {
+      e.preventDefault(); OVF.start = (e.target.lokalita.value || "").trim();
+      if (S.detail === "overenie") { ovVyber(OVF.start, true); OVF.start = ""; return; }
+      chodNa(odkazOverenie() + "#hladaj", ukazOverenie);
+    }
     if (e.target.id === "form-overenie") { e.preventDefault(); if (!ZO.posiela) odosliOverenie(e.target); }
     if (e.target.id === "form-strazca") { e.preventDefault(); if (!SZ.posiela) odosliStrazcu(e.target); }
     if (e.target.id === "form-odhad") { e.preventDefault(); if (!OD.posiela) odosliOdhad(e.target); }
@@ -2626,6 +2743,9 @@
   } else if (overenieZAdresy()) {
     S.zoznamUrl = ROOT;
     ukazOverenie();
+  } else if (pecatZAdresy()) {
+    S.zoznamUrl = ROOT;
+    ukazPecat(pecatZAdresy());
   } else if (predatZAdresy()) {
     citajFiltre();
     nacitajPonuky().then(function () { prepocitaj(); }, function () { kresliKarty(); kresliListu(); });

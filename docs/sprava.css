@@ -317,4 +317,19 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
 .pv-caka h3 { margin: 0 }
 .pv-caka-n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--line); font-size: 12.5px; font-weight: 800; vertical-align: 2px }
 .pv-caka .sp-tab { margin-top: 8px }
+/* dávka 4: rýchle tlačidlá, automatická odpoveď, odkaz na pečať, podnety */
+.pv-caka-akcie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 8px 16px 12px; border-bottom: 1px solid var(--line) }
+.pv-caka-akcie > span:last-child { display: inline-flex; flex-wrap: wrap; gap: 8px }
+.pv-odpoved { margin-bottom: 14px }
+.pv-odpoved summary { cursor: pointer }
+.pv-odpoved[open] summary { margin-bottom: 10px }
+.pv-odpoved textarea { font: inherit; line-height: 1.5 }
+.pv-pecat-odkaz { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-bottom: 14px }
+.pv-pecat-odkaz input { width: 100%; font-size: 13px }
+.pv-podnety.pozor { border-left: 4px solid var(--warn) }
+.pv-podnet { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; justify-items: start }
+.pv-podnet p { margin: 0; white-space: pre-wrap }
+.pv-podnet small { color: var(--muted) }
+.pv-podnet.hotovy { opacity: .6 }
+@media (max-width: 560px) { .pv-pecat-odkaz { grid-template-columns: minmax(0, 1fr) } }
 

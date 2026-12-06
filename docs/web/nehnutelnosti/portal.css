@@ -1168,3 +1168,25 @@ body.v-overenie .tn-ov>.tn-overeni{background:var(--ink);color:var(--cream)}
 .ov-pin.akt{background:var(--ink);border-color:var(--ink);color:var(--cream)}
 .ov-vysledok{margin:12px 0 0;font-weight:700;color:var(--ink);min-height:1.4em}
 .ov-pin i{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--gold);color:var(--ink);font-style:normal;font-size:11.5px}
+/* dávka 4: pás na úvode, Ozvite sa mi, Nahlásiť problém, stiahnutie pečate */
+.ovp{padding:10px 0 4px}
+.ovp[hidden]{display:none}
+.ovp-in{display:flex;flex-wrap:wrap;align-items:center;gap:16px 22px;padding:20px 24px;border-radius:26px;background:var(--ink);color:var(--cream)}
+.ovp-in>.tn-pecat{flex:none;width:54px;height:54px}
+.ovp-tx{flex:1 1 260px}
+.ovp-tx h2{margin:0;font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(19px,2.2vw,24px);line-height:1.2;color:var(--paper)}
+.ovp-tx p{margin:4px 0 0;font-size:15px;color:var(--cream)}
+.ovp-tx a{color:var(--goldsoft)}
+.ovp-form{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 360px}
+.ovp-form input{flex:1 1 180px;min-height:50px;padding:0 18px;border-radius:999px;border:0;background:var(--paper);color:var(--ink);font:inherit;font-size:16px}
+.ovp-form .btn{flex:0 0 auto}
+.mk-akcie .mk-ozvat{grid-column:1/-1}
+.pv-podnet{grid-column:1/-1;justify-self:start;padding:0;border:0;background:none;color:var(--slate);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.pv-podnet:hover{color:var(--ink)}
+.pc{display:grid;grid-template-columns:minmax(200px,320px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin:28px 0 60px;padding:clamp(22px,4vw,44px);border-radius:32px;background:var(--paper);box-shadow:var(--tien)}
+.pc-pecat svg{display:block;width:100%;height:auto;filter:drop-shadow(0 12px 22px rgba(30,42,53,.25))}
+.pc-tx h1{margin:10px 0 8px;font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(26px,4vw,40px);line-height:1.1}
+.pc-tl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.pc-pozn{font-size:14px;color:var(--slate)}
+@media (max-width:760px){.pc{grid-template-columns:minmax(0,1fr)}.pc-pecat{max-width:240px;margin:0 auto}.ovp-in{padding:18px}}
+
