@@ -44,6 +44,18 @@ with sync_playwright() as p:
     check("údaje z Týpka (aktívni makléri)", a.locator(".pv-dl").count() == 1 and "Aktívni makléri" in a.locator(".pv-dl").inner_text())
     check("platba pred schválením sa nedá zapísať", a.locator("#pvp-form").count() == 0 and "až po schválení" in a.locator("#pv-platby").inner_text())
     a.screenshot(path=SH+"preverenia_kancelaria.png", full_page=True)
+    # logo kancelárie v overení: nahrať (zmenší sa a uloží ako odkaz), odstrániť
+    import base64
+    PNG=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAAKklEQVR42u3OMQEAAAgDoK1/aI3hAQUImNzWQkJCQkJCQkJCQkJCQkJCQkLiXgFpCgFBq8dVUwAAAABJRU5ErkJggg==")
+    check("fotka: pole s tlačidlom Nahrať logo", "Nahrať logo" in a.locator("#pv-foto").inner_text())
+    a.set_input_files("#pv-foto-subor", files=[{"name": "logo.png", "mimeType": "image/png", "buffer": PNG}])
+    a.wait_for_function("document.querySelector('#pv-foto img') !== null", timeout=10000); a.wait_for_timeout(300)
+    foto=sql("select coalesce(foto, '') from preverenia where id=%s" % kid)
+    check("fotka: uložený odkaz do úložiska preverenia (%s)" % foto[-40:], "/storage/v1/object/public/preverenia/%s/" % kid in foto and foto.endswith(".webp"))
+    check("fotka: náhľad a tlačidlá Zmeniť / Odstrániť", "Zmeniť logo" in a.locator("#pv-foto").inner_text() and a.locator("#pv-foto-zmaz").count() == 1)
+    a.once("dialog", lambda d: d.accept())
+    a.locator("#pv-foto-zmaz").click(); a.wait_for_function("document.querySelector('#pv-foto img') === null", timeout=10000); a.wait_for_timeout(300)
+    check("fotka: odstránená", sql("select foto is null from preverenia where id=%s" % kid) == "t")
 
     # ---- maklér pod kanceláriou, prepojený s Janou; prevzatie bodov kancelárie
     a.locator('a[href="#prev-novy/%s"]' % kid).click(); a.wait_for_selector("#pv-nazov")

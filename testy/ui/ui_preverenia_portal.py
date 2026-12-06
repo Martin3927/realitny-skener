@@ -70,6 +70,14 @@ with sync_playwright() as p:
     jana.locator(".pv-odznak").click(); pg.wait_for_timeout(700)
     check("druhý klik zbalí", jana.locator(".pv-odznak").get_attribute("aria-expanded") == "false" and not roll.locator(".pv-panel").is_visible())
     pg.close()
+    # fotka, kde pôsobí a telefón z overenia na karte makléra (keď ich nemá z profilu ani z webu)
+    sql("update preverenia set foto='https://x.supabase.co/storage/v1/object/public/preverenia/1/jana.webp', oblast='Levoča a okolie', telefon='0900 111 222' where makler_id='%s'" % JANA)
+    sql("update makleri set foto=null, telefon=null where id='%s'" % JANA)
+    pg=otvor(b, PORTAL + "#makleri"); pg.wait_for_selector(".mk", timeout=15000); pg.wait_for_timeout(500)
+    jana=pg.locator("#mk-mriezka .mk:has-text('Jana Nováková')")
+    check("karta: fotka z overenia", "preverenia/1/jana.webp" in (jana.locator(".mk-foto img").get_attribute("src") or ""))
+    check("karta: kde pôsobí a telefón z overenia", "Levoča a okolie" in jana.locator(".mk-cipy").inner_text() and jana.locator('[data-akcia="telefon"]').count() == 1)
+    pg.close()
 
     # stránka overenia
     pg=otvor(b, PORTAL + "?stranka=overenie")

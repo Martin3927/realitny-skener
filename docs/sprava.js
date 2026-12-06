@@ -1473,7 +1473,7 @@
           '<div class="form-grid">' + pole("pv-nazov", kanc ? "Názov kancelárie *" : "Meno a priezvisko *", p.nazov, "text", ' required maxlength="160"') +
             (kanc ? pole("pv-ico", "IČO", p.ico, "text", ' maxlength="20"') + pole("pv-kontakt", "Kontaktná osoba / konateľ", p.kontakt_meno, "text", ' maxlength="120"') : "") +
             pole("pv-tel", "Telefón", p.telefon, "tel", ' maxlength="60"') + pole("pv-email", "E-mail", p.email, "email", ' maxlength="160"') + pole("pv-web", "Web", p.web, "url", ' maxlength="300" placeholder="https://"') +
-          "</div>" + '<div class="form-grid">' + (kanc ? pole("pv-adresa", "Adresa kancelárie", p.adresa, "text", ' maxlength="300" placeholder="ulica, mesto – ukáže sa kupujúcim"') : "") + pole("pv-oblast", "Kde pôsobí", p.oblast, "text", ' maxlength="300" placeholder="okresy, mestá"') + "</div></section>" +
+          "</div>" + '<div class="form-grid">' + (kanc ? pole("pv-adresa", "Adresa kancelárie", p.adresa, "text", ' maxlength="300" placeholder="ulica, mesto – ukáže sa kupujúcim"') : "") + pole("pv-oblast", "Kde pôsobí", p.oblast, "text", ' maxlength="300" placeholder="okresy, mestá"') + "</div>" + pvFotoHtml(p, novy) + "</section>" +
         pvTypekHtml(p) +
         '<section class="sp-box pv-udaje"><h3>Údaje</h3>' + PV_UDAJE.map(function (g) {
           var polia = g[1].filter(function (f) { return f[3].indexOf(pvPre(p.druh)) >= 0; });
@@ -1536,6 +1536,7 @@
         });
       });
       pvNahlad(p);
+      pvFotoUdalosti(p);
       $("#pv-zmaz").addEventListener("click", function () { pvZmaz(p); });
       pvPlatbyUdalosti(p);
       pvVTypku(p);
@@ -1543,6 +1544,82 @@
       $("#pv-nazov").focus();
     }
     window.scrollTo(0, 0);
+  }
+  // fotka makléra / logo kancelárie na portáli (úložisko „preverenia“, v DB len odkaz)
+  function pvFotoHtml(p, novy) {
+    var kanc = p.druh === "kancelaria";
+    return '<div class="pv-foto" id="pv-foto">' +
+      '<span class="pv-foto-nahlad' + (kanc ? " logo" : "") + '">' + (p.foto ? '<img src="' + esc(p.foto) + '" alt="">' : "<i>" + (kanc ? "Logo" : "Fotka") + "</i>") + "</span>" +
+      "<div><b>" + (kanc ? "Logo kancelárie na portáli" : "Fotka makléra na portáli") + "</b>" +
+      '<p class="sp-pozn">' + (novy ? "Fotku pridáš po uložení žiadosti."
+        : "Ukáže sa na karte " + (kanc ? "kancelárie" : "makléra") + " v Týpkových nehnuteľnostiach, keď má " + (kanc ? "kancelária" : "maklér") + " pečať. Má prednosť pred " + (kanc ? "logom z nastavení kancelárie" : "fotkou z profilu a webu") + ". JPG, PNG alebo WebP.") + "</p>" +
+      (novy ? "" : '<div class="pv-foto-tl"><label class="btn"><input type="file" id="pv-foto-subor" accept="image/jpeg,image/png,image/webp" hidden>' + (p.foto ? "Zmeniť" : "Nahrať") + (kanc ? " logo" : " fotku") + "</label>" +
+        (p.foto ? '<button type="button" class="btn ghost" id="pv-foto-zmaz">Odstrániť</button>' : "") + "</div>") +
+      "</div></div>";
+  }
+  function pvFotoUdalosti(p) {
+    var f = $("#pv-foto-subor"), z = $("#pv-foto-zmaz");
+    if (f) f.addEventListener("change", function () { if (f.files && f.files[0]) pvFotoNahraj(p, f.files[0]); f.value = ""; });
+    if (z) z.addEventListener("click", function () { pvFotoZmaz(p); });
+  }
+  function pvFotoPrekresli(p) {
+    var b = $("#pv-foto"); if (!b) return;
+    b.outerHTML = pvFotoHtml(p, false);
+    pvFotoUdalosti(p);
+  }
+  // zmenší obrázok na najviac 800 px; fotka → JPG, logo/PNG → WebP (s priehľadnosťou), inak PNG
+  function pvZmensi(subor) {
+    return new Promise(function (ok, chyba) {
+      var img = new Image(), u = URL.createObjectURL(subor);
+      img.onload = function () {
+        URL.revokeObjectURL(u);
+        var k = Math.min(1, 800 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        var x = c.getContext("2d"), alfa = subor.type !== "image/jpeg";
+        if (!alfa) { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); }
+        x.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) {
+          if (!b) return chyba(new Error("Obrázok sa nepodarilo spracovať."));
+          var typ = /^image\/(jpeg|png|webp)$/.test(b.type) ? b.type : "image/png";
+          ok({ blob: b, typ: typ, pripona: typ.split("/")[1].replace("jpeg", "jpg") });
+        }, alfa ? "image/webp" : "image/jpeg", 0.86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); chyba(new Error("Súbor sa nedá otvoriť ako obrázok.")); };
+      img.src = u;
+    });
+  }
+  function pvFotoCesta(url) { var m = /\/object\/public\/preverenia\/(.+)$/.exec(url || ""); return m ? decodeURIComponent(m[1]) : null; }
+  async function pvFotoNahraj(p, subor) {
+    if (!/^image\/(jpeg|png|webp)$/.test(subor.type)) return toast("Vyber obrázok JPG, PNG alebo WebP.", true);
+    if (subor.size > 20 * 1024 * 1024) return toast("Obrázok je príliš veľký (najviac 20 MB).", true);
+    var box = $("#pv-foto"); if (box) box.classList.add("nahravam");
+    try {
+      var z = await pvZmensi(subor);
+      var cesta = p.id + "/" + Date.now().toString(36) + "." + z.pripona;
+      var up = await sb.storage.from("preverenia").upload(cesta, z.blob, { contentType: z.typ, upsert: false, cacheControl: "31536000" });
+      if (up.error) throw up.error;
+      var url = sb.storage.from("preverenia").getPublicUrl(cesta).data.publicUrl;
+      var r = await sb.from("preverenia").update({ foto: url }).eq("id", p.id).select("foto").single();
+      if (r.error) throw r.error;
+      var stara = pvFotoCesta(p.foto);
+      p.foto = r.data.foto;
+      if (stara) sb.storage.from("preverenia").remove([stara]).catch(function () {});
+      pvFotoPrekresli(p);
+      toast((p.druh === "kancelaria" ? "Logo je uložené." : "Fotka je uložená.") + (p.stav === "aktivne" ? " Na portáli sa ukáže hneď." : ""));
+    } catch (e) {
+      if (box) box.classList.remove("nahravam");
+      toast("Fotku sa nepodarilo uložiť: " + chybaText(e), true);
+    }
+  }
+  async function pvFotoZmaz(p) {
+    if (!confirm(p.druh === "kancelaria" ? "Odstrániť logo z overenia?" : "Odstrániť fotku z overenia?")) return;
+    var r = await sb.from("preverenia").update({ foto: null }).eq("id", p.id);
+    if (r.error) return toast(chybaText(r.error), true);
+    var stara = pvFotoCesta(p.foto);
+    p.foto = null;
+    if (stara) sb.storage.from("preverenia").remove([stara]).catch(function () {});
+    pvFotoPrekresli(p);
+    toast("Odstránené.");
   }
   function pvDataZFormu(p) {
     var nazov = $("#pv-nazov").value.trim();

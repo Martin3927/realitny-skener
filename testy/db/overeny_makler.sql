@@ -80,6 +80,32 @@ do $$ begin
 exception when raise_exception then null; end $$;
 reset role;
 
+-- 184: fotka a údaje z overenia na karte overeného makléra (ak ich nemá z profilu ani z webu)
+update makleri set telefon = null, foto = null where id = '22222222-2222-2222-2222-222222222222';
+update preverenia set foto = 'https://x.supabase.co/storage/v1/object/public/preverenia/9101/jana.webp',
+  oblast = '  Spišská Nová Ves,   Levoča ', telefon = '0900 111 222', web = 'https://jana.sk/' where id = 9101;
+update preverenia set foto = 'https://x.supabase.co/storage/v1/object/public/preverenia/9102/logo.png' where id = 9102;
+set role anon;
+do $$ declare j jsonb := (select x from jsonb_array_elements(portal_makleri()->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222');
+begin
+  assert j->>'foto' = 'https://x.supabase.co/storage/v1/object/public/preverenia/9101/jana.webp', 'fotka z overenia: ' || coalesce(j->>'foto', 'null');
+  assert j->>'oblast' = 'Spišská Nová Ves, Levoča', 'oblasť z overenia: ' || coalesce(j->>'oblast', 'null');
+  assert (j->>'roky')::int = 11, 'roky praxe z overenia: ' || coalesce(j->>'roky', 'null');
+  assert j->>'telefon' = '0900 111 222', 'telefón z overenia: ' || coalesce(j->>'telefon', 'null');
+  assert j->>'web' = 'https://jana.sk/', 'web z overenia: ' || coalesce(j->>'web', 'null');
+  assert portal_makleri()->'kancelarie'->'alpha'->>'logo' = 'https://x.supabase.co/storage/v1/object/public/preverenia/9102/logo.png', 'logo kancelárie z overenia';
+end $$;
+reset role;
+-- neoverený bod Prax → roky z overenia sa neukážu; zlý odkaz na fotku sa neuloží
+update preverenia set kontroly = jsonb_set(kontroly, '{prax}', '{"s":"nie"}') where id = 9101;
+do $$ begin
+  assert (select x->>'roky' from jsonb_array_elements(portal_makleri()->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222') is null, 'neoverená prax je na karte';
+end $$;
+do $$ begin
+  update preverenia set foto = 'javascript:alert(1)' where id = 9101;
+  assert false, 'uložil sa zlý odkaz na fotku';
+exception when check_violation then null; end $$;
+
 -- po vypnutí odznakov nič
 update nastavenia set hodnota = 'false' where kluc = 'preverenia_portal';
 do $$ begin assert portal_preverenia() = '{"makleri": {}, "kancelarie": {}}'::jsonb, 'vypnuté odznaky sú na portáli'; end $$;
