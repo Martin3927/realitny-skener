@@ -1068,6 +1068,20 @@
       '<path d="M17.5 57.5l2.5 2.5-2.5 2.5-2.5-2.5zM102.5 57.5l2.5 2.5-2.5 2.5-2.5-2.5z" fill="#DB9522"/>' +
       '<path d="M47 60.5l9 9L74 51" fill="none" stroke="#DB9522" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
+  // hlavné výhody overeného priamo na karte (bez rozbalenia pečate): poradie podľa dôležitosti, najviac 4
+  var PV_HLAVNE = [/^Titul RSc/, /v realitách$|na trhu$/, /obchod/, /na Googli$/, /^Zálohy/, /^Oprávnenie/, /^Rýchla odpoveď/, /^Člen/, /na Facebooku$/, /praniu/];
+  function pvHlavne(x, max) {
+    if (!x || !Array.isArray(x.vyhody)) return [];
+    var out = [];
+    PV_HLAVNE.forEach(function (re) { x.vyhody.forEach(function (v) { if (out.length < max && out.indexOf(v) < 0 && re.test(v.t || "")) out.push(v); }); });
+    return out;
+  }
+  function pvHlavneHtml(x, max) {
+    var h = pvHlavne(x, max || 4); if (!h.length) return "";
+    return '<ul class="mk-vyhody" aria-label="Overené výhody">' + h.map(function (v) { return "<li>" + PV_FAJKA + "<span>" + esc(v.t) + "</span></li>"; }).join("") + "</ul>";
+  }
+  // overené roky praxe majú prednosť pred rokmi z webu (aby sa na karte nebili dve čísla)
+  function pvMaPrax(x) { return !!(x && Array.isArray(x.vyhody) && x.vyhody.some(function (v) { return /v realitách$|na trhu$/.test(v.t || ""); })); }
   // odznak = tlačidlo, ktoré rozbalí panel s id ciel
   function pvOdznak(x, kanc, maly, ciel) {
     if (!x) return "";
@@ -1140,8 +1154,8 @@
           "<span><b>" + esc(m.meno) + "</b><small>" + (mozeKn ? '<a href="' + esc(odkazKancelarie(m.kancelaria)) + '" data-kancelaria="' + esc(m.kancelaria) + '">' + kn + "</a>" : kn) + "</small></span></div>" +
         '<div class="mk-cipy">' + pvOdznak(PV.m[m.id], false, false, pvid) + (m.ponuk ? "<span>" + IC.domcek + pocetPonuk(m.ponuk) + "</span>" : "") +
           (m.oblast ? "<span>" + IC.pin + esc(m.oblast) + "</span>" : "") +
-          (m.roky ? "<span>" + m.roky + " " + sklon(m.roky, "rok", "roky", "rokov") + " v realitách</span>" : "") + "</div>" +
-        pvPanel(PV.m[m.id], false, pvid) +
+          (m.roky && !pvMaPrax(PV.m[m.id]) ? "<span>" + m.roky + " " + sklon(m.roky, "rok", "roky", "rokov") + " v realitách</span>" : "") + "</div>" +
+        pvHlavneHtml(PV.m[m.id]) + pvPanel(PV.m[m.id], false, pvid) +
         '<div class="mk-akcie">' +
           (m.ponuk ? '<button type="button" class="btn btn-ink" data-mk-ponuky="' + esc(m.id) + '">Ponuky makléra</button>' : "") +
           (m.telefon ? '<button type="button" class="btn btn-obrys" data-akcia="telefon" data-tel="' + esc(m.telefon) + '">' + IC.tel + "Telefón</button>" : "") +
@@ -1913,6 +1927,7 @@
             (makleri.length ? "<span>" + IC.budova + nf.format(makleri.length) + " " + sklon(makleri.length, "maklér", "makléri", "maklérov") + "</span>" : "") +
             (r.pocet ? '<span class="kn-hodn">' + IC.hviezda + nf1.format(r.priemer) + " · " + nf.format(r.pocet) + " " + sklon(r.pocet, "recenzia", "recenzie", "recenzií") + "</span>" : "") +
             (g ? '<span class="kn-hodn">' + IC.hviezda + "Google " + nf1.format(g.hodnotenie) + (g.pocet ? " · " + nf.format(g.pocet) : "") + "</span>" : "") + "</div>" +
+          pvHlavneHtml(PV.k[id]) +
           '<div class="kn-tl">' + (ponuky.length ? '<button type="button" class="btn btn-zlate" data-akcia="kn-ponuky"><span>Ponuky kancelárie</span></button>' : "") +
             (k.web && /^https?:\/\//.test(k.web) ? '<a class="btn btn-obrys" href="' + esc(k.web) + '" target="_blank" rel="noopener">' + IC.web + "Web kancelárie</a>" : "") + "</div></div></section>" +
       (PV.k[id] ? '<div class="pv-kn">' + pvPanel(PV.k[id], true, pvKn) + "</div>" : "") +
@@ -2051,7 +2066,7 @@
         var k = MK.kancelarie[slug] || S.kancelarie[slug] || {}, id = pvId();
         return '<article class="mk ov-kn" data-rv><div class="mk-hl"><span class="mk-foto ov-kn-logo">' + (k.logo && /^https:\/\//.test(k.logo) ? '<img src="' + esc(k.logo) + '" alt="" loading="lazy">' : IC.budova) + "</span>" +
           "<span><b>" + esc(k.nazov || "Realitná kancelária") + "</b><small>Realitná kancelária</small></span></div>" +
-          '<div class="mk-cipy">' + pvOdznak(PV.k[slug], true, false, id) + "</div>" + pvPanel(PV.k[slug], true, id) +
+          '<div class="mk-cipy">' + pvOdznak(PV.k[slug], true, false, id) + "</div>" + pvHlavneHtml(PV.k[slug]) + pvPanel(PV.k[slug], true, id) +
           '<div class="mk-akcie"><a class="btn btn-ink" href="' + esc(odkazKancelarie(slug)) + '" data-kancelaria="' + esc(slug) + '">Stránka kancelárie</a></div></article>';
       }).join("");
       var mk = MK.zoznam.filter(function (m) { return PV.m[m.id]; }).map(kartaMaklera).join("");

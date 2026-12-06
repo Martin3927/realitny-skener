@@ -1112,3 +1112,11 @@ body.v-overenie .tn-ov>.tn-overeni{background:var(--ink);color:var(--cream)}
 .tn-menu-p .tn-overeni::after{margin-left:auto}
 .tn-menu-p .tn-overeni .tn-pecat{flex:none}
 .ov-sek[id]{scroll-margin-top:calc(var(--hlava) + 28px)}
+/* hlavné výhody overeného priamo na karte (pri rozbalenej pečati sa skryjú – sú v paneli) */
+.mk-vyhody{list-style:none;margin:0;padding:12px 14px;display:grid;gap:7px;border-radius:16px;background:var(--cream)}
+.mk-vyhody li{display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:650;line-height:1.35;color:var(--ink)}
+.mk-vyhody li svg{flex:none;width:16px;height:16px;margin-top:1px;color:var(--gold)}
+.mk:has(.pv-roll.otv) .mk-vyhody{display:none}
+.kn-tx .mk-vyhody{margin-top:14px;max-width:600px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));background:rgba(255,255,255,.07)}
+.kn-tx .mk-vyhody li{color:var(--cream)}
+

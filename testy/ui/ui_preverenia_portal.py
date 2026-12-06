@@ -77,6 +77,11 @@ with sync_playwright() as p:
     jana=pg.locator("#mk-mriezka .mk:has-text('Jana Nováková')")
     check("karta: fotka z overenia", "preverenia/1/jana.webp" in (jana.locator(".mk-foto img").get_attribute("src") or ""))
     check("karta: kde pôsobí a telefón z overenia", "Levoča a okolie" in jana.locator(".mk-cipy").inner_text() and jana.locator('[data-akcia="telefon"]').count() == 1)
+    hl=jana.locator(".mk-vyhody li").all_inner_texts()
+    check("karta: hlavné výhody hneď viditeľné (%s)" % " / ".join(hl), len(hl) == 4 and hl[0] == "Titul RSc." and "v realitách" in hl[1] and jana.locator(".mk-vyhody").is_visible())
+    check("karta: roky praxe len raz (z overenia)", jana.inner_text().count("v realitách") == 1)
+    jana.locator(".pv-odznak").click(); pg.wait_for_timeout(800)
+    check("karta: pri rozbalenej pečati sa krátky zoznam skryje", not jana.locator(".mk-vyhody").is_visible() and jana.locator(".pv-panel").is_visible())
     pg.close()
 
     # stránka overenia
