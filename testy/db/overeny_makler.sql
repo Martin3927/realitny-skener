@@ -120,6 +120,25 @@ do $$ declare z jsonb := portal_makleri()->'makleri'; begin
 end $$;
 reset role;
 
+-- 186: maklér overenej kancelárie preberá jej plusové body; maklérka podľa priezviska alebo voľby
+update preverenia set udaje = udaje || '{"google_hodnotenie":4.8,"google_pocet":175}',
+  kontroly = kontroly || '{"recenzie":{"s":"ok"},"zalohy":{"s":"ok"},"goaml":{"s":"ok"}}' where id = 9102;
+update preverenia set kontroly = '{"goaml":{"s":"nie"}}' where id = 9103;
+set role anon;
+do $$ declare j jsonb := portal_preverenia()->'makleri'->'33333333-3333-3333-3333-333333333333';
+              t text := (select string_agg((x->>'t') || ' – ' || (x->>'d'), ' | ') from jsonb_array_elements(j->'vyhody') x);
+begin
+  assert t like '%Hodnotenie 4,8 na Googli – 175 recenzií kancelárie Alpha Reality%', 'zdedené recenzie: ' || coalesce(t, 'null');
+  assert t like '%Zálohy v bezpečí%', 'zdedené zálohy: ' || coalesce(t, 'null');
+  assert t not like '%praniu%', 'nesplnený goAML makléra sa nemá prevziať: ' || t;
+  assert j->'zena' is null, 'Peter je označený ako maklérka';
+  assert (portal_preverenia()->'makleri'->'22222222-2222-2222-2222-222222222222'->>'zena')::boolean, 'Jana Nováková nie je maklérka';
+end $$;
+reset role;
+update preverenia set udaje = udaje || '{"pohlavie":"m"}' where id = 9101;
+do $$ begin assert _preverenie_verejne(p)->'zena' is null from preverenia p where id = 9101; end $$;
+update preverenia set udaje = udaje - 'pohlavie' where id = 9101;
+
 -- po vypnutí odznakov nič
 update nastavenia set hodnota = 'false' where kluc = 'preverenia_portal';
 do $$ begin assert portal_preverenia() = '{"makleri": {}, "kancelarie": {}}'::jsonb, 'vypnuté odznaky sú na portáli'; end $$;

@@ -33,7 +33,7 @@ with sync_playwright() as p:
     a.locator('[data-pvk=\"opravnenie\"] input[value=\"ok\"] + span').click()
     a.locator('[data-pvk="goaml"] .pvk-pozn').fill("potvrdenie z goAML")
     sum_t=a.locator("#pv-sum").inner_text()
-    check("priebežný súčet povinných bodov (%s)" % sum_t, "4 z 10" in sum_t)
+    check("priebežný súčet základných bodov (%s)" % sum_t, "1 z 5" in sum_t)
     a.locator('#pv-form button[type="submit"]').click(); a.wait_for_function("location.hash.indexOf('#prev/') === 0", timeout=10000); a.wait_for_timeout(800)
     kid=sql("select id from preverenia where druh='kancelaria'")
     check("kancelária je uložená (id %s)" % kid, kid != "")
@@ -90,7 +90,8 @@ with sync_playwright() as p:
     for k in ["totoznost", "kancelaria", "prax", "obchody", "aml_skolenie", "recenzie", "inzeraty", "dopyt"]:
         a.locator('[data-pvk="%s"] input[value="ok"] + span' % k).click()
     sum_t=a.locator("#pv-sum").inner_text()
-    check("všetky povinné body makléra (%s)" % sum_t, "12 z 12" in sum_t)
+    check("všetky základné body makléra (%s)" % sum_t, "6 z 6" in sum_t)
+    check("maklérka: odhad z priezviska Nováková", a.locator('#pvu-pohlavie input[value="z"]').is_checked())
     a.locator('[data-pv-stav="schvalene"]').click(); a.wait_for_timeout(1000)
     check("schválené – čaká na platbu", sql("select stav from preverenia where id=%s" % mid) == "schvalene")
     check("kontroly sa uložili spolu so schválením", sql("select count(*) from jsonb_object_keys((select kontroly from preverenia where id=%s))" % mid) == "12")
