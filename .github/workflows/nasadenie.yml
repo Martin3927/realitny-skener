@@ -107,6 +107,8 @@ jobs:
           RewriteRule ^nehnutelnosti/kancelaria/([a-z0-9_-]{1,40})/?$ nehnutelnosti/kancelaria.php?k=$1 [L,QSA]
           # pre predávajúcich: /nehnutelnosti/predat (odhad ceny, cenová mapa, Chcem predať)
           RewriteRule ^nehnutelnosti/predat/?$ nehnutelnosti/predat.php [L,QSA]
+          # ako overujeme maklérov a kancelárie (pečať Overený maklér): /nehnutelnosti/overenie
+          RewriteRule ^nehnutelnosti/overenie/?$ nehnutelnosti/overenie.php [L,QSA]
           <IfModule mod_headers.c>
             <FilesMatch "\.html$">
               Header set Cache-Control "no-cache"

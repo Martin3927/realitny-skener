@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="../typek-head.png?v=202610251300">
 <link rel="preconnect" href="https://uwxziqapghlyktwpipjd.supabase.co" crossorigin>
 <link rel="stylesheet" href="../pisma/pisma.css?v=20261105">
-<link rel="stylesheet" href="portal.css?v=202612052300">
+<link rel="stylesheet" href="portal.css?v=202612061330">
 <script>
   // všetky animácie aj pri obmedzenom pohybe v systéme: adresa ?pohyb=1
   if (/[?&]pohyb=1/.test(location.search)) document.documentElement.classList.add("pohyb-vzdy");
@@ -187,7 +187,7 @@
       <div class="obal">
         <div class="sek-hl" data-rv>
           <div><span class="sek-stitok">Makléri</span><h2 id="makleri-nadpis">Vyhľadajte makléra</h2>
-          <p>Makléri a kancelárie, ktorí tu majú ponuky. Pozrite si ich ponuky, web alebo im rovno zavolajte.</p></div>
+          <p>Makléri a kancelárie, ktorí tu majú ponuky. Pozrite si ich ponuky, web alebo im rovno zavolajte. <a class="mk-overenie" href="./overenie" data-overenie>Čo znamená pečať Overený maklér?</a></p></div>
           <label class="mk-hladaj"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="sr">Hľadať makléra</span><input type="search" id="mk-q" placeholder="Meno, kancelária alebo oblasť" autocomplete="off"></label>
         </div>
         <div class="mk-mriezka" id="mk-mriezka"></div>
@@ -266,6 +266,7 @@
     </div>
     <nav aria-label="Odkazy v pätičke">
       <a href="./#makleri" data-nav="makleri">Makléri</a>
+      <a href="./overenie" data-overenie>Overení makléri</a>
       <a href="./predat" data-nav="predat">Predať nehnuteľnosť</a>
       <a href="./predat#ceny" data-nav="ceny">Cenová mapa</a>
       <a href="../odhad/">Odhad hodnoty od makléra</a>
@@ -280,6 +281,6 @@
 <div class="por-lista" id="por-lista" aria-hidden="true"></div>
 <div class="tn-toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="max-width:640px;margin:20px auto;padding:16px;border-radius:16px;background:#FFFDF8">Ponuky sa zobrazia po zapnutí JavaScriptu v prehliadači.</p></noscript>
-<script src="portal.js?v=202612052300" defer></script>
+<script src="portal.js?v=202612061330" defer></script>
 </body>
 </html>

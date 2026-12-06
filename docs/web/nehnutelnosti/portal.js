@@ -75,7 +75,7 @@
 
   // ---------------------------------------------------------------- adresy (pekné na realitnytypek.sk, inde ?id=)
   var PEKNE = /(^|\.)realitnytypek\.sk$/.test(location.hostname);
-  var ROOT = location.pathname.replace(/\/(clanky\/[a-z0-9-]{1,100}|kancelaria\/[a-z0-9_-]{1,40}|predat)\/?$/, "/").replace(/\/\d{1,10}(?:-[a-z0-9-]*)?\/?$/, "/").replace(/[^/]*$/, "");
+  var ROOT = location.pathname.replace(/\/(clanky\/[a-z0-9-]{1,100}|kancelaria\/[a-z0-9_-]{1,40}|predat|overenie)\/?$/, "/").replace(/\/\d{1,10}(?:-[a-z0-9-]*)?\/?$/, "/").replace(/[^/]*$/, "");
   function kancelariaZAdresy() {
     var m = location.pathname.match(/\/kancelaria\/([a-z0-9_-]{1,40})\/?$/);
     if (m) return m[1];
@@ -86,6 +86,8 @@
   var TYPEK = ROOT.replace(/[^/]+\/$/, "") + "typek.png";
   function predatZAdresy() { return /\/predat\/?$/.test(location.pathname) || new URLSearchParams(location.search).get("stranka") === "predat"; }
   function odkazPredat() { return PEKNE ? ROOT + "predat" : ROOT + "?stranka=predat"; }
+  function overenieZAdresy() { return /\/overenie\/?$/.test(location.pathname) || new URLSearchParams(location.search).get("stranka") === "overenie"; }
+  function odkazOverenie() { return PEKNE ? ROOT + "overenie" : ROOT + "?stranka=overenie"; }
   function odkazKancelarie(id) { return PEKNE ? ROOT + "kancelaria/" + id : ROOT + "?kancelaria=" + id; }
   function clanokZAdresy() {
     var m = location.pathname.match(/\/clanky\/([a-z0-9-]{1,100})\/?$/);
@@ -100,7 +102,7 @@
     return /^[a-z0-9-]{2,60}$/.test(f) ? "https://app.realitnytypek.sk/img/web/" + f + (maly ? "-m" : "") + ".webp" : "";
   }
   function idZAdresy() {
-    if (clanokZAdresy() || kancelariaZAdresy() || predatZAdresy()) return 0;
+    if (clanokZAdresy() || kancelariaZAdresy() || predatZAdresy() || overenieZAdresy()) return 0;
     var m = location.pathname.match(/\/(\d{1,10})(?:-[a-z0-9-]*)?\/?$/);
     if (m) return Number(m[1]);
     var q = new URLSearchParams(location.search).get("id");
@@ -1088,6 +1090,7 @@
         : "<b>Kancelária:</b> " + esc(ka.adresa)) + "</span></p>" : "") +
       (o.length ? '<p class="pv-overili"><b>Overili sme:</b> ' + esc(o.join(", ")) + "</p>" : "") +
       '<p class="pv-plati">Overil Realitný týpek' + (x.od ? " " + datumText(x.od) : "") + (x.do ? " · platí do " + datumText(x.do) : "") + "</p>" +
+      '<a class="pv-ako" href="' + esc(odkazOverenie()) + '" data-overenie>Ako overujeme ' + (kanc ? "kancelárie" : "maklérov") + " a prečo pečať nedostane hocikto" + IC.sipka + "</a>" +
       "</div></div></div>";
   }
   // miesta v detaile ponuky (data-pv = "m:id" alebo "k:slug", data-pv-cast = odznak / panel) – vyplnia sa, keď prídu odznaky
@@ -1962,6 +1965,85 @@
     var c = ciel && $("#" + ciel);
     if (c) setTimeout(function () { c.scrollIntoView(); }, 30); else window.scrollTo(0, 0);
   }
+  // ================================================================ STRÁNKA OVERENIA (/nehnutelnosti/overenie)
+  // ako prebieha overenie makléra a kancelárie, čo overujeme, prečo sa pečať nedá kúpiť + zoznam overených
+  var OV_KROKY = [
+    ["Žiadosť", "Maklér alebo kancelária požiada o overenie a pošle podklady: doklady, oprávnenie, zmluvy so začiernenými údajmi klientov a kontakty na referencie."],
+    ["Kontrola v Týpkovi", "Overíme registre (živnostenský a obchodný register, goAML), recenzie a inzeráty. Realitný skener ukáže, či maklér neinzeruje ako súkromná osoba alebo s vymyslenými cenami."],
+    ["Osobné overenie", "Videohovor s dokladom totožnosti, telefonáty klientom, s ktorými maklér predával alebo kupoval, a skúšobný dopyt – zisťujeme, ako rýchlo a ako odpovie."],
+    ["Rozhodnutie", "Ak niečo chýba, maklér to musí doplniť. Kto nesplní povinné body, toho zamietneme."],
+    ["Pečať na 12 mesiacov", "Až po schválení maklér zaplatí a pečať sa ukáže pri jeho mene a ponukách. Po kliknutí na ňu vidíte, čo sme overili a dokedy platí."],
+    ["Sledujeme ďalej", "Pečať odoberieme pri nepravdivých údajoch, opakovaných sťažnostiach alebo inzerovaní ako súkromná osoba. Po roku overujeme znova."],
+  ];
+  var OV_OBLASTI = [
+    ["Totožnosť a oprávnenie", ["totožnosť – doklad a videohovor", "oprávnenie na realitnú činnosť v živnostenskom alebo obchodnom registri", "potvrdenie od kancelárie, pre ktorú maklér pracuje"]],
+    ["Prax a výsledky", ["aspoň 2 roky v realitách", "aspoň 5 uzavretých obchodov za posledný rok – podľa zmlúv", "školenia (napríklad titul RSc.) a členstvo v asociáciách"]],
+    ["Bezpečnosť vašich peňazí", ["zálohy len cez úschovu u notára, v banke alebo na vyhradenom účte", "písomná zmluva s jasnou províziou", "poistenie zodpovednosti za škodu"]],
+    ["Zákonné povinnosti", ["registrácia v goAML", "školenie AML za posledný rok"]],
+    ["Spokojnosť klientov", ["hodnotenie na Googli aspoň 4,5 z najmenej 10 recenzií, bez nafúknutých", "telefonát 2 – 3 klientom", "skúšobný dopyt – odpoveď do 24 hodín", "pravdivé inzeráty"]],
+  ];
+  function ukazOverenie() {
+    if (!S.detail) { S.zoznamY = window.scrollY; S.zoznamUrl = $("#zoznam").hidden ? S.zoznamUrl : adresaZoznamu(); }
+    odidZDetailu();
+    S.detail = "overenie";
+    S.predat = false; document.body.classList.remove("v-predat");
+    document.body.classList.add("je-detail");
+    $("#zoznam").hidden = true;
+    var el = $("#detail"); el.hidden = false;
+    window.scrollTo(0, 0);
+    document.title = "Overený maklér – ako overujeme maklérov a kancelárie · Týpkove nehnuteľnosti";
+    el.innerHTML = '<div class="detail ov"><div class="obal">' +
+      '<div class="omrvinky"><a class="spat" href="' + esc(S.zoznamUrl || ROOT) + '" data-akcia="spat">' + IC.vlavo + "Späť</a><span>Overení makléri a kancelárie</span></div>" +
+      '<section class="ov-hlava">' +
+        '<div class="ov-pecat">' + pvPecat(false) + "</div>" +
+        '<div class="ov-uvod"><span class="ov-stitok">Pečať Realitného týpka</span>' +
+          "<h1>Pečať Overený maklér nedostane hocikto</h1>" +
+          '<p class="ov-lead">Dostane ju len maklér alebo realitná kancelária, ktorí prejdú naším overením. Platí sa až po schválení – kto podmienky nesplní, pečať nedostane, ani keby chcel zaplatiť.</p>' +
+          '<div class="ov-cipy"><span>' + PV_FAJKA + "14 povinných bodov</span><span>" + PV_FAJKA + "osobný videohovor</span><span>" + PV_FAJKA + "telefonáty klientom</span><span>" + PV_FAJKA + "overenie každý rok</span></div>" +
+          '<a class="btn btn-zlate" href="#ov-zoznam" data-ov-skok>Pozrieť overených maklérov' + IC.sipka + "</a></div>" +
+      "</section>" +
+      '<section class="kn-sek ov-sek" aria-labelledby="ov-ako"><h2 id="ov-ako">Ako prebieha overenie</h2>' +
+        '<p class="ov-pod">Šesť krokov. Pečať je až na konci – a len pre toho, kto prejde všetkými povinnými bodmi.</p>' +
+        '<ol class="ov-kroky">' + OV_KROKY.map(function (k, i) {
+          return '<li data-rv style="--rd:' + Math.min(i, 5) * 70 + 'ms"><span class="ov-c">' + (i + 1) + "</span><div><b>" + esc(k[0]) + "</b><p>" + esc(k[1]) + "</p></div></li>";
+        }).join("") + "</ol></section>" +
+      '<section class="kn-sek ov-sek" aria-labelledby="ov-co"><h2 id="ov-co">Čo overujeme</h2>' +
+        '<p class="ov-pod">Na portáli sa pri maklérovi ukáže len to, čo sme naozaj overili.</p>' +
+        '<div class="ov-oblasti">' + OV_OBLASTI.map(function (o, i) {
+          return '<article class="ov-oblast" data-rv style="--rd:' + Math.min(i, 5) * 70 + 'ms"><h3>' + esc(o[0]) + "</h3><ul>" +
+            o[1].map(function (x) { return "<li>" + PV_FAJKA + "<span>" + esc(x) + "</span></li>"; }).join("") + "</ul></article>";
+        }).join("") + "</div></section>" +
+      '<section class="ov-pravidla" aria-labelledby="ov-kupit"><div class="ov-pravidla-hl">' + pvPecat(false) + '<h2 id="ov-kupit">Pečať sa nedá kúpiť</h2></div><ul>' +
+        "<li><b>Najprv overenie, potom platba.</b> Platí sa až po schválení. Kto neprejde, neplatí nič – a pečať nedostane.</li>" +
+        "<li><b>Rovnaké pravidlá pre všetkých.</b> Tie isté body musí splniť každý maklér aj každá kancelária.</li>" +
+        "<li><b>Platí rok.</b> Potom overujeme znova – prax, recenzie aj inzeráty.</li>" +
+        "<li><b>Dá sa stratiť.</b> Pri nepravdivých údajoch alebo opakovaných sťažnostiach pečať odoberieme hneď.</li></ul></section>" +
+      '<section class="kn-sek ov-sek" id="ov-zoznam" aria-labelledby="ov-kto"><h2 id="ov-kto">Overení makléri a kancelárie</h2>' +
+        '<p class="ov-pod">Kliknite na pečať pri mene a uvidíte, čo sme overili a dokedy platí.</p>' +
+        '<div id="ov-mriezka" class="kn-mriezka">' + kostry(3) + "</div></section>" +
+      '<section class="ov-pozn"><h3>Čo pečať znamená</h3><p>Pečať hovorí, že sme údaje makléra overili a že spĺňa naše podmienky. Nie je to záruka za každý obchod – zmluvy si vždy prečítajte a zálohy posielajte len do úschovy. ' +
+        'Ak máte s overeným maklérom problém, napíšte nám na <a href="mailto:info@realitnytypek.sk?subject=Podnet%20k%20overen%C3%A9mu%20makl%C3%A9rovi">info@realitnytypek.sk</a> – každý podnet preveríme.</p></section>' +
+      '<section class="ov-cta"><div><h2>Si maklér alebo realitná kancelária?</h2><p>Požiadaj o overenie. Ak spĺňaš podmienky, pečať ti pomôže získať dôveru klientov – a platíš, až keď ťa schválime.</p></div>' +
+        '<a class="btn btn-zlate" href="mailto:info@realitnytypek.sk?subject=%C5%BDiados%C5%A5%20o%20overenie%20(Overen%C3%BD%20makl%C3%A9r)">Požiadať o overenie</a></section>' +
+      "</div></div>";
+    odkryvaj(el);
+    var skok = el.querySelector("[data-ov-skok]");
+    if (skok) skok.addEventListener("click", function (e) { e.preventDefault(); $("#ov-zoznam").scrollIntoView({ behavior: MALO_POHYBU ? "auto" : "smooth" }); });
+    Promise.all([nacitajMaklerov(), nacitajPreverenia()]).then(function () {
+      if (S.detail !== "overenie") return;
+      var g = $("#ov-mriezka"); if (!g) return;
+      var kanc = Object.keys(PV.k).map(function (slug) {
+        var k = MK.kancelarie[slug] || S.kancelarie[slug] || {}, id = pvId();
+        return '<article class="mk ov-kn" data-rv><div class="mk-hl"><span class="mk-foto ov-kn-logo">' + (k.logo && /^https:\/\//.test(k.logo) ? '<img src="' + esc(k.logo) + '" alt="" loading="lazy">' : IC.budova) + "</span>" +
+          "<span><b>" + esc(k.nazov || "Realitná kancelária") + "</b><small>Realitná kancelária</small></span></div>" +
+          '<div class="mk-cipy">' + pvOdznak(PV.k[slug], true, false, id) + "</div>" + pvPanel(PV.k[slug], true, id) +
+          '<div class="mk-akcie"><a class="btn btn-ink" href="' + esc(odkazKancelarie(slug)) + '" data-kancelaria="' + esc(slug) + '">Stránka kancelárie</a></div></article>';
+      }).join("");
+      var mk = MK.zoznam.filter(function (m) { return PV.m[m.id]; }).map(kartaMaklera).join("");
+      g.innerHTML = kanc + mk || '<div class="mk-nic">Overených maklérov tu pribúda postupne – každého najprv overíme. Zatiaľ je zoznam prázdny.</div>';
+      odkryvaj(g);
+    }, function () { var g = $("#ov-mriezka"); if (g) g.innerHTML = '<div class="mk-nic">Zoznam sa nepodarilo načítať. Skúste to o chvíľu.</div>'; });
+  }
   function ukazDetail(id) {
     if (!S.detail) { S.zoznamY = window.scrollY; S.zoznamUrl = $("#zoznam").hidden ? S.zoznamUrl : adresaZoznamu(); }
     if (typeof S.detail === "string") odidZDetailu();
@@ -2006,6 +2088,7 @@
     var kn = kancelariaZAdresy();
     if (kn) return ukazKancelariu(kn);
     if (predatZAdresy()) return ukazPredat((location.hash || "").slice(1));
+    if (overenieZAdresy()) return ukazOverenie();
     var id = idZAdresy();
     if (id) ukazDetail(id); else ukazZoznam(obnovScroll);
   }
@@ -2029,6 +2112,13 @@
     if (akn && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault(); var kid = akn.dataset.kancelaria;
       chodNa(akn.getAttribute("href"), function () { ukazKancelariu(kid); });
+      return;
+    }
+    var aov = t.closest("a[data-overenie]");
+    if (aov && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault();
+      if (S.detail === "overenie") { window.scrollTo({ top: 0, behavior: MALO_POHYBU ? "auto" : "smooth" }); return; }
+      chodNa(odkazOverenie(), ukazOverenie);
       return;
     }
     var ac = t.closest("a[data-clanok]");
@@ -2312,6 +2402,9 @@
   } else if (kancelariaZAdresy()) {
     S.zoznamUrl = ROOT;
     ukazKancelariu(kancelariaZAdresy());
+  } else if (overenieZAdresy()) {
+    S.zoznamUrl = ROOT;
+    ukazOverenie();
   } else if (predatZAdresy()) {
     citajFiltre();
     nacitajPonuky().then(function () { prepocitaj(); }, function () { kresliKarty(); kresliListu(); });
