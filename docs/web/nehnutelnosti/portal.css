@@ -1113,10 +1113,31 @@ body.v-overenie .tn-ov>.tn-overeni{background:var(--ink);color:var(--cream)}
 .tn-menu-p .tn-overeni .tn-pecat{flex:none}
 .ov-sek[id]{scroll-margin-top:calc(var(--hlava) + 28px)}
 /* hlavné výhody overeného priamo na karte (pri rozbalenej pečati sa skryjú – sú v paneli) */
-.mk-vyhody{list-style:none;margin:0;padding:12px 14px;display:grid;gap:7px;border-radius:16px;background:var(--cream)}
+.mk-vyhody{display:grid;gap:10px;padding:12px 14px;border-radius:16px;background:var(--cream)}
+.mk-vyhody ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
 .mk-vyhody li{display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:650;line-height:1.35;color:var(--ink)}
 .mk-vyhody li svg{flex:none;width:16px;height:16px;margin-top:1px;color:var(--gold)}
+.mk-vyhody-viac{justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:800;cursor:pointer;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:4px}
+.mk-vyhody-viac:hover{color:var(--slate)}
+.mk-vyhody-viac .pv-sip{transition:transform .25s}
+.mk-vyhody-viac[aria-expanded="true"] .pv-sip{transform:rotate(180deg)}
 .mk:has(.pv-roll.otv) .mk-vyhody{display:none}
-.kn-tx .mk-vyhody{margin-top:14px;max-width:600px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));background:rgba(255,255,255,.07)}
-.kn-tx .mk-vyhody li{color:var(--cream)}
+.kn-tx .mk-vyhody{margin-top:14px;max-width:600px;background:rgba(255,255,255,.07)}
+.kn-tx .mk-vyhody ul{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.kn-tx .mk-vyhody li,.kn-tx .mk-vyhody-viac{color:var(--cream)}
+
+/* overený: fotka so zlatým rámikom a pečaťou v rohu, meno – obe rozbalia overenie */
+.pv-foto-obal{position:relative;flex:none;display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:26px}
+.pv-foto-obal>.mk-foto,.pv-foto-obal>.kn-logo{box-shadow:0 0 0 3px var(--gold);transition:transform .3s var(--ease),box-shadow .3s}
+.pv-foto-pecat{position:absolute;right:-9px;bottom:-9px;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--paper);box-shadow:0 2px 8px rgba(30,42,53,.25);transition:transform .35s var(--pruzna,ease)}
+.pv-foto-pecat .pv-ik{width:30px;height:30px}
+.pv-foto-obal:hover>.mk-foto,.pv-foto-obal:hover>.kn-logo{transform:scale(1.03)}
+.pv-foto-obal:hover .pv-foto-pecat,.pv-foto-obal[aria-expanded="true"] .pv-foto-pecat{transform:rotate(-12deg) scale(1.1)}
+.pv-foto-obal:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.kn-hlava .pv-foto-obal{border-radius:34px}
+.kn-hlava .pv-foto-pecat{right:-10px;bottom:-10px;width:50px;height:50px}
+.kn-hlava .pv-foto-pecat .pv-ik{width:42px;height:42px}
+.pv-meno{display:block;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pv-meno b{text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:2px;text-underline-offset:4px;transition:text-decoration-color .2s}
+.pv-meno:hover b,.pv-meno:focus-visible b{text-decoration-color:var(--gold)}
 

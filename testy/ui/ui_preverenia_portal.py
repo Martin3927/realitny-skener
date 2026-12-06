@@ -82,6 +82,15 @@ with sync_playwright() as p:
     check("karta: roky praxe len raz (z overenia)", jana.inner_text().count("v realitách") == 1)
     jana.locator(".pv-odznak").click(); pg.wait_for_timeout(800)
     check("karta: pri rozbalenej pečati sa krátky zoznam skryje", not jana.locator(".mk-vyhody").is_visible() and jana.locator(".pv-panel").is_visible())
+    jana.locator(".pv-foto-obal").click(); pg.wait_for_timeout(800)
+    check("karta: klik na fotku s pečaťou zbalí overenie", not jana.locator(".pv-panel").is_visible() and jana.locator(".pv-odznak").get_attribute("aria-expanded") == "false")
+    jana.locator(".pv-meno").click(); pg.wait_for_timeout(800)
+    check("karta: klik na meno rozbalí overenie", jana.locator(".pv-panel").is_visible() and jana.locator(".pv-foto-obal").get_attribute("aria-expanded") == "true")
+    jana.locator(".pv-odznak").click(); pg.wait_for_timeout(800)
+    jana.locator(".mk-vyhody-viac").click(); pg.wait_for_timeout(800)
+    check("karta: tlačidlo Celé overenie a pečať rozbalí overenie", jana.locator(".pv-panel").is_visible())
+    peter=pg.locator("#mk-mriezka .mk:has-text('Peter Kováč')")
+    check("karta: neoverený maklér bez pečate na fotke a bez klikacieho mena", peter.locator(".pv-foto-obal, .pv-meno, .mk-vyhody").count() == 0 and jana.locator(".pv-foto-pecat").count() == 1)
     pg.close()
 
     # stránka overenia
