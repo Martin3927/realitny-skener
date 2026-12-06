@@ -333,8 +333,27 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
 .pv-podnet.hotovy { opacity: .6 }
 @media (max-width: 560px) { .pv-pecat-odkaz { grid-template-columns: minmax(0, 1fr) } }
 .pv-odkaz-tl { display: inline-flex; flex-wrap: wrap; gap: 8px }
-/* zľava v % pri zápise platby */
-.sp-pl-zlava { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 12px }
-.sp-pl-zlava label { font-weight: 700 }
-.sp-pl-zlava input { width: 72px; text-align: right }
+/* formulár platby v krokoch: obdobie → cena → zľava → suma na faktúru */
+.pl2 { gap: 0; padding: 16px }
+.pl2-krok { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line) }
+.pl2-krok:first-child { padding-top: 0 }
+.pl2-krok > div > b { display: block; margin-bottom: 8px }
+.pl2-c { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 800 }
+.pl2-volby { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.pl2-v { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer }
+.pl2-v small { font-weight: 600; opacity: .75 }
+.pl2-v:hover { border-color: var(--ink) }
+.pl2-v[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg) }
+.pl2-vlastna { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); font-weight: 600 }
+.pl2-vlastna input { width: 64px; text-align: right }
+.pl2-datumy { display: grid; grid-template-columns: repeat(2, minmax(0, 180px)); gap: 10px; margin-top: 10px }
+.pl2-cena { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.pl2-cena input { width: 120px; text-align: right; font-weight: 700; font-size: 16px }
+.pl2-cena small { flex-basis: 100% }
+.pl2-vysledok { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 14px 0; padding: 14px 16px; border-radius: 12px; background: var(--surface); border: 2px solid var(--warn) }
+.pl2-vysledok span { font-weight: 700; color: var(--muted) }
+.pl2-vysledok output { font-size: 28px; font-weight: 800; line-height: 1 }
+.pl2-vysledok small { color: var(--muted); font-size: 14px }
+.pl2-dalsie { margin-bottom: 4px }
+@media (max-width: 560px) { .pl2-krok { grid-template-columns: minmax(0, 1fr) } .pl2-c { display: none } .pl2-datumy { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 

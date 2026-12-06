@@ -481,16 +481,11 @@
   function platbyHtml(z, platby) {
     var od = z.zaplatene_do && z.zaplatene_do >= dnes() ? plusDni(z.zaplatene_do, 1) : dnes();
     return '<section class="sp-box sp-platby"><h3>Platby</h3>' +
-      '<form id="pl-form" class="sp-pl-form" novalidate>' +
-        '<div class="sp-pl-rychle"><span>Vyplniť za:</span><button type="button" class="btn" data-obd="1">1 mesiac</button><button type="button" class="btn" data-obd="12">1 rok (11 mes.)</button></div>' + zlavaHtml("pl-zlava") +
-        '<div class="form-grid">' +
-          pole("pl-datum", "Dátum platby", dnes(), "date") +
-          pole("pl-suma", "Suma s DPH (€) *", "", "number", ' step="0.01"') +
-          pole("pl-od", "Obdobie od", od, "date") +
-          pole("pl-do", "Obdobie do", "", "date") +
-          pole("pl-zaco", "Za čo", "", "text", ' placeholder="napr. skener november"') +
-          pole("pl-fa", "Číslo faktúry", "") +
-        '</div><div class="form-actions"><button type="submit" class="btn primary">Zapísať platbu</button></div></form>' +
+      platbaForm({ id: "pl", od: od, tlacidlo: "Zapísať platbu", poznId: "pl-zaco", poznPopis: "Za čo (na faktúru)", poznPh: "napr. skener november",
+        obdobia: [{ n: "1 mesiac", mes: 1, zaklad: z.mesacna_cena ? Number(z.mesacna_cena) : null, pozn: "mesačné predplatné" },
+                  { n: "1 rok (platí 11 mesiacov)", mes: 12, zaklad: z.mesacna_cena ? Math.round(Number(z.mesacna_cena) * 1100) / 100 : null, pozn: "ročné predplatné" }],
+        zlavy: [[0], [10], [20], [50]] }) +
+
       (platby.length ? '<div class="sp-pl-zoznam">' + platby.map(function (p) {
         return '<div class="sp-pl"><span class="sp-pl-d">' + dat(p.datum) + "</span><b>" + eur(p.suma) + "</b>" +
           "<span>" + (p.obdobie_od || p.obdobie_do ? dat(p.obdobie_od) + " – " + dat(p.obdobie_do) : "") + (p.za_co ? " · " + esc(p.za_co) : "") + (p.cislo_faktury ? " · FA " + esc(p.cislo_faktury) : "") + "</span>" +
@@ -499,19 +494,12 @@
   }
   function platbyUdalosti(z) {
     var f = $("#pl-form");
-    zlavaNapoj("pl-zlava", "#pl-suma", "#pl-zaco");
-    f.querySelectorAll("[data-obd]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var mes = Number(b.dataset.obd), od = $("#pl-od").value || dnes();
-        $("#pl-do").value = plusDni(plusMes(od, mes), -1);
-        if (z.mesacna_cena) $("#pl-suma").value = mes === 12 ? Number(z.mesacna_cena) * 11 : Number(z.mesacna_cena);
-        if (!$("#pl-zaco").value) $("#pl-zaco").value = mes === 12 ? "ročné predplatné" : "mesačné predplatné";
-      });
-    });
+    platbaNapoj({ id: "pl", poznId: "pl-zaco", obdobia: [{ mes: 1, zaklad: z.mesacna_cena ? Number(z.mesacna_cena) : null, pozn: "mesačné predplatné" },
+      { mes: 12, zaklad: z.mesacna_cena ? Math.round(Number(z.mesacna_cena) * 1100) / 100 : null, pozn: "ročné predplatné" }] });
     f.addEventListener("submit", async function (e) {
       e.preventDefault();
       var suma = Number($("#pl-suma").value);
-      if (!suma) { $("#pl-suma").focus(); return toast("Zadaj sumu platby.", true); }
+      if (!suma) { $("#pl-zaklad").focus(); return toast("Vyber obdobie alebo zadaj cenu.", true); }
       var od = hodnota("#pl-od"), d = hodnota("#pl-do");
       if (od && d && d < od) return toast("Obdobie „do“ je pred „od“.", true);
       var btn = f.querySelector('[type="submit"]'); btn.disabled = true;
@@ -1512,43 +1500,74 @@
       (p.telefon ? '<a class="btn ghost" href="tel:' + esc(p.telefon.replace(/\s/g, "")) + '">📞 ' + esc(p.telefon) + "</a>" : "") +
       (p.email ? '<a class="btn ghost" href="mailto:' + esc(p.email) + '">✉ ' + esc(p.email) + "</a>" : "") + "</div>";
   }
-  // zľava v % pri zápise platby: prepočíta sumu zo základu (suma z predvoľby alebo ručne zadaná) a doplní poznámku
-  function zlavaHtml(id) {
-    return '<div class="sp-pl-zlava"><label for="' + id + '">Zľava</label><input id="' + id + '" type="text" inputmode="decimal" maxlength="5" placeholder="0" aria-label="Zľava v percentách"><span>%</span>' +
-      '<button type="button" class="btn" data-zlava="' + id + '">Prepočítať sumu</button><span class="sp-pozn" id="' + id + '-vysl" aria-live="polite"></span></div>';
+  // ---- spoločný formulár platby: 1 obdobie → 2 cena → 3 zľava → suma na faktúru
+  // o = { id, obdobia: [{ n, mes, zaklad, pozn }], od, zlavy: [[%, popis]], poznId, poznPopis, poznPh, tlacidlo }
+  function platbaForm(o) {
+    var P = o.id;
+    return '<form id="' + P + '-form" class="sp-pl-form pl2" novalidate>' +
+      '<div class="pl2-krok"><span class="pl2-c">1</span><div><b>Obdobie</b><div class="pl2-volby" role="group" aria-label="Obdobie">' +
+        o.obdobia.map(function (x, i) { return '<button type="button" class="pl2-v" data-pl-obd="' + i + '" aria-pressed="false">' + esc(x.n) + "</button>"; }).join("") + "</div>" +
+        '<div class="pl2-datumy">' + pole(P + "-od", "Od", o.od, "date") + pole(P + "-do", "Do", "", "date") + "</div></div></div>" +
+      '<div class="pl2-krok"><span class="pl2-c">2</span><div><b>Cena bez zľavy</b><div class="pl2-cena"><input id="' + P + '-zaklad" type="text" inputmode="decimal" maxlength="9" aria-label="Cena bez zľavy v eurách"><span>€ s DPH</span>' +
+        '<small class="sp-pozn">Doplní sa podľa obdobia, dá sa prepísať.</small></div></div></div>' +
+      '<div class="pl2-krok"><span class="pl2-c">3</span><div><b>Zľava</b><div class="pl2-volby" role="group" aria-label="Zľava">' +
+        o.zlavy.map(function (x) { return '<button type="button" class="pl2-v" data-pl-zlava="' + x[0] + '" aria-pressed="' + (x[0] === 0) + '">' + (x[0] ? x[0] + " %" : "Bez zľavy") + (x[1] ? " <small>" + esc(x[1]) + "</small>" : "") + "</button>"; }).join("") +
+        '<label class="pl2-vlastna">vlastná <input id="' + P + '-zlava" type="text" inputmode="decimal" maxlength="5" aria-label="Vlastná zľava v percentách"> %</label></div></div></div>' +
+      '<div class="pl2-vysledok"><span>Na faktúru</span><output id="' + P + '-vysledok" aria-live="polite">–</output><small id="' + P + '-rozpis"></small><input type="hidden" id="' + P + '-suma"></div>' +
+      '<div class="form-grid pl2-dalsie">' + pole(P + "-datum", "Dátum platby", dnes(), "date") + pole(P + "-fa", "Číslo faktúry", "") + pole(o.poznId, o.poznPopis, "", "text", o.poznPh ? ' placeholder="' + esc(o.poznPh) + '"' : "") + "</div>" +
+      '<div class="form-actions"><button type="submit" class="btn primary">' + esc(o.tlacidlo) + "</button></div></form>";
   }
-  function zlavaNapoj(id, sumaSel, poznSel) {
-    var su = $(sumaSel), zl = $("#" + id), tl = document.querySelector('[data-zlava="' + id + '"]'), vy = $("#" + id + "-vysl"); if (!su || !zl || !tl) return;
-    var zaklad = null, moje = false;
-    su.addEventListener("input", function () { if (!moje) { zaklad = null; vy.textContent = ""; } });
-    function pocitaj() {
-      var pc = Number(String(zl.value).replace(",", ".").replace("%", "").trim());
-      if (!(pc >= 0 && pc <= 100)) { zl.focus(); return toast("Zľava je číslo od 0 do 100.", true); }
-      if (zaklad == null) zaklad = Number(su.value);
-      if (!(zaklad > 0)) { su.focus(); return toast("Najprv zadaj sumu pred zľavou (alebo klikni na predvoľbu).", true); }
-      var nova = Math.round(zaklad * (100 - pc)) / 100;
-      moje = true; su.value = nova; moje = false;
-      vy.textContent = pc ? eur(zaklad) + " − " + String(pc).replace(".", ",") + " % = " + eur(nova) : "bez zľavy: " + eur(nova);
-      var pz = poznSel && $(poznSel);
-      if (pz) { var t = pz.value.replace(/\s*·?\s*zľava [\d,.]+ %( z [^·]*)?/g, "").trim(); pz.value = pc ? (t ? t + " · " : "") + "zľava " + String(pc).replace(".", ",") + " % z " + eur(zaklad) : t; }
+  function platbaNapoj(o) {
+    var P = o.id, f = $("#" + P + "-form"); if (!f) return null;
+    var zak = $("#" + P + "-zaklad"), zl = $("#" + P + "-zlava"), su = $("#" + P + "-suma"), vy = $("#" + P + "-vysledok"), ro = $("#" + P + "-rozpis"), pz = $("#" + o.poznId);
+    var obd = null, pc = 0, autoPozn = "";
+    function cislo(v) { var t = String(v).replace(",", ".").replace(/[^0-9.]/g, ""); return t === "" ? NaN : Number(t); }
+    function prepocet() {
+      var z = cislo(zak.value);
+      if (!(z >= 0)) { su.value = ""; vy.textContent = "–"; ro.textContent = zak.value.trim() ? "Cena musí byť číslo." : "Vyber obdobie alebo napíš cenu."; return; }
+      var suma = Math.round(z * (100 - pc)) / 100;
+      su.value = suma; vy.textContent = eur(suma);
+      ro.textContent = pc ? eur(z) + " − " + String(pc).replace(".", ",") + " % (zľava " + eur(Math.round((z - suma) * 100) / 100) + ")" : "bez zľavy";
+      // poznámka sa dopĺňa sama, kým ju správca neprepíše
+      if (pz && (pz.value === autoPozn || !pz.value)) {
+        autoPozn = [obd != null ? o.obdobia[obd].pozn : "", pc ? "zľava " + String(pc).replace(".", ",") + " % z " + eur(z) : ""].filter(Boolean).join(" · ");
+        pz.value = autoPozn;
+      }
     }
-    tl.addEventListener("click", pocitaj);
-    zl.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); pocitaj(); } });
-    // predvoľby (1 rok, mesiac…) nastavia nový základ; zadaná zľava sa hneď uplatní
-    su.form.querySelectorAll(".sp-pl-rychle .btn").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { zaklad = null; vy.textContent = ""; if (String(zl.value).trim() && Number(String(zl.value).replace(",", ".")) > 0) pocitaj(); }, 0); }); });
+    function nastavObd(i) {
+      obd = i; var x = o.obdobia[i], od = $("#" + P + "-od").value || dnes();
+      $("#" + P + "-do").value = plusDni(plusMes(od, x.mes), -1);
+      if (x.zaklad != null) zak.value = String(x.zaklad).replace(".", ",");
+      f.querySelectorAll("[data-pl-obd]").forEach(function (b) { b.setAttribute("aria-pressed", String(Number(b.dataset.plObd) === i)); });
+      prepocet();
+    }
+    function nastavZlavu(n, zPola) {
+      pc = n >= 0 && n <= 100 ? n : 0;
+      if (!zPola) zl.value = "";
+      f.querySelectorAll("[data-pl-zlava]").forEach(function (b) { b.setAttribute("aria-pressed", String(Number(b.dataset.plZlava) === pc && (!zPola || !zl.value.trim()))); });
+      prepocet();
+    }
+    f.querySelectorAll("[data-pl-obd]").forEach(function (b) { b.addEventListener("click", function () { nastavObd(Number(b.dataset.plObd)); }); });
+    f.querySelectorAll("[data-pl-zlava]").forEach(function (b) { b.addEventListener("click", function () { nastavZlavu(Number(b.dataset.plZlava), false); }); });
+    zl.addEventListener("input", function () { var n = cislo(zl.value); if (zl.value.trim() && !(n >= 0 && n <= 100)) { ro.textContent = "Zľava je číslo od 0 do 100."; return; } nastavZlavu(zl.value.trim() ? n : 0, true); });
+    zak.addEventListener("input", prepocet);
+    $("#" + P + "-od").addEventListener("change", function () { if (obd != null) $("#" + P + "-do").value = plusDni(plusMes(this.value || dnes(), o.obdobia[obd].mes), -1); });
+    f.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.target === zl || e.target === zak)) e.preventDefault(); });
+    prepocet();
+    return { obdobie: nastavObd };
+  }
+  function pvPlatbaNastav(p, od) {
+    var c = p.cena != null ? Number(p.cena) : null;
+    return { id: "pvp", od: od || dnes(), tlacidlo: "Zapísať platbu a zapnúť odznak", poznId: "pvp-pozn", poznPopis: "Poznámka (na faktúru)",
+      obdobia: [{ n: "1 rok", mes: 12, zaklad: c, pozn: "pečať na rok" }, { n: "1 mesiac", mes: 1, zaklad: c != null ? Math.round(c * 100 / 12) / 100 : null, pozn: "pečať na mesiac" }],
+      zlavy: p.druh === "makler" ? [[0], [10], [20], [50, "k webu z Týpka"]] : [[0], [10], [20], [50]] };
   }
   function pvPlatbyHtml(p) {
     var pl = S.pv.platby.filter(function (x) { return x.preverenie_id === p.id; });
     var mozno = p.stav === "schvalene" || p.stav === "aktivne";
     var od = p.platne_do && rozdielDni(p.platne_do) >= 0 ? plusDni(p.platne_do, 1) : dnes();
     return '<section class="sp-box sp-platby" id="pv-platby"><h3>Platby za odznak</h3>' +
-      (mozno ? '<form id="pvp-form" class="sp-pl-form" novalidate>' +
-          '<div class="sp-pl-rychle"><span>' + (p.platne_do && rozdielDni(p.platne_do) >= 0 ? "Obnova na ďalší rok:" : "Vyplniť:") + '</span><button type="button" class="btn" id="pvp-rok">1 rok' + (p.cena != null ? " za " + eur(p.cena) : "") + "</button>" +
-            (p.druh === "makler" && p.cena != null ? '<button type="button" class="btn" id="pvp-web-rok" title="Pečať k osobnému webu z Týpka so zľavou 50 %">S webom −50 %: rok za ' + eur(Math.round(p.cena * 50) / 100) +
-              '</button><button type="button" class="btn" id="pvp-web-mes" title="Mesačná platba pečate k osobnému webu z Týpka">S webom: mesiac za ' + eur(Math.round(p.cena * 50 / 12) / 100) + "</button>" : "") + "</div>" + zlavaHtml("pvp-zlava") +
-          '<div class="form-grid">' + pole("pvp-datum", "Dátum platby", dnes(), "date") + pole("pvp-suma", "Suma s DPH (€) *", "", "number", ' min="0" step="0.01"') +
-            pole("pvp-od", "Platí od *", od, "date") + pole("pvp-do", "Platí do *", "", "date") + pole("pvp-fa", "Číslo faktúry", "") + pole("pvp-pozn", "Poznámka", "") +
-          '</div><div class="form-actions"><button type="submit" class="btn primary">Zapísať platbu a zapnúť odznak</button></div></form>'
+      (mozno ? platbaForm(pvPlatbaNastav(p, od))
         : '<p class="sp-nic">Platbu zapíšeš až po schválení – platí sa až po preverení.</p>') +
       (pl.length ? '<div class="sp-pl-zoznam">' + pl.map(function (x) {
         return '<div class="sp-pl"><span class="sp-pl-d">' + dat(x.datum) + "</span><b>" + eur(x.suma) + "</b><span>" + dat(x.obdobie_od) + " – " + dat(x.obdobie_do) +
@@ -1677,10 +1696,10 @@
       document.querySelectorAll("[data-pv-stav]").forEach(function (btn) { btn.addEventListener("click", function () { pvZmenStav(p, btn.dataset.pvStav); }); });
       document.querySelectorAll("[data-pv-platba]").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          var sek = $("#pv-platby"), rok = $("#pvp-rok"); if (!sek) return;
-          if (rok) rok.click();
+          var sek = $("#pv-platby"); if (!sek) return;
+          if (S.pvPlatba) S.pvPlatba.obdobie(0);
           sek.scrollIntoView({ behavior: "smooth", block: "start" });
-          var su = $("#pvp-suma"); if (su) su.focus({ preventScroll: true });
+          var su = $("#pvp-zaklad"); if (su) su.focus({ preventScroll: true });
         });
       });
       pvNahlad(p);
@@ -1845,24 +1864,11 @@
   function pvPlatbyUdalosti(p) {
     var f = $("#pvp-form");
     if (f) {
-      zlavaNapoj("pvp-zlava", "#pvp-suma", "#pvp-pozn");
-      if ($("#pvp-web-rok")) $("#pvp-web-rok").addEventListener("click", function () {
-        var od = $("#pvp-od").value || dnes();
-        $("#pvp-do").value = plusDni(plusMes(od, 12), -1); $("#pvp-suma").value = Math.round(p.cena * 50) / 100; $("#pvp-pozn").value = "k webu z Týpka −50 %";
-      });
-      if ($("#pvp-web-mes")) $("#pvp-web-mes").addEventListener("click", function () {
-        var od = $("#pvp-od").value || dnes();
-        $("#pvp-do").value = plusDni(plusMes(od, 1), -1); $("#pvp-suma").value = Math.round(p.cena * 50 / 12) / 100; $("#pvp-pozn").value = "k webu z Týpka, mesačne";
-      });
-      $("#pvp-rok").addEventListener("click", function () {
-        var od = $("#pvp-od").value || dnes();
-        $("#pvp-do").value = plusDni(plusMes(od, 12), -1);
-        if (p.cena != null) $("#pvp-suma").value = Number(p.cena);
-      });
+      S.pvPlatba = platbaNapoj(pvPlatbaNastav(p));
       f.addEventListener("submit", async function (e) {
         e.preventDefault();
         var suma = hodnota("#pvp-suma"), od = hodnota("#pvp-od"), d = hodnota("#pvp-do");
-        if (suma == null || !(Number(suma) >= 0)) { $("#pvp-suma").focus(); return toast("Zadaj sumu platby.", true); }
+        if (suma == null || !(Number(suma) >= 0)) { $("#pvp-zaklad").focus(); return toast("Vyber obdobie alebo zadaj cenu.", true); }
         if (!od || !d) { (od ? $("#pvp-do") : $("#pvp-od")).focus(); return toast("Vyplň, od kedy do kedy odznak platí.", true); }
         if (d < od) return toast("„Platí do“ je pred „Platí od“.", true);
         var btn = f.querySelector('[type="submit"]'); btn.disabled = true;
