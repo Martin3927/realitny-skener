@@ -10,7 +10,7 @@
 <meta property="og:title" content="Nehnuteľnosť v ponuke · Alpha Reality">
 <meta property="og:image" content="https://app.realitnytypek.sk/logo.png">
 <link rel="stylesheet" href="pisma/pisma.css?v=20261105">
-<link rel="stylesheet" href="verejne.css?v=202611221930">
+<link rel="stylesheet" href="verejne.css?v=202612062300">
 <link rel="stylesheet" href="media.css?v=202611051800">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 </head>
@@ -19,11 +19,13 @@
   <a href="https://www.alphareality.sk/" data-kanc-web><img src="logo.png" alt="Alpha Reality"></a>
   <div class="v-top-t">Realitná kancelária<span data-kanc-cast="web"><br><a href="https://www.alphareality.sk/" data-kanc-web data-kanc-web-text>www.alphareality.sk</a></span></div>
 </div></header>
+<div class="v-plista" id="plista" hidden></div>
+<section class="v-tit" id="titulka" aria-label="Titulná fotka" hidden></section>
 <main class="v-wrap" id="obsah"><div class="v-nic">Načítavam ponuku…</div></main>
 <footer class="v-wrap v-pata">© <span data-kanc="firma">Alpha Reality s.r.o.</span><span data-kanc-cast="region"> · <span data-kanc="region">Spišská Nová Ves a Levoča</span></span><span data-kanc-cast="web"> · <a href="https://www.alphareality.sk/" data-kanc-web data-kanc-web-text>www.alphareality.sk</a></span><span hidden data-kanc="nazov">Alpha Reality</span><span data-cookies hidden> · <a href="#">Nastavenie cookies</a></span></footer>
 <script src="config.js?v=202610182100"></script>
 <script src="supabase.min.js"></script>
-<script src="verejne.js?v=202611031900"></script>
+<script src="verejne.js?v=202612062300"></script>
 <script src="media.js?v=202611051800"></script>
 <script>
 (function () {
@@ -37,6 +39,148 @@
     if (P) { var y = window.scrollY; vykresli(); window.scrollTo(0, y); }
   };
   var Z = { zdroj: "obhliadka", v: {}, chyba: "", posiela: false, hotovo: false, obs: null, den: null, termin: null, terminTxt: "" };
+  // ---------------------------------------------------------------- vzhľad karty (Správa → Karta nehnuteľnosti → Vzhľad a animácie)
+  // Pohyb len keď ho návštevník nemá v systéme obmedzený; všetky animácie ukáže ?pohyb=1.
+  var POHYB_OK = !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || T.param("pohyb") === "1";
+  var ANIM_BOLA = null;
+  function pohyb() { return POHYB_OK && KARTA.vzhlad.anim !== "ziadne" ? KARTA.vzhlad.anim : ""; }
+  function svg(d, w) { return '<svg viewBox="0 0 24 24" width="' + (w || 20) + '" height="' + (w || 20) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
+  var IKONY = {
+    plocha: '<path d="M4 4h16v16H4z"/><path d="M4 9h3M4 14h3M9 20v-3M14 20v-3"/>',
+    pozemok: '<path d="M3 20h18"/><path d="M7 20v-6M7 14c-2 0-3-1.5-3-3.2C4 9 5.3 7.500 7 7.500S10 9 10 10.800C10 12.500 9 14 7 14Z"/><path d="M14 20V10l4-3 3 3v10"/>',
+    izby: '<path d="M3 18v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7"/><path d="M3 15h18M6 9V6.500A1.500 1.500 0 0 1 7.500 5h9A1.500 1.500 0 0 1 18 6.500V9"/>',
+    poschodie: '<path d="M4 20h4v-4h4v-4h4V8h4"/><path d="M4 20V4"/>',
+    rok: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    popis: '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+    parametre: '<path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>',
+    vybavenie: '<path d="m5 12 4 4 10-10"/>',
+    mapa: '<path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/>',
+    hypoteka: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h0M16 11h0M8 15h2M12 15h0M16 15h0"/>',
+    fotky: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.800"/><path d="m4 18 5-5 3.500 3.500L16 13l4 4"/>',
+    hrat: '<path d="M8 5.500v13l11-6.500-11-6.500Z" fill="currentColor"/>'
+  };
+  function nadpis(ik, text, id) { return "<h2" + (id ? ' id="' + id + '"' : "") + ">" + (KARTA.vzhlad.ikony ? '<span class="v-h-ik">' + svg(IKONY[ik]) + "</span>" : "") + text + "</h2>"; }
+  function maTitulku() { return KARTA.vzhlad.titulka && (P.fotky || []).length > 0; }
+  // prvé video ponuky, ktoré sa dá prehrať priamo na titulke
+  function videoTitulky() {
+    if (!KARTA.vzhlad.titVideo || !P.video) return null;
+    var L = window.TYPEK_MEDIA.zoznam(P.video);
+    for (var i = 0; i < L.length; i++) { var v = window.TYPEK_MEDIA.video(L[i]); if (v && v.embed) return v; }
+    return null;
+  }
+  function triedy() {
+    var v = KARTA.vzhlad, b = document.body, a = pohyb();
+    ["an-jemne", "an-vyrazne", "rh-hranate", "rh-oble", "kt-tien", "ma-ikony", "ma-titulku"].forEach(function (c) { b.classList.remove(c); });
+    if (a) b.classList.add("an-" + a);
+    if (v.rohy !== "makke") b.classList.add("rh-" + v.rohy);
+    if (v.karty === "tien") b.classList.add("kt-tien");
+    if (v.ikony) b.classList.add("ma-ikony");
+    if (maTitulku()) b.classList.add("ma-titulku");
+  }
+  // ---------------------------------------------------------------- veľká titulná fotka
+  var titCas = null;
+  function titulka() {
+    var el = document.getElementById("titulka"), F = P.fotky || [], v = KARTA.vzhlad;
+    clearInterval(titCas); titCas = null;
+    if (!maTitulku()) { el.hidden = true; el.innerHTML = ""; return; }
+    var vid = videoTitulky(), film = vid && vid.typ === "subor", fot = v.titStried && !film ? F.slice(0, 6) : F.slice(0, 1);
+    var m2 = T.cenaM2(P), zdroj = vid ? ({ youtube: "YouTube", vimeo: "Vimeo", tiktok: "TikTok", instagram: "Instagram" })[vid.typ] : "";
+    el.className = "v-tit v-tit-" + v.titVyska + (film ? " v-tit-film" : "");
+    el.innerHTML = '<div class="v-tit-foto">' + fot.map(function (f, i) {
+        return '<img class="' + (i ? "" : "on") + '"' + (i ? ' loading="lazy"' : ' fetchpriority="high"') + ' src="' + esc(T.fotkaUrl(f)) + '" alt="' + (i ? "" : esc(T.nazov(P))) + '">';
+      }).join("") + (film ? '<video src="' + esc(vid.embed) + '" poster="' + esc(T.fotkaUrl(F[0])) + '" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>' : "") + "</div>" +
+      '<div class="v-tit-tien"></div><div class="v-wrap v-tit-in"><div class="v-tit-txt">' +
+      '<div class="v-tit-tr">' + (P.transakcia === "prenajom" ? "Prenájom" : "Predaj") + (P.typ ? " · " + esc(P.typ) : "") + "</div>" +
+      '<h1 class="v-nazov">' + esc(T.nazov(P)) + "</h1>" +
+      '<div class="v-tit-lok">' + svg(IKONY.mapa, 18) + "<span>" + esc(T.lokalita(P)) + "</span></div>" +
+      '<div class="v-tit-cena"><span data-pocitaj>' + esc(T.cena(P)) + "</span>" + (m2 || P.text_k_cene ? "<small>" + esc([m2, P.text_k_cene].filter(Boolean).join(" · ")) + "</small>" : "") + "</div>" +
+      cipy() +
+      '<div class="v-tit-btns">' +
+        (vid && !film ? '<button type="button" class="v-tit-b hlavne" data-tit-video><span class="v-tit-hrat">' + svg(IKONY.hrat, 18) + "</span>Prehrať video</button>" : "") +
+        '<button type="button" class="v-tit-b' + (vid && !film ? "" : " hlavne") + '" data-tit-fotky>' + svg(IKONY.fotky, 18) + (F.length > 1 ? "Fotky (" + F.length + ")" : "Zväčšiť fotku") + "</button>" +
+        (zapnute("zaujem") ? '<a class="v-tit-b" href="#zaujem" data-k-zaujmu>' + (podobna() ? "Hľadám podobnú" : "Mám záujem") + "</a>" : "") + "</div>" +
+      (vid && !film && zdroj ? '<p class="v-tit-pozn">Video sa načíta zo služby ' + zdroj + " až po kliknutí.</p>" : "") +
+      "</div></div>" +
+      (fot.length > 1 ? '<div class="v-tit-bodky" aria-hidden="true">' + fot.map(function (f, i) { return "<i" + (i ? "" : ' class="on"') + "></i>"; }).join("") + "</div>" : "");
+    el.hidden = false;
+    var fb = el.querySelector("[data-tit-fotky]"); if (fb) fb.onclick = function () { g = 0; lightbox(); };
+    var vb = el.querySelector("[data-tit-video]"); if (vb) vb.onclick = function () { prehratVideo(vid); };
+    var film_el = el.querySelector("video"); if (film_el && !POHYB_OK) { film_el.removeAttribute("autoplay"); film_el.pause(); film_el.controls = true; }
+    if (fot.length > 1 && POHYB_OK) {
+      var n = 0, I = el.querySelectorAll(".v-tit-foto img"), B = el.querySelectorAll(".v-tit-bodky i");
+      titCas = setInterval(function () {
+        if (document.hidden) return;
+        I[n].classList.remove("on"); B[n].classList.remove("on"); n = (n + 1) % I.length; I[n].classList.add("on"); B[n].classList.add("on");
+      }, 5200);
+    }
+  }
+  // video z titulky v okne cez celú obrazovku – prehrávač cudzej služby sa načíta až po kliknutí
+  function prehratVideo(v) {
+    var lb = document.createElement("div"); lb.className = "v-lb v-lb-video"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-label", "Video");
+    var src = v.embed + (/youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\//.test(v.embed) ? (v.embed.indexOf("?") < 0 ? "?" : "&") + "autoplay=1" : "");
+    lb.innerHTML = '<div class="v-lb-ramec' + (v.vysoke ? " vysoke" : "") + '"><iframe src="' + esc(src) + '" title="Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
+      '<button class="v-zavriet" type="button" aria-label="Zavrieť video">✕</button>';
+    function zavri() { lb.remove(); document.removeEventListener("keydown", kl); }
+    function kl(e) { if (e.key === "Escape") zavri(); }
+    lb.addEventListener("click", function (e) { if (e.target.closest(".v-zavriet") || e.target === lb) zavri(); });
+    document.addEventListener("keydown", kl);
+    document.body.appendChild(lb); lb.querySelector(".v-zavriet").focus();
+  }
+  // ---------------------------------------------------------------- lišta s názvom a cenou pri posúvaní
+  var plistaRaf = 0;
+  function plista() {
+    var el = document.getElementById("plista");
+    if (!KARTA.vzhlad.lista) { el.hidden = true; el.innerHTML = ""; el.classList.remove("on"); return; }
+    var mk = P.makler || {}, tel = zapnute("makler") ? T.telOdkaz(mk.telefon) : "";
+    el.innerHTML = '<div class="v-wrap"><div class="v-plista-t"><b>' + esc(T.nazov(P)) + "</b><span>" + esc(T.lokalita(P)) + '</span></div><strong>' + esc(T.cena(P)) + "</strong>" +
+      (zapnute("zaujem") ? '<a class="v-btn zlate" href="#zaujem" data-k-zaujmu>' + (podobna() ? "Hľadám podobnú" : "Mám záujem") + "</a>"
+        : tel ? '<a class="v-btn zlate" href="tel:' + esc(tel) + '">Zavolať</a>' : "") + "</div>";
+    el.hidden = false; plistaStav();
+    if (!plista.raz) {
+      plista.raz = true;
+      window.addEventListener("scroll", function () { if (!plistaRaf) plistaRaf = requestAnimationFrame(function () { plistaRaf = 0; plistaStav(); }); }, { passive: true });
+    }
+  }
+  function plistaStav() {
+    var el = document.getElementById("plista"); if (el.hidden) return;
+    var ref = document.querySelector("#titulka:not([hidden])") || document.querySelector("[data-zaklad]");
+    var on = !!ref && ref.getBoundingClientRect().bottom < 0;
+    el.classList.toggle("on", on); el.setAttribute("aria-hidden", String(!on));
+    el.querySelectorAll("a").forEach(function (a) { a.tabIndex = on ? 0 : -1; });
+  }
+  // ---------------------------------------------------------------- animácie: odkrývanie častí pri posúvaní a počítanie čísel
+  var odkryvac = null;
+  function animuj(znova) {
+    if (odkryvac) { odkryvac.disconnect(); odkryvac = null; }
+    var a = pohyb(); if (!a || !znova || !("IntersectionObserver" in window)) return;
+    var casti = document.querySelectorAll(".v-main > *, .v-side > *, #dalsie");
+    odkryvac = new IntersectionObserver(function (zaz) {
+      zaz.forEach(function (z) {
+        if (!z.isIntersecting) return;
+        z.target.classList.add("rv-on"); odkryvac.unobserve(z.target);
+        if (a === "vyrazne") z.target.querySelectorAll("[data-pocitaj]").forEach(pocitaj);
+      });
+    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+    casti.forEach(function (c) { c.classList.add("rv"); odkryvac.observe(c); });
+    // poistka: keby sa pozorovanie neozvalo, po chvíli sa ukáže všetko
+    setTimeout(function () { casti.forEach(function (c) { if (c.getBoundingClientRect().top < window.innerHeight) c.classList.add("rv-on"); }); }, 1200);
+    var t = document.getElementById("titulka");
+    if (t && !t.hidden) { t.classList.remove("rv-tit"); void t.offsetWidth; t.classList.add("rv-tit"); if (a === "vyrazne") t.querySelectorAll("[data-pocitaj]").forEach(pocitaj); }
+  }
+  // číslo nabehne od nuly (cena, plochy); text okolo čísla ostáva
+  function pocitaj(el) {
+    if (el.dataset.hotovo) return; el.dataset.hotovo = "1";
+    var text = el.textContent, m = text.match(/\d(?:[\d\s\u00a0\u202f]*\d)?/); if (!m) return;
+    var ciel = Number(m[0].replace(/\D/g, "")); if (!(ciel > 9)) return;
+    var t0 = null, trva = 900;
+    function krok(t) {
+      if (t0 === null) t0 = t;
+      var k = Math.min(1, (t - t0) / trva), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = k < 1 ? text.replace(m[0], nf.format(Math.round(ciel * e))) : text;
+      if (k < 1) requestAnimationFrame(krok);
+    }
+    requestAnimationFrame(krok);
+  }
   // ---------------------------------------------------------------- termín obhliadky (časy v slovenskom čase, nech je klient kdekoľvek)
   var TZ = "Europe/Bratislava", DNI = ["ne", "po", "ut", "st", "št", "pi", "so"], DNI_DLHE = ["nedeľa", "pondelok", "utorok", "streda", "štvrtok", "piatok", "sobota"];
   var HODINY = { 1: [9, 10, 11, 13, 14, 15, 16, 17], 2: [9, 10, 11, 13, 14, 15, 16, 17], 3: [9, 10, 11, 13, 14, 15, 16, 17], 4: [9, 10, 11, 13, 14, 15, 16, 17], 5: [9, 10, 11, 13, 14, 15, 16, 17], 6: [9, 10, 11] };
@@ -89,6 +233,13 @@
   function galeria() {
     var F = P.fotky || [];
     if (!F.length) return '<div class="v-gal"><div class="v-gal-bez">' + (KAT[P.kategoria] || "🏠") + "</div></div>";
+    if (KARTA.vzhlad.galeria === "mozaika" && F.length >= 3) {
+      // pri veľkej titulnej fotke mozaika začína druhou fotkou, aby sa prvá neopakovala
+      var od = maTitulku() && F.length >= 4 ? 1 : 0, kolko = F.length - od >= 5 ? 5 : 3;
+      return '<div class="v-gal v-moz v-moz-' + kolko + '">' + F.slice(od, od + kolko).map(function (f, n) {
+        return '<button type="button" data-moz="' + (od + n) + '" aria-label="Zväčšiť fotku ' + (od + n + 1) + '"><img' + (n ? ' loading="lazy"' : "") + ' src="' + esc(T.fotkaUrl(f)) + '" alt="' + (n ? "" : esc(T.nazov(P))) + '"></button>';
+      }).join("") + '<button type="button" class="v-moz-vs" data-moz="' + od + '">' + svg(IKONY.fotky, 18) + "Všetky fotky (" + F.length + ")</button></div>";
+    }
     return '<div class="v-gal"><div class="v-gal-hl" id="gal-hl"><img src="' + esc(T.fotkaUrl(F[g])) + '" alt="' + esc(T.nazov(P)) + ' – fotka ' + (g + 1) + '">' +
       (F.length > 1 ? '<button class="v-sip l" type="button" data-g="-1" aria-label="Predchádzajúca fotka">‹</button><button class="v-sip r" type="button" data-g="1" aria-label="Ďalšia fotka">›</button>' : "") +
       '<span class="v-poc">' + (g + 1) + " / " + F.length + "</span></div>" +
@@ -103,6 +254,7 @@
   }
   function napojGaleriu() {
     var F = P.fotky || [];
+    document.querySelectorAll("[data-moz]").forEach(function (b) { b.onclick = function () { g = Number(b.dataset.moz); lightbox(); }; });
     document.querySelectorAll("[data-g]").forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); posunGaleriu(Number(b.dataset.g)); }; });
     document.querySelectorAll("[data-gi]").forEach(function (b) { b.onclick = function () { g = Number(b.dataset.gi); obnovGaleriu(); }; });
     var pas = document.querySelector(".v-nahlady"), akt = pas && pas.querySelector('[aria-current="true"]');
@@ -145,12 +297,12 @@
   // ---------------------------------------------------------------- časti stránky
   function dlazdice() {
     var k = [], poz = P.kategoria === "pozemky";
-    if (P.plocha_uzitkova && !poz) k.push([nf.format(P.plocha_uzitkova) + " m²", "plocha"]);
-    if (P.plocha_pozemku) k.push([nf.format(P.plocha_pozemku) + " m²", "pozemok"]);
-    if (P.izby && !poz) k.push([P.izby, P.izby === 1 ? "izba" : P.izby <= 4 ? "izby" : "izieb"]);
+    if (P.plocha_uzitkova && !poz) k.push([nf.format(P.plocha_uzitkova) + " m²", "plocha", "plocha", 1]);
+    if (P.plocha_pozemku) k.push([nf.format(P.plocha_pozemku) + " m²", "pozemok", "pozemok", 1]);
+    if (P.izby && !poz) k.push([P.izby, P.izby === 1 ? "izba" : P.izby <= 4 ? "izby" : "izieb", "izby"]);
     if (P.kategoria === "byty" && P.poschodie !== null && P.poschodie !== undefined && P.poschodie !== "") {
-      k.push([Number(P.poschodie) === 0 ? "prízemie" : P.poschodie + "." + (P.pocet_podlazi ? " z " + P.pocet_podlazi : ""), "poschodie"]);
-    } else if (P.rok_vystavby) k.push([String(P.rok_vystavby), "rok výstavby"]);
+      k.push([Number(P.poschodie) === 0 ? "prízemie" : P.poschodie + "." + (P.pocet_podlazi ? " z " + P.pocet_podlazi : ""), "poschodie", "poschodie"]);
+    } else if (P.rok_vystavby) k.push([String(P.rok_vystavby), "rok výstavby", "rok"]);
     return k.slice(0, 4);
   }
   function cipy() {
@@ -177,7 +329,7 @@
     function sl(k, nazov, min, max, krok, hod) {
       return '<label><span>' + nazov + ' <b data-hy-o="' + k + '"></b></span><input type="range" data-hy="' + k + '" min="' + min + '" max="' + max + '" step="' + krok + '" value="' + hod + '"></label>';
     }
-    return '<section class="v-box" aria-labelledby="hy-h"><h2 id="hy-h">Koľko by ste splácali</h2><div class="v-hypo"><div class="v-hypo-sl">' +
+    return '<section class="v-box" aria-labelledby="hy-h">' + nadpis("hypoteka", "Koľko by ste splácali", "hy-h") + '<div class="v-hypo"><div class="v-hypo-sl">' +
       sl("d", "Vlastné zdroje", 10, 50, 5, 20) + sl("y", "Doba splácania", 5, 30, 1, 30) + sl("u", "Úrok", 1, Math.max(8, Math.ceil(KARTA.moznosti.urok + 1)), 0.1, KARTA.moznosti.urok) + "</div>" +
       '<div class="v-hypo-vys"><span>Mesačná splátka približne</span><strong data-hy-o="m"></strong><span data-hy-o="l"></span></div></div>' +
       '<p class="v-mini">Orientačný výpočet. Presnú ponuku vám pripraví hypotekárny špecialista – radi vám ho odporučíme.</p>' +
@@ -381,26 +533,30 @@
     if (id === "galeria") return galeria();
     if (id === "zaklad") {
       var m2 = T.cenaM2(P), kl = dlazdice();
-      return '<section class="v-box"><div class="v-tr-riadok"><div class="v-tr">' + (P.transakcia === "prenajom" ? "Prenájom" : "Predaj") + (P.typ ? " · " + esc(P.typ) : "") + "</div>" +
-          (KARTA.moznosti.zdielat ? '<button class="v-zdiel" type="button" data-zdielat aria-label="Zdieľať ponuku">' + IK_ZDIEL + "<span>Zdieľať</span></button>" : "") + "</div>" +
+      var tit = maTitulku(), zd = KARTA.moznosti.zdielat ? '<button class="v-zdiel" type="button" data-zdielat aria-label="Zdieľať ponuku">' + IK_ZDIEL + "<span>Zdieľať</span></button>" : "";
+      var dl = kl.length ? '<div class="v-kluc">' + kl.map(function (k) {
+        return "<div>" + (KARTA.vzhlad.ikony && IKONY[k[2]] ? '<i class="v-kluc-ik">' + svg(IKONY[k[2]], 22) + "</i>" : "") + "<b" + (k[3] ? " data-pocitaj" : "") + ">" + esc(k[0]) + "</b><span>" + esc(k[1]) + "</span></div>";
+      }).join("") + "</div>" : "";
+      // s veľkou titulnou fotkou sú názov, lokalita a cena na nej – tu ostávajú len hlavné údaje
+      if (tit) return dl || zd ? '<section class="v-box v-zaklad-kr" data-zaklad><div class="v-tr-riadok"><div class="v-tr">Hlavné údaje' + (P.cislo ? " · č. " + esc(P.cislo) : "") + "</div>" + zd + "</div>" + dl + "</section>" : "";
+      return '<section class="v-box" data-zaklad><div class="v-tr-riadok"><div class="v-tr">' + (P.transakcia === "prenajom" ? "Prenájom" : "Predaj") + (P.typ ? " · " + esc(P.typ) : "") + "</div>" + zd + "</div>" +
         '<h1 class="v-nazov">' + esc(T.nazov(P)) + '</h1><div class="v-lok">📍 ' + esc(T.lokalita(P)) + "</div>" +
-        '<div class="v-cena">' + esc(T.cena(P)) + (m2 || P.text_k_cene ? "<small>" + esc([m2, P.text_k_cene].filter(Boolean).join(" · ")) + "</small>" : "") + "</div>" +
-        cipy() +
-        (kl.length ? '<div class="v-kluc">' + kl.map(function (k) { return "<div><b>" + esc(k[0]) + "</b><span>" + esc(k[1]) + "</span></div>"; }).join("") + "</div>" : "") + "</section>";
+        '<div class="v-cena"><span data-pocitaj>' + esc(T.cena(P)) + "</span>" + (m2 || P.text_k_cene ? "<small>" + esc([m2, P.text_k_cene].filter(Boolean).join(" · ")) + "</small>" : "") + "</div>" +
+        cipy() + dl + "</section>";
     }
     if (id === "media") return P.virtualna_prehliadka || P.video ? '<section class="v-media" aria-label="Video a virtuálna prehliadka">' + window.TYPEK_MEDIA.htmlVsetko(P, { nahlad: (P.fotky || []).length ? T.fotkaUrl(P.fotky[0]) : "" }) + "</section>" : "";
-    if (id === "popis") return P.intro || P.popis ? '<section class="v-box"><h2>Popis</h2>' + (P.intro ? '<p class="v-intro">' + esc(P.intro) + "</p>" : "") + (P.popis ? '<div class="v-popis">' + esc(P.popis) + "</div>" : "") + "</section>" : "";
+    if (id === "popis") return P.intro || P.popis ? '<section class="v-box">' + nadpis("popis", "Popis") + (P.intro ? '<p class="v-intro">' + esc(P.intro) + "</p>" : "") + (P.popis ? '<div class="v-popis">' + esc(P.popis) + "</div>" : "") + "</section>" : "";
     if (id === "parametre") {
       var par = T.parametre(P);
-      return par.length ? '<section class="v-box"><h2>Parametre</h2><dl class="v-par">' + par.map(function (x) {
+      return par.length ? '<section class="v-box">' + nadpis("parametre", "Parametre") + '<dl class="v-par">' + par.map(function (x) {
         return "<div><dt>" + esc(x[0]) + "</dt><dd>" + (x[0] === "Energetický certifikát" ? energ(x[1]) : esc(x[1])) + "</dd></div>";
       }).join("") + "</dl></section>" : "";
     }
-    if (id === "vybavenie") return (P.vybavenie || []).length ? '<section class="v-box"><h2>Vybavenie a siete</h2><div class="v-vyb">' + P.vybavenie.map(function (v) { return "<span>" + esc(v) + "</span>"; }).join("") + "</div></section>" : "";
+    if (id === "vybavenie") return (P.vybavenie || []).length ? '<section class="v-box">' + nadpis("vybavenie", "Vybavenie a siete") + '<div class="v-vyb">' + P.vybavenie.map(function (v) { return "<span>" + esc(v) + "</span>"; }).join("") + "</div></section>" : "";
     if (id === "mapa") {
       if (!(P.lat && P.lon)) return "";
       var adresa = [P.ulica, P.cast_obce, P.obec].filter(Boolean).join(", ") + (P.okres && P.okres !== P.obec ? ", okres " + P.okres : "");
-      return '<section class="v-box"><h2>Poloha</h2><div class="v-mapa" id="mapa"></div><p class="v-mapa-pata"><span>Poloha je orientačná.</span>' +
+      return '<section class="v-box">' + nadpis("mapa", "Poloha") + '<div class="v-mapa" id="mapa"></div><p class="v-mapa-pata"><span>Poloha je orientačná.</span>' +
         '<a href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(adresa) + '" target="_blank" rel="noopener">Otvoriť v Google Mapách →</a></p></section>';
     }
     if (id === "hypoteka") return hypoteka();
@@ -415,13 +571,17 @@
       NAHLAD ? '<div class="v-stav nahlad">Náhľad – takto ponuku uvidí klient</div>' : "";
     document.title = T.nazov(P) + " · " + T.kanc().nazov;
     var d = document.querySelector('meta[name="description"]'); if (d) d.content = (P.intro || T.nazov(P) + " – " + T.cena(P)).slice(0, 160);
+    triedy(); titulka();
     var hl = [], bk = [];
     KARTA.bloky.forEach(function (b) { if (!b.zap) return; var h = blok(b.id); if (h) (b.stlpec === "bok" ? bk : hl).push(h); });
     document.getElementById("obsah").innerHTML = stav + '<div class="v-grid' + (bk.length ? "" : " bez-boku") + '"><div class="v-main">' + hl.join("") + "</div>" +
       (bk.length ? '<aside class="v-side">' + bk.join("") + "</aside>" : "") + "</div>" +
       '<section class="v-dalsie-sek" id="dalsie" hidden></section>' + lista();
+    plista();
     napoj();
     kresliDalsie();
+    // odkrývanie sa prehrá pri prvom zobrazení a keď admin v editore zmení animácie (nie pri každej drobnej úprave)
+    var a = pohyb(); animuj(ANIM_BOLA !== a); ANIM_BOLA = a;
   }
   function napoj() {
     document.querySelectorAll("[data-zdielat]").forEach(function (b) { b.onclick = zdielat; });

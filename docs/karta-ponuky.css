@@ -137,3 +137,29 @@ button, input, select { font: inherit; color: inherit }
 
 /* Mobil: lišta sa zmestí na šírku obrazovky, náhľad pre počítač sa posúva do strany vo vlastnom rámiku (nie celá stránka) */
 @media (max-width: 640px) { .kp-nahlad { grid-template-columns: minmax(0, 1fr) } .kp-lista { max-width: 100% } .kp-scena { overflow-x: auto; place-items: start } .kp-vyber { flex-basis: 100% } }
+
+/* vzhľad a animácie */
+.kp-styly { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.kp-styl { display: grid; gap: 3px; justify-items: start; text-align: left; padding: 10px; border: 1.5px solid transparent; border-radius: 12px; background: var(--kp-paper); box-shadow: var(--kp-tien); cursor: pointer; color: var(--kp-ink) }
+.kp-styl:hover { border-color: var(--kp-line) }
+.kp-styl[aria-pressed="true"] { border-color: var(--kp-gold); background: #FFF8EA }
+.kp-styl b { font-weight: 700; font-size: 14px }
+.kp-styl small { color: var(--kp-slate); font-size: 12px; line-height: 1.3 }
+.kp-styl-n { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 5px; padding: 5px; border-radius: 8px; background: var(--kp-cream-2); font-style: normal; overflow: hidden }
+.kp-styl-n u { display: block; background: var(--kp-mist); border-radius: 3px; text-decoration: none }
+.kp-styl-n u:first-child { grid-row: 1 / 3 }
+.kp-styl-moderna u { border-radius: 7px }
+.kp-styl-moderna u:first-child, .kp-styl-vyrazna u:first-child { background: linear-gradient(180deg, var(--kp-slate), var(--kp-ink)) }
+.kp-styl-vyrazna { grid-template-columns: 1fr; grid-template-rows: 1fr; padding: 0; background: var(--kp-ink) }
+.kp-styl-vyrazna u { border-radius: 0 }
+.kp-styl-vyrazna u:first-child { grid-row: auto; position: relative }
+.kp-styl-vyrazna u:first-child::after { content: ""; position: absolute; left: 8%; bottom: 14%; width: 46%; height: 5px; border-radius: 3px; background: var(--kp-gold); box-shadow: 0 -9px 0 0 rgba(255,255,255,.85) }
+.kp-styl-vyrazna u + u { display: none }
+.kp-moz-seg { cursor: default; flex-wrap: wrap }
+.kp-moz-seg > span { flex: 1 1 150px }
+.kp-moz-seg .kp-seg { flex: 0 0 auto }
+.kp-moz-seg .kp-seg button { padding: 6px 11px }
+.kp-vnorene { margin-left: 16px; position: relative }
+.kp-vnorene::before { content: ""; position: absolute; left: -10px; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: var(--kp-gold) }
+#vzhlad .kp-pozn { margin: 2px 0 4px }
+@media (max-width: 520px) { .kp-styly { grid-template-columns: minmax(0, 1fr) } .kp-styl-n { display: none } }

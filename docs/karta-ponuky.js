@@ -87,6 +87,53 @@
       '<label class="kp-moz"><span><b>Úrok v kalkulačke</b><small>Predvolený úrok, klient si ho môže posunúť</small></span>' +
         '<span class="kp-urok"><input type="number" id="urok" min="0.5" max="10" step="0.1" inputmode="decimal" value="' + m.urok + '"><em>%</em></span></label>';
   }
+  // ---------------------------------------------------------------- vzhľad a animácie
+  var STYLY = [
+    { id: "jednoducha", n: "Jednoduchá", p: "Čistá karta bez efektov, ako doteraz", v: {} },
+    { id: "moderna", n: "Moderná", p: "Titulná fotka, mozaika, ikony a jemný pohyb",
+      v: { titulka: true, titVyska: "stredna", titVideo: true, anim: "jemne", galeria: "mozaika", ikony: true, rohy: "oble", karty: "tien", lista: true } },
+    { id: "vyrazna", n: "Výrazná", p: "Fotka na celú obrazovku, striedanie fotiek a výrazné animácie",
+      v: { titulka: true, titVyska: "vysoka", titStried: true, titVideo: true, anim: "vyrazne", galeria: "mozaika", ikony: true, rohy: "hranate", karty: "tien", lista: true } }];
+  function vzhladStylu(x) { return T.normKarta({ vzhlad: x.v }).vzhlad; }
+  function kresliVzhlad() {
+    var v = K.vzhlad, js = JSON.stringify(v);
+    function prep(k, nazov, popis, vnorene) {
+      return '<label class="kp-moz' + (vnorene ? " kp-vnorene" : "") + '"><span><b>' + esc(nazov) + "</b><small>" + esc(popis) + '</small></span><span class="kp-prep"><input type="checkbox" data-vz="' + k + '"' + (v[k] ? " checked" : "") + "><i></i></span></label>";
+    }
+    function seg(k, nazov, popis, volby, vnorene) {
+      return '<div class="kp-moz kp-moz-seg' + (vnorene ? " kp-vnorene" : "") + '"><span><b>' + esc(nazov) + "</b><small>" + esc(popis) + '</small></span><div class="kp-seg" role="group" aria-label="' + esc(nazov) + '">' +
+        volby.map(function (x) { return '<button type="button" data-vz-seg="' + k + "|" + x[0] + '" aria-pressed="' + (v[k] === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div></div>";
+    }
+    $("vzhlad").innerHTML =
+      '<div class="kp-styly" role="group" aria-label="Hotové štýly">' + STYLY.map(function (x) {
+        return '<button type="button" class="kp-styl" data-styl="' + x.id + '" aria-pressed="' + (JSON.stringify(vzhladStylu(x)) === js) + '"><i class="kp-styl-n kp-styl-' + x.id + '" aria-hidden="true"><u></u><u></u><u></u></i><b>' + esc(x.n) + "</b><small>" + esc(x.p) + "</small></button>";
+      }).join("") + "</div>" +
+      '<p class="kp-pozn">Vyber hotový štýl a potom si ho dolaď. Všetko hneď vidíš v náhľade vpravo.</p>' +
+      prep("titulka", "Veľká titulná fotka", "Prvá fotka ponuky cez celú šírku hore, s názvom, lokalitou a cenou") +
+      (v.titulka ? seg("titVyska", "Výška titulky", "Na mobile sa prispôsobí sama", [["stredna", "Stredná"], ["vysoka", "Celá obrazovka"]], true) +
+        prep("titStried", "Striedať fotky", "Na titulke sa pomaly strieda prvých 6 fotiek ponuky", true) +
+        prep("titVideo", "Video na titulke", "Keď má ponuka video: tlačidlo Prehrať video priamo na titulke. Nahraný video súbor beží na pozadí sám, bez zvuku.", true) : "") +
+      seg("anim", "Animácie", v.anim === "vyrazne" ? "Časti nabiehajú výraznejšie, čísla sa napočítajú, titulná fotka sa pomaly približuje" : v.anim === "jemne" ? "Časti sa pri posúvaní plynulo odkryjú, tlačidlá a karty jemne reagujú" : "Stránka je bez pohybu",
+        [["ziadne", "Žiadne"], ["jemne", "Jemné"], ["vyrazne", "Výrazné"]]) +
+      seg("galeria", "Galéria", v.galeria === "mozaika" ? "Jedna veľká fotka a štyri menšie, na mobile posúvací pás" : "Veľká fotka s pásom náhľadov pod ňou", [["pas", "Pás"], ["mozaika", "Mozaika"]]) +
+      prep("ikony", "Ikony pri údajoch", "Piktogramy pri ploche, izbách a pri nadpisoch častí") +
+      seg("rohy", "Rohy", "Tvar kariet, tlačidiel a fotiek", [["hranate", "Hranaté"], ["makke", "Mäkké"], ["oble", "Oblé"]]) +
+      seg("karty", "Karty", "Jednotlivé časti stránky", [["ram", "S rámikom"], ["tien", "S tieňom"]]) +
+      prep("lista", "Lišta s cenou pri posúvaní", "Keď klient zíde nižšie, hore ostane názov, cena a tlačidlo Mám záujem") +
+      '<p class="kp-pozn">Animácie sa nezobrazia návštevníkom, ktorí majú v zariadení obmedzený pohyb. Video z YouTube sa načíta až po kliknutí.</p>';
+  }
+  function zmenaVzhladu() { kresliVzhlad(); stav(); posliDoNahladu(); }
+  document.addEventListener("click", function (e) {
+    var st = e.target.closest("[data-styl]");
+    if (st) { K.vzhlad = vzhladStylu(STYLY.find(function (x) { return x.id === st.dataset.styl; })); zmenaVzhladu(); return; }
+    var sg = e.target.closest("[data-vz-seg]");
+    if (sg) { var kv = sg.dataset.vzSeg.split("|"); K.vzhlad[kv[0]] = kv[1]; zmenaVzhladu(); var b = document.querySelector('[data-vz-seg="' + sg.dataset.vzSeg + '"]'); if (b) b.focus(); }
+  });
+  document.addEventListener("change", function (e) {
+    var x = e.target.closest("[data-vz]"); if (!x) return;
+    K.vzhlad[x.dataset.vz] = x.checked; zmenaVzhladu();
+    var n = document.querySelector('[data-vz="' + x.dataset.vz + '"]'); if (n) n.focus();
+  });
   function rovnake(x, y) { return !!x && !!y && x.a === y.a && (x.b || "") === (y.b || "") && x.bg === y.bg; }
   function kresliFarby() {
     var f = K.farby, rez = !f ? "vzhlad" : f.zdroj === "web" ? "web" : "vlastne", fw = farbyWebu(WEB);
@@ -133,7 +180,7 @@
     K.farby.a = e.target.value.toLowerCase(); stav(); posliDoNahladu();
     document.querySelectorAll("[data-sada]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
   });
-  function vsetko() { kresliFarby(); kresliZoznamy(); kresliMoznosti(); stav(); posliDoNahladu(); }
+  function vsetko() { kresliFarby(); kresliVzhlad(); kresliZoznamy(); kresliMoznosti(); stav(); posliDoNahladu(); }
   function zmena() { kresliZoznamy(); stav(); posliDoNahladu(); }
 
   // posun v rámci stĺpca: vymení sa so susedom v tom istom stĺpci
