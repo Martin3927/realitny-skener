@@ -92,7 +92,7 @@ begin
   assert j->>'oblast' = 'Spišská Nová Ves, Levoča', 'oblasť z overenia: ' || coalesce(j->>'oblast', 'null');
   assert (j->>'roky')::int = 11, 'roky praxe z overenia: ' || coalesce(j->>'roky', 'null');
   assert j->>'telefon' = '0900 111 222', 'telefón z overenia: ' || coalesce(j->>'telefon', 'null');
-  assert j->>'web' = 'https://jana.sk/', 'web z overenia: ' || coalesce(j->>'web', 'null');
+  assert j->>'web' is null, 'cudzí web z overenia sa nemá odkazovať (od 190 len web z Týpka): ' || coalesce(j->>'web', 'null');
   assert portal_makleri()->'kancelarie'->'alpha'->>'logo' = 'https://x.supabase.co/storage/v1/object/public/preverenia/9102/logo.png', 'logo kancelárie z overenia';
 end $$;
 reset role;

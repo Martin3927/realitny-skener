@@ -1516,7 +1516,9 @@
     var od = p.platne_do && rozdielDni(p.platne_do) >= 0 ? plusDni(p.platne_do, 1) : dnes();
     return '<section class="sp-box sp-platby" id="pv-platby"><h3>Platby za odznak</h3>' +
       (mozno ? '<form id="pvp-form" class="sp-pl-form" novalidate>' +
-          '<div class="sp-pl-rychle"><span>' + (p.platne_do && rozdielDni(p.platne_do) >= 0 ? "Obnova na ďalší rok:" : "Vyplniť:") + '</span><button type="button" class="btn" id="pvp-rok">1 rok' + (p.cena != null ? " za " + eur(p.cena) : "") + "</button></div>" +
+          '<div class="sp-pl-rychle"><span>' + (p.platne_do && rozdielDni(p.platne_do) >= 0 ? "Obnova na ďalší rok:" : "Vyplniť:") + '</span><button type="button" class="btn" id="pvp-rok">1 rok' + (p.cena != null ? " za " + eur(p.cena) : "") + "</button>" +
+            (p.druh === "makler" && p.cena != null ? '<button type="button" class="btn" id="pvp-web-rok" title="Pečať k osobnému webu z Týpka so zľavou 50 %">S webom −50 %: rok za ' + eur(Math.round(p.cena * 50) / 100) +
+              '</button><button type="button" class="btn" id="pvp-web-mes" title="Mesačná platba pečate k osobnému webu z Týpka">S webom: mesiac za ' + eur(Math.round(p.cena * 50 / 12) / 100) + "</button>" : "") + "</div>" +
           '<div class="form-grid">' + pole("pvp-datum", "Dátum platby", dnes(), "date") + pole("pvp-suma", "Suma s DPH (€) *", "", "number", ' min="0" step="0.01"') +
             pole("pvp-od", "Platí od *", od, "date") + pole("pvp-do", "Platí do *", "", "date") + pole("pvp-fa", "Číslo faktúry", "") + pole("pvp-pozn", "Poznámka", "") +
           '</div><div class="form-actions"><button type="submit" class="btn primary">Zapísať platbu a zapnúť odznak</button></div></form>'
@@ -1567,6 +1569,9 @@
       (!novy && p.stav === "aktivne" && p.pecat_token ? '<section class="sp-box pv-pecat-odkaz"><div><h3>Pečať na stiahnutie</h3><p class="sp-pozn">Pošli tento odkaz ' + (kanc ? "kancelárii" : "maklérovi") +
         ' – stiahne si pečať ako obrázok (PNG, SVG) na web, sociálne siete a vizitky. Funguje len počas platnosti pečate.</p><input id="pv-pecat-url" readonly value="https://realitnytypek.sk/nehnutelnosti/?pecat=' + esc(p.pecat_token) + '"></div>' +
         '<button type="button" class="btn primary" id="pv-pecat-kopiruj">Skopírovať odkaz</button></section>' : "") +
+      (!novy && !kanc && (p.stav === "schvalene" || p.stav === "aktivne") && p.pecat_token ? '<section class="sp-box pv-pecat-odkaz"><div><h3>Ukážka webu z overenia</h3><p class="sp-pozn">Web poskladaný z údajov tohto overenia (meno, fotka, kontakt, oblasť, prax, kancelária) s ukážkovými ponukami. Pošli odkaz maklérovi ako ponuku webu z Týpka – pečať k webu má o polovicu lacnejšie (' +
+        (p.cena != null ? eur(Math.round(p.cena * 50) / 100) + " ročne alebo " + eur(Math.round(p.cena * 50 / 12) / 100) + " mesačne" : "zľava 50 %") + ').</p><input id="pv-ukazka-url" readonly value="https://app.realitnytypek.sk/stranka.html?ukazka=' + esc(p.pecat_token) + '"></div>' +
+        '<span class="pv-odkaz-tl"><a class="btn" id="pv-ukazka-otvor" target="_blank" rel="noopener" href="stranka.html?ukazka=' + esc(p.pecat_token) + '">Pozrieť</a><button type="button" class="btn primary" data-kopiruj="#pv-ukazka-url">Skopírovať odkaz</button></span></section>' : "") +
       (novy ? "" : '<div id="pv-podnety"></div>') +
       '<form id="pv-form" class="sp-form" novalidate>' +
         '<section class="sp-box"><h3>' + (kanc ? "Kancelária" : "Maklér") + "</h3>" +
@@ -1654,6 +1659,13 @@
       pvNahlad(p);
       pvFotoUdalosti(p);
       pvPodnety(p);
+      document.querySelectorAll("#sp [data-kopiruj]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var u = $(b.dataset.kopiruj); u.select();
+          (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u.value) : Promise.reject()).then(function () { toast("Odkaz je skopírovaný."); },
+            function () { try { document.execCommand("copy"); toast("Odkaz je skopírovaný."); } catch (e) { toast("Odkaz označ a skopíruj ručne.", true); } });
+        });
+      });
       if ($("#pv-pecat-kopiruj")) $("#pv-pecat-kopiruj").addEventListener("click", function () {
         var u = $("#pv-pecat-url"); u.select();
         (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u.value) : Promise.reject()).then(function () { toast("Odkaz je skopírovaný."); },
@@ -1806,6 +1818,14 @@
   function pvPlatbyUdalosti(p) {
     var f = $("#pvp-form");
     if (f) {
+      if ($("#pvp-web-rok")) $("#pvp-web-rok").addEventListener("click", function () {
+        var od = $("#pvp-od").value || dnes();
+        $("#pvp-do").value = plusDni(plusMes(od, 12), -1); $("#pvp-suma").value = Math.round(p.cena * 50) / 100; $("#pvp-pozn").value = "k webu z Týpka, zľava 50 %";
+      });
+      if ($("#pvp-web-mes")) $("#pvp-web-mes").addEventListener("click", function () {
+        var od = $("#pvp-od").value || dnes();
+        $("#pvp-do").value = plusDni(plusMes(od, 1), -1); $("#pvp-suma").value = Math.round(p.cena * 50 / 12) / 100; $("#pvp-pozn").value = "k webu z Týpka, mesačne";
+      });
       $("#pvp-rok").addEventListener("click", function () {
         var od = $("#pvp-od").value || dnes();
         $("#pvp-do").value = plusDni(plusMes(od, 12), -1);

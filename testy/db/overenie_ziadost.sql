@@ -142,3 +142,25 @@ do $$ begin
   update preverenia set odpoved_odoslana = null where nazov = 'Eva Testová';
   assert jsonb_array_length(_preverenia_odpovede(10)->'zoznam') = 0, 'vypnutá odpoveď sa posiela';
 end $$;
+
+-- 190: web cez Týpka – cudzí web sa na karte neodkazuje, ukážka webu z overenia, mesačná platba a pripomienka
+update preverenia set stav = 'aktivne', dovod = null, web = 'https://cudzi-web.sk/', oblast = 'Levoča', udaje = udaje || '{"prax_od": 2016}' where id = 9201;
+do $$ declare t text := (select pecat_token from preverenia where id = 9201); j jsonb; begin
+  assert (select x->>'web' from jsonb_array_elements(portal_makleri()->'makleri') x where x->>'id' = '22222222-2222-2222-2222-222222222222') is null, 'cudzí web z overenia je na karte';
+  j := web_ukazka(t);
+  assert j->'web'->>'name' = 'Jana Nováková' and j->'web'->>'area' = 'Levoča' and (j->'web'->>'years')::int = extract(year from current_date)::int - 2016 and (j->>'ukazka')::boolean, 'ukážka webu: ' || coalesce(j::text, 'null');
+  assert web_ukazka(repeat('c', 40)) is null and web_ukazka(null) is null, 'ukážka pre zlý kód';
+  assert (portal_pecat(t)->>'ukazka')::boolean and portal_pecat(t)->'web' is null, 'pečať bez webu má ponúknuť ukážku';
+  insert into weby (makler_id, adresa, koncept, zverejnene, zverejnene_kedy, kancelaria_id) values ('22222222-2222-2222-2222-222222222222', 'jana-db', '{}', '{"name":"Jana"}', now(), 1);
+  assert (portal_pecat(t)->>'web')::boolean and portal_pecat(t)->'ukazka' is null, 'pečať s webom z Týpka';
+  -- mesačná platba: pripomienka týždeň vopred, po ďalšej platbe znova
+  delete from preverenia_platby where preverenie_id = 9201; delete from pripomienky;
+  insert into preverenia_platby (preverenie_id, suma, obdobie_od, obdobie_do) values (9201, 3.29, current_date - 10, current_date + 20);
+  assert _preverenia_koniec() = 0, 'mesačná platba: pripomienka 20 dní vopred';
+  update preverenia set platne_do = current_date + 6 where id = 9201;
+  assert _preverenia_koniec() = 1 and _preverenia_koniec() = 0, 'mesačná platba: pripomienka týždeň vopred raz';
+  update preverenia set platne_do = current_date + 5 + 30 where id = 9201;
+  perform _preverenia_koniec();
+  update preverenia set platne_do = current_date + 4 where id = 9201;
+  assert _preverenia_koniec() = 1, 'mesačná platba: pripomienka aj ďalší mesiac';
+end $$;

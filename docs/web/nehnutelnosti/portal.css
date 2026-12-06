@@ -1199,4 +1199,6 @@ body.v-overenie .tn-ov>.tn-overeni{background:var(--ink);color:var(--cream)}
 .mapa-cela{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:5000!important;border-radius:0!important;margin:0!important}
 .mapa-cela-otv{overflow:hidden}
 @media (max-width:560px){.mn-tl span{display:none}.mn-tl{width:40px;height:40px;padding:0;justify-content:center}.mapa-cela .mn-tl span{display:inline}.mapa-cela .mn-tl{width:auto;padding:0 13px 0 10px}}
-
+.pc-web{margin:0 0 16px;padding:16px 18px;border-radius:18px;background:var(--cream);border:1.5px solid var(--gold)}
+.pc-web b{font-size:17px}
+.pc-web p{margin:4px 0 12px;font-size:14.5px}

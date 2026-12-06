@@ -9,6 +9,9 @@
   var vlastna = !/realitnytypek\.sk$|github\.io$|localhost|^127\./.test(location.hostname);
   var adresa = vlastna ? location.hostname.replace(/^www\./, "") : q.get("m") || (location.search.replace(/^\?/, "").split("&")[0].indexOf("=") < 0 ? location.search.replace(/^\?/, "").split("&")[0] : "");
   var nahlad = q.get("nahlad") === "1";
+  // ukážka webu pripravená z overenia (pečať Overený maklér): stranka.html?ukazka=<kód>
+  var ukazka = /^[0-9a-f]{40}$/.test(q.get("ukazka") || "") ? q.get("ukazka") : "";
+  if (ukazka) adresa = "ukazka";
   var site = document.getElementById("site");
   function chyba(t) { site.innerHTML = '<div class="nacitavam">' + t + "</div>"; }
 
@@ -52,14 +55,16 @@
   var vlozene = document.getElementById("web-data"), nacitanie;
   try { nacitanie = vlozene && !nahlad ? Promise.resolve({ data: JSON.parse(vlozene.textContent) }) : null; } catch (e) { nacitanie = null; }
   // pečať Overený maklér (ak ju maklér má): web na ňu nečaká, pás nad pätičkou sa doplní, keď príde odpoveď
-  sb.rpc("web_pecat", { p_adresa: adresa }).then(function (x) {
+  (ukazka ? Promise.resolve({ data: null }) : sb.rpc("web_pecat", { p_adresa: adresa })).then(function (x) {
     W.PECAT = x && !x.error ? x.data : null;
     var f = document.querySelector("#site footer, footer");
     if (W.PECAT && f && !document.querySelector("[data-pecat-pas]") && window.TYPEK_PECAT && (W.PAGE || {}).v !== "gdpr") f.insertAdjacentHTML("beforebegin", window.TYPEK_PECAT(W.PECAT));
   }, function () {});
-  (nacitanie || sb.rpc("verejny_web", { p_adresa: adresa, p_nahlad: nahlad })).then(function (r) {
+  (ukazka ? sb.rpc("web_ukazka", { p_token: ukazka }) : nacitanie || sb.rpc("verejny_web", { p_adresa: adresa, p_nahlad: nahlad })).then(function (r) {
     if (r.error) throw r.error;
     var d = r.data;
+    if (ukazka && !d) return chyba("Táto ukážka už nie je dostupná. Napíšte nám na info@realitnytypek.sk.");
+    if (ukazka) { d.nahlad = true; W.PECAT = d.pecat || null; }
     if (!d) return chyba(nahlad ? "Náhľad uvidíš, keď si v rovnakom prehliadači prihlásený v Realitnom týpkovi." : "Táto stránka zatiaľ nie je zverejnená.");
     // web realitnej kancelárie má vlastnú šablónu (na vlastnej doméne aj s podstránkou z cesty, napr. /ponuky)
     if (d.druh === "kancelaria") {
@@ -80,9 +85,10 @@
     if (!vlastna && q.get("m") && d.adresa && d.adresa !== String(adresa).toLowerCase()) {
       try { q.set("m", d.adresa); history.replaceState(null, "", location.pathname + "?" + q.toString() + location.hash); } catch (e) { /* nič */ }
     }
-    W.CTX = { ponuky: (d.ponuky || []).map(T.prevod), predane: (d.predane || []).map(T.prevod), dopyty: d.dopyty || [], recenzie: d.recenzie, makler: m, ukazka: false };
+    W.CTX = { ponuky: (d.ponuky || []).map(T.prevod), predane: (d.predane || []).map(T.prevod), dopyty: d.dopyty || [], recenzie: d.recenzie, makler: m, ukazka: !!ukazka };
     try { if (localStorage.getItem("typek-web-cookies")) W.CK.bar = false; } catch (e) { /* nič */ }
-    W.odoslat = function (o) {
+    if (ukazka) W.odoslat = function () { return Promise.reject(new Error("Toto je ukážka webu – formuláre začnú fungovať po spustení.")); };
+    else W.odoslat = function (o) {
       // neviditeľná ochrana: prehliadač vyrieši malú úlohu, server ju overí (každé riešenie platí raz)
       return T.overenie(adresa, o.zdroj).then(function (ov) {
         T.overeniePouzite(o.zdroj);
@@ -91,6 +97,11 @@
       }).then(function (x) { if (x.error) throw new Error(x.error.message || "Správu sa nepodarilo odoslať."); return x.data; });
     };
     document.getElementById("nahladPas").hidden = !d.nahlad;
+    if (ukazka) {
+      var up = document.getElementById("nahladPas");
+      up.innerHTML = '<b>Ukážka vášho webu</b> – pripravili sme ju z údajov z overenia. Šablónu, farby, texty aj fotky si zmeníte sami a ponuky sa doplnia z Týpka. ' +
+        '<a href="https://realitnytypek.sk/osobny-web#pristup" style="display:inline-block;margin-left:6px;padding:4px 14px;border-radius:999px;background:#1E2A35;color:#F7F2E8;font-weight:700;text-decoration:none">Chcem tento web – 14 dní zadarmo</a>';
+    }
     // náhľad na počítači s vypnutými animáciami: vysvetlenie a tlačidlo, ktorým si ich maklér zobrazí
     if (d.nahlad && W.S.anim && T.bezPohybu && T.bezPohybu() && !W.vzdyPohyb) {
       var pas = document.getElementById("nahladPas"), bt = document.createElement("button");

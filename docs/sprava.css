@@ -332,4 +332,4 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
 .pv-podnet small { color: var(--muted) }
 .pv-podnet.hotovy { opacity: .6 }
 @media (max-width: 560px) { .pv-pecat-odkaz { grid-template-columns: minmax(0, 1fr) } }
-
+.pv-odkaz-tl { display: inline-flex; flex-wrap: wrap; gap: 8px }
