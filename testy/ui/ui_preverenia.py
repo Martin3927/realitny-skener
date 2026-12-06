@@ -80,6 +80,23 @@ with sync_playwright() as p:
     check("služby a bez kancelárie sa uložili", sql("select (udaje->'sluzby')::text || '|' || (udaje->>'sluzby_ine') || '|' || (udaje->>'bez_kancelarie') from preverenia where id=%s" % mid) == '["Výkup nehnuteľností", "Fotenie a točenie dronom"]|Sťahovanie|true')
     check("náhľad: služby a bez kamennej kancelárie", "Sťahovanie" in a.locator("#pv-nahlad").inner_text() and "Bez kamennej kancelárie" in a.locator("#pv-nahlad").inner_text())
 
+    # ---- karta Čaká na kontrolu, klikateľné dlaždice, tmavý režim
+    a.goto(SPRAVA + "#kontrola"); a.wait_for_selector(".pv-caka", timeout=10000); a.wait_for_timeout(300)
+    check("čaká na kontrolu: skupina Nové žiadosti s 2 riadkami", a.locator('.pv-caka[data-caka="ziadost"] a.sp-pv').count() == 2)
+    check("čaká na kontrolu: počet v záložke", a.locator(".sp-zal-kontrola .sp-pocet").inner_text() == "2" and a.locator('.sp-zal-kontrola[aria-current="page"]').count() == 1)
+    a.locator('.pv-caka a.sp-pv').first.click(); a.wait_for_selector("#pv-form", timeout=10000)
+    check("čaká na kontrolu: riadok otvorí preverenie", "#prev/" in a.url)
+    a.goto(SPRAVA + "#preverenia"); a.wait_for_selector(".sp-dlazdice", timeout=10000); a.wait_for_timeout(300)
+    a.locator('a.sp-dl-klik[href="#kontrola"]').click(); a.wait_for_selector(".pv-caka", timeout=10000)
+    check("dlaždica Na kontrole otvorí kartu Čaká na kontrolu", a.url.endswith("#kontrola"))
+    a.locator("#sp-tema").click(); a.wait_for_timeout(200)
+    t1=a.evaluate("document.documentElement.dataset.theme"); bg1=a.evaluate("getComputedStyle(document.body).backgroundColor")
+    a.screenshot(path=SH+"preverenia_kontrola_tema.png")
+    a.locator("#sp-tema").click(); a.wait_for_timeout(200)
+    t2=a.evaluate("document.documentElement.dataset.theme"); bg2=a.evaluate("getComputedStyle(document.body).backgroundColor")
+    check("tmavý / svetlý režim sa prepína a pamätá (%s → %s)" % (t1, t2), {t1, t2} == {"dark", "light"} and bg1 != bg2 and a.evaluate("localStorage.getItem('alpha-skener-tema')") == t2)
+    a.goto(SPRAVA + "#prev/" + mid); a.wait_for_selector("#pv-form"); a.wait_for_timeout(300)
+
     # ---- preverovanie → doplniť (dôvod) → preverovanie → všetky povinné body → schváliť
     a.locator('[data-pv-stav="preverovanie"]').click(); a.wait_for_timeout(900)
     check("stav: preveruje sa", sql("select stav from preverenia where id=%s" % mid) == "preverovanie")

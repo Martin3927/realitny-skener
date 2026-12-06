@@ -1186,7 +1186,7 @@
     var sek = $("#makleri"), g = $("#mk-mriezka"); if (!sek || !g) return;
     sek.hidden = !MK.zoznam.length;
     var q = norm(MK.q);
-    var zoz = MK.zoznam.filter(function (m) { return (!MK.len || PV.m[m.id]) && (!q || norm([m.meno, m.oblast, (MK.kancelarie[m.kancelaria] || {}).nazov].join(" ")).indexOf(q) >= 0); });
+    var zoz = MK.zoznam.filter(function (m) { return (!MK.len || PV.m[m.id]) && (!q || norm([m.meno, m.oblast, (PV.m[m.id] || {}).oblast, ((PV.m[m.id] || {}).miesta || []).map(function (x) { return x.n + " " + x.o; }).join(" "), (MK.kancelarie[m.kancelaria] || {}).nazov].join(" ")).indexOf(q) >= 0); });
     if (!zoz.length) { g.innerHTML = '<div class="mk-nic">Takého makléra tu zatiaľ nemáme. Skúste iné meno, kanceláriu alebo oblasť.</div>'; return; }
     // overení makléri sú prví, inak ostáva pôvodné poradie
     zoz = zoz.filter(function (m) { return PV.m[m.id]; }).concat(zoz.filter(function (m) { return !PV.m[m.id]; }));
@@ -2148,6 +2148,13 @@
         "<li><b>Vidíte, čo je overené.</b> Na karte makléra je presne to, čo sme overili – nič navyše.</li>" +
         "<li><b>Platí rok.</b> Potom overujeme znova – prax, recenzie aj inzeráty.</li>" +
         "<li><b>Dá sa stratiť.</b> Pri nepravdivých údajoch alebo opakovaných sťažnostiach pečať odoberieme hneď.</li></ul></section>" +
+      '<section class="kn-sek ov-sek" id="ov-hladaj" aria-labelledby="ov-hladaj-h"><h2 id="ov-hladaj-h">Nájdite overeného makléra vo svojom okolí</h2>' +
+        '<p class="ov-pod">Napíšte mesto, obec alebo okres – alebo ťuknite na pečať na mape.</p>' +
+        '<div class="ov-hladaj"><label class="mk-hladaj"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="sr">Hľadať podľa lokality</span>' +
+          '<input type="search" id="ov-q" list="ov-miesta" placeholder="Mesto, obec alebo okres" autocomplete="off"></label><datalist id="ov-miesta"></datalist>' +
+          '<button type="button" class="btn btn-jemne" id="ov-zrus" hidden>Zobraziť všetkých</button></div>' +
+        '<div class="ov-mapa-obal"><div id="ov-mapa" class="mapa-svetla"></div></div>' +
+        '<p class="ov-vysledok" id="ov-vysledok" aria-live="polite"></p></section>' +
       '<section class="kn-sek ov-sek" id="ov-kancelarie" aria-labelledby="ov-kto-k"><h2 id="ov-kto-k">Overené realitné kancelárie</h2>' +
         '<p class="ov-pod">Kancelárie, ktoré prešli naším overením. Kliknite na pečať a uvidíte, čo sme overili a dokedy platí.</p>' +
         '<div id="ov-mriezka-k" class="kn-mriezka">' + kostry(1) + "</div></section>" +
@@ -2161,26 +2168,80 @@
       "</div></div>";
     odkryvaj(el);
     var skok = el.querySelector("[data-ov-skok]");
-    if (skok) skok.addEventListener("click", function (e) { e.preventDefault(); $("#ov-zoznam").scrollIntoView({ behavior: MALO_POHYBU ? "auto" : "smooth" }); });
+    if (skok) skok.addEventListener("click", function (e) { e.preventDefault(); $("#ov-hladaj").scrollIntoView({ behavior: MALO_POHYBU ? "auto" : "smooth" }); });
     if (ovCiel()) ovSkoc(ovCiel(), true);
     Promise.all([nacitajMaklerov(), nacitajPreverenia()]).then(function () {
       if (S.detail !== "overenie") return;
-      var g = $("#ov-mriezka"), gk = $("#ov-mriezka-k"); if (!g || !gk) return;
-      var kanc = Object.keys(PV.k).map(function (slug) {
+      OVF.q = ""; OVF.mapa = null;
+      ovKresliZoznamy(); ovKresliMapu();
+      var dl = $("#ov-miesta"); if (dl) dl.innerHTML = Object.keys(ovMiesta()).sort(function (a, b) { return a.localeCompare(b, "sk"); }).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
+      if (ovCiel()) ovSkoc(ovCiel(), true);
+    }, function () {
+      ["#ov-mriezka", "#ov-mriezka-k"].forEach(function (s) { var g = $(s); if (g) g.innerHTML = '<div class="mk-nic">Zoznam sa nepodarilo načítať. Skúste to o chvíľu.</div>'; });
+    });
+  }
+  // ---- overení podľa lokality a na mape
+  var OVF = { q: "", mapa: null, vrstva: null };
+  function ovSedi(x) {
+    var q = norm(OVF.q); if (!q) return true;
+    return norm([x.oblast].concat((x.miesta || []).map(function (m) { return m.n + " " + m.o; })).join(" ")).indexOf(q) >= 0;
+  }
+  function ovOvereni() { return MK.zoznam.filter(function (m) { return PV.m[m.id]; }); }
+  function ovKartaKancelarie(slug) {
         var k = MK.kancelarie[slug] || S.kancelarie[slug] || {}, id = pvId();
         return '<article class="mk ov-kn" data-rv><div class="mk-hl">' + pvFotoHtml(PV.k[slug], true, id, k.logo && /^https:\/\//.test(k.logo) ? '<img src="' + esc(k.logo) + '" alt="" loading="lazy">' : IC.budova, "mk-foto ov-kn-logo") +
           "<span>" + pvMenoHtml(PV.k[slug], esc(k.nazov || "Realitná kancelária"), id) + "<small>Realitná kancelária</small></span></div>" +
           '<div class="mk-cipy">' + pvOdznak(PV.k[slug], true, false, id) + "</div>" + pvHlavneHtml(PV.k[slug], 4, id) + pvPanel(PV.k[slug], true, id) +
           '<div class="mk-akcie"><a class="btn btn-ink" href="' + esc(odkazKancelarie(slug)) + '" data-kancelaria="' + esc(slug) + '">Stránka kancelárie</a></div></article>';
-      }).join("");
-      var mk = MK.zoznam.filter(function (m) { return PV.m[m.id]; }).map(kartaMaklera).join("");
-      gk.innerHTML = kanc || '<div class="mk-nic">Overené kancelárie tu pribúdajú postupne – každú najprv dôkladne overíme.</div>';
-      g.innerHTML = mk || '<div class="mk-nic">Overených maklérov tu pribúda postupne – každého najprv overíme. Zatiaľ je zoznam prázdny.</div>';
-      odkryvaj(gk); odkryvaj(g);
-      if (ovCiel()) ovSkoc(ovCiel(), true);
-    }, function () {
-      ["#ov-mriezka", "#ov-mriezka-k"].forEach(function (s) { var g = $(s); if (g) g.innerHTML = '<div class="mk-nic">Zoznam sa nepodarilo načítať. Skúste to o chvíľu.</div>'; });
-    });
+  }
+  // miesta, kde pôsobia overení: { "Levoča": { lat, lon, mena: [...] } }
+  function ovMiesta() {
+    var M = {};
+    function pridaj(x, meno) { (x.miesta || []).forEach(function (m) { if (m.lat == null || m.lon == null) return; (M[m.n] = M[m.n] || { lat: m.lat, lon: m.lon, mena: [] }).mena.push(meno); }); }
+    Object.keys(PV.k).forEach(function (slug) { pridaj(PV.k[slug], (MK.kancelarie[slug] || S.kancelarie[slug] || {}).nazov || "Realitná kancelária"); });
+    ovOvereni().forEach(function (m) { pridaj(PV.m[m.id], m.meno); });
+    return M;
+  }
+  function ovKresliZoznamy() {
+    var g = $("#ov-mriezka"), gk = $("#ov-mriezka-k"); if (!g || !gk) return;
+    var kanc = Object.keys(PV.k).filter(function (slug) { return ovSedi(PV.k[slug]); }), mk = ovOvereni().filter(function (m) { return ovSedi(PV.m[m.id]); });
+    var q = OVF.q.trim();
+    gk.innerHTML = kanc.map(ovKartaKancelarie).join("") || '<div class="mk-nic">' + (q ? "V lokalite „" + esc(q) + "“ zatiaľ overenú kanceláriu nemáme." : "Overené kancelárie tu pribúdajú postupne – každú najprv dôkladne overíme.") + "</div>";
+    g.innerHTML = mk.map(kartaMaklera).join("") || '<div class="mk-nic">' + (q ? "V lokalite „" + esc(q) + "“ zatiaľ overeného makléra nemáme. Skúste susedné mesto alebo okres." : "Overených maklérov tu pribúda postupne – každého najprv overíme. Zatiaľ je zoznam prázdny.") + "</div>";
+    odkryvaj(gk); odkryvaj(g);
+    var v = $("#ov-vysledok"), z = $("#ov-zrus");
+    if (z) z.hidden = !q;
+    if (v) v.textContent = q ? "„" + q + "“: " + mk.length + " " + sklon(mk.length, "overený maklér", "overení makléri", "overených maklérov") + (kanc.length ? " a " + kanc.length + " " + sklon(kanc.length, "overená kancelária", "overené kancelárie", "overených kancelárií") : "") + "." : "";
+    $$(".ov-pin").forEach(function (x) { x.classList.toggle("akt", !!q && norm(x.getAttribute("data-miesto")) === norm(q)); });
+  }
+  function ovVyber(miesto, skok) {
+    OVF.q = miesto || ""; var i = $("#ov-q"); if (i && i.value !== OVF.q) i.value = OVF.q;
+    ovKresliZoznamy();
+    if (skok) { var c = $("#ov-vysledok"); if (c) c.scrollIntoView({ behavior: MALO_POHYBU ? "auto" : "smooth", block: "center" }); }
+  }
+  function ovKresliMapu() {
+    var el = $("#ov-mapa"); if (!el) return;
+    var M = ovMiesta(), nazvy = Object.keys(M);
+    if (!nazvy.length) { el.hidden = true; return; }
+    nacitajLeaflet().then(function () {
+      if (S.detail !== "overenie" || !$("#ov-mapa") || OVF.mapa) return;
+      OVF.mapa = L.map(el, { zoomControl: true, scrollWheelZoom: false, tap: false, zoomSnap: 0.5 });
+      L.tileLayer(OSM, { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(OVF.mapa);
+      el.addEventListener("click", function () { OVF.mapa.scrollWheelZoom.enable(); });
+      el.addEventListener("mouseleave", function () { OVF.mapa.scrollWheelZoom.disable(); });
+      nazvy.forEach(function (n) {
+        var x = M[n], pocet = x.mena.length;
+        var m = L.marker([x.lat, x.lon], { title: n + ": " + pocet + " " + sklon(pocet, "overený", "overení", "overených"), riseOnHover: true,
+          icon: L.divIcon({ className: "pin-obal", html: '<div class="ov-pin" data-miesto="' + esc(n) + '">' + PV_IKONA + "<b>" + esc(n) + "</b>" + (pocet > 1 ? "<i>" + pocet + "</i>" : "") + "</div>" }) });
+        m.bindTooltip("<b>" + esc(n) + "</b>" + x.mena.map(esc).join("<br>"), { direction: "top", offset: [0, -20], className: "cn-tt" });
+        m.on("click", function () { ovVyber(norm(OVF.q) === norm(n) ? "" : n, true); });
+        m.addTo(OVF.mapa);
+      });
+      setTimeout(function () {
+        OVF.mapa.invalidateSize();
+        OVF.mapa.fitBounds(L.latLngBounds(nazvy.map(function (n) { return [M[n].lat, M[n].lon]; })).pad(0.35), { maxZoom: 11, animate: false });
+      }, 30);
+    }, function () { el.hidden = true; });
   }
   // cieľ na stránke overenia podľa adresy (#kancelarie = zoznam overených kancelárií)
   function ovCiel() { return location.hash === "#kancelarie" ? "kancelarie" : ""; }
@@ -2246,6 +2307,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!(t.closest && t.closest(".tn-ov"))) $$(".tn-ov.otv").forEach(function (x) { x.classList.remove("otv"); });
+    if (t.closest && t.closest("#ov-zrus")) { ovVyber("", false); return; }
     var blen = t.closest && t.closest("#mk-len");
     if (blen) { MK.len = !MK.len; blen.setAttribute("aria-pressed", MK.len ? "true" : "false"); kresliMaklerov(); return; }
     // odkaz na ponuku
@@ -2466,6 +2528,7 @@
   document.addEventListener("input", function (e) {
     var t = e.target;
     if (t.id === "hl-q") { navrhAkt = -1; kresliNavrhy(); F.q = t.value.trim(); prepocitajNeskor(true); return; }
+    if (t.id === "ov-q") { OVF.q = t.value; clearTimeout(OVF.t); OVF.t = setTimeout(ovKresliZoznamy, 150); return; }
     if (t.id === "mk-q") { MK.q = t.value; clearTimeout(MK.t); MK.t = setTimeout(kresliMaklerov, 120); return; }
     if (t.id && t.id.indexOf("hk-") === 0) {
       if (t.id === "hk-cena") { var cv = t.value.replace(/[^\d\s]/g, "").slice(0, 11); if (cv !== t.value) t.value = cv; }

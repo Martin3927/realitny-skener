@@ -120,7 +120,9 @@
   }
   function trasa() {
     var h = location.hash;
+    pvPocetKontroly();
     if (h === "#preverenia") return pvPrehlad();
+    if (h === "#kontrola") return pvKontrola();
     if (h === "#prev-nova") return pvDetail(null, "kancelaria");
     if (h === "#prev-novy") return pvDetail(null, "makler");
     var mpn = h.match(/^#prev-novy\/(\d+)$/);
@@ -586,6 +588,7 @@
     return '<nav class="sp-zalozky" aria-label="Časti správy">' +
       '<a href="#"' + (akt === "zak" ? ' aria-current="page"' : "") + ">Zákazníci</a>" +
       '<a href="#preverenia"' + (akt === "pv" ? ' aria-current="page"' : "") + ">Preverenia</a>" +
+      '<a href="#kontrola" class="sp-zal-kontrola"' + (akt === "kt" ? ' aria-current="page"' : "") + '>Čaká na kontrolu<b class="sp-pocet" data-kontrola-pocet' + (pvCakaPocet() ? "" : " hidden") + ">" + pvCakaPocet() + "</b></a>" +
       '<a href="#clanky"' + (akt === "cl" ? ' aria-current="page"' : "") + ">Články na portáli</a>" +
       '<a href="#kontakty"' + (akt === "ko" ? ' aria-current="page"' : "") + ">Kontakty na predaj</a>" +
       '<a href="#kroky"' + (akt === "pk" ? ' aria-current="page"' : "") + ">Prvé kroky</a>" +
@@ -1132,6 +1135,34 @@
     return true;
   }
 
+  // ---- samostatná karta „Čaká na kontrolu“: žiadosti, rozpracované preverenia a schválené bez platby
+  var PV_CAKA = [["ziadost", "Nové žiadosti", "Ešte neotvorené. Klikni na riadok, pozri údaje a začni preverovanie alebo žiadosť zamietni."],
+    ["preverovanie", "Preveruje sa", "Rozpracované – doplň kontrolný zoznam a schváľ."],
+    ["doplnit", "Čaká na doplnenie podkladov", "Maklér alebo kancelária má niečo dodať."],
+    ["schvalene", "Schválené – čaká na platbu", "Po zapísaní platby sa pečať zapne."]];
+  function pvCakaPocet() { return S.pv ? S.pv.zoz.filter(function (p) { return ["ziadost", "preverovanie", "doplnit"].indexOf(p.stav) >= 0; }).length : 0; }
+  function pvPocetKontroly() {
+    var napln = function () { document.querySelectorAll("[data-kontrola-pocet]").forEach(function (b) { var n = pvCakaPocet(); b.textContent = n; b.hidden = !n; }); };
+    if (S.pv) return napln();
+    if (S.pvNacitavam) return;
+    S.pvNacitavam = true;
+    nacitajPv().then(napln, function () {}).then(function () { S.pvNacitavam = false; });
+  }
+  async function pvKontrola() {
+    $("#sp").innerHTML = zalozky("kt") + '<div class="boot">Načítavam…</div>';
+    try { await nacitajPv(); } catch (e) { $("#sp").innerHTML = zalozky("kt") + '<p class="sp-nic">Preverenia sa nepodarilo načítať: ' + esc(chybaText(e)) + "</p>"; return; }
+    var hlava = '<div class="sp-riadok sp-pv sp-th" role="row"><span>Kancelária / maklér</span><span>Stav</span><span>Základné body</span><span>Platné do</span><span class="r">Ročne</span></div>';
+    var skupiny = PV_CAKA.map(function (g) {
+      var z = S.pv.zoz.filter(function (p) { return p.stav === g[0]; }).sort(function (a, b) { return String(a.vytvorene).localeCompare(String(b.vytvorene)); });
+      if (!z.length) return "";
+      return '<section class="pv-caka" data-caka="' + g[0] + '"><div class="pv-h"><h3>' + esc(g[1]) + ' <small class="pv-caka-n">' + z.length + '</small></h3><span class="pv-sum">' + esc(g[2]) + "</span></div>" +
+        '<div class="sp-tab" role="table">' + hlava + z.map(function (p) { return pvRiadok(p); }).join("") + "</div></section>";
+    }).join("");
+    $("#sp").innerHTML = zalozky("kt") +
+      '<div class="sp-uvod"><div><h1>Čaká na kontrolu</h1><p>Všetko, čo pri prevereniach čaká na teba. Kliknutím na riadok otvoríš preverenie.</p></div>' +
+        '<span class="sp-novy-tl"><a class="btn" href="#preverenia">Všetky preverenia</a></span></div>' +
+      (skupiny || '<div class="sp-prazdne"><img src="typek-postava.png" alt="" width="110" height="124"><h3>Nič nečaká na kontrolu</h3><p>Nové žiadosti z portálu sa ukážu tu a príde ti aj pripomienka.</p></div>');
+  }
   async function pvPrehlad() {
     $("#sp").innerHTML = zalozky("pv") + '<div class="boot">Načítavam preverenia…</div>';
     try { await nacitajPv(); } catch (e) { $("#sp").innerHTML = zalozky("pv") + '<p class="sp-nic">Preverenia sa nepodarilo načítať: ' + esc(chybaText(e)) + "</p>"; return; }
@@ -1153,10 +1184,10 @@
           "Kupujúci odznaky zatiaľ nevidia. Zapni ich, keď bude na portáli viac kancelárií.") + "</p></div>" +
         '<button type="button" class="btn' + (S.pv.portal ? "" : " primary") + '" id="pv-portal">' + (S.pv.portal ? "Vypnúť odznaky" : "Zapnúť odznaky na portáli") + "</button></section>" +
       '<div class="sp-dlazdice">' +
-        dlazdica("Platné odznaky", platne.length, "prepojené s Týpkom: " + naPortali) +
-        dlazdica("Na kontrole", kontrola.length, nove ? nove + " " + (nove === 1 ? "nová žiadosť" : nove < 5 ? "nové žiadosti" : "nových žiadostí") : "nové, preverujú sa, doplniť", nove ? "pozor" : "") +
-        dlazdica("Čaká na platbu", platba.length, "schválené, ešte nezaplatené", platba.length ? "pozor" : "") +
-        dlazdica("Končí do 30 dní", konci.length, "treba obnoviť", konci.length ? "pozor" : "") +
+        pvDl("platne", dlazdica("Platné odznaky", platne.length, "prepojené s Týpkom: " + naPortali)) +
+        pvDl("#kontrola", dlazdica("Na kontrole", kontrola.length, nove ? nove + " " + (nove === 1 ? "nová žiadosť" : nove < 5 ? "nové žiadosti" : "nových žiadostí") : "nové, preverujú sa, doplniť", nove ? "pozor" : "")) +
+        pvDl("platba", dlazdica("Čaká na platbu", platba.length, "schválené, ešte nezaplatené", platba.length ? "pozor" : "")) +
+        pvDl("konci", dlazdica("Končí do 30 dní", konci.length, "treba obnoviť", konci.length ? "pozor" : "")) +
         dlazdica("Uhradené spolu", eur(spolu), "za odznaky od začiatku") +
       "</div>" +
       '<div class="sp-filtre"><input type="search" id="pv-q" placeholder="Hľadať meno, kanceláriu, IČO, kontakt…" value="' + esc(S.pvFilter.q) + '">' +
@@ -1170,6 +1201,7 @@
         }).join("") + "</div></div>" +
       '<div id="pv-zoznam"></div>';
     $("#pv-stav").value = S.pvFilter.stav;
+    $("#sp").querySelectorAll("[data-pv-dl]").forEach(function (b) { b.onclick = function () { S.pvFilter.stav = b.dataset.pvDl; S.pvFilter.druh = ""; pvKresli(); var zz = $("#pv-zoznam"); if (zz) zz.scrollIntoView({ behavior: "smooth", block: "start" }); }; });
     $("#pv-q").addEventListener("input", function (e) { S.pvFilter.q = e.target.value; pvZoznam(); });
     $("#pv-stav").addEventListener("change", function (e) { S.pvFilter.stav = e.target.value; pvKresli(); });
     $("#sp").querySelectorAll("[data-pvd]").forEach(function (b) { b.onclick = function () { S.pvFilter.druh = b.dataset.pvd; pvKresli(); }; });
@@ -1182,6 +1214,10 @@
       S.pv.portal = r.data === true; toast(zap ? "Odznaky sú na portáli zapnuté." : "Odznaky sú na portáli vypnuté."); pvKresli();
     });
     pvZoznam();
+  }
+  // dlaždica, ktorá sa dá odkliknúť: odkaz (#kontrola) alebo filter zoznamu
+  function pvDl(ciel, html) {
+    return ciel.charAt(0) === "#" ? '<a class="sp-dl-klik" href="' + ciel + '">' + html + "</a>" : '<button type="button" class="sp-dl-klik" data-pv-dl="' + ciel + '">' + html + "</button>";
   }
   function pvRiadok(p, pod) {
     var st = stavPv(p), b = pvBody(p), pct = b.spolu ? Math.round(100 * b.hotove / b.spolu) : 0;
@@ -1739,6 +1775,20 @@
       });
     });
   }
+
+  // svetlý / tmavý režim (rovnaké nastavenie ako v aplikácii)
+  (function () {
+    var b = document.getElementById("sp-tema"); if (!b) return;
+    function tmava() { var t = document.documentElement.dataset.theme; return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
+    function popis() { var t = tmava(); b.textContent = t ? "☀" : "☾"; b.title = t ? "Prepnúť na svetlý režim" : "Prepnúť na tmavý režim"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", t ? "true" : "false"); }
+    b.addEventListener("click", function () {
+      var nova = tmava() ? "light" : "dark";
+      document.documentElement.dataset.theme = nova;
+      try { localStorage.setItem("alpha-skener-tema", nova); } catch (e) { /* nevadí */ }
+      popis();
+    });
+    popis();
+  })();
 
   start().catch(function (e) { hlaska("Niečo sa pokazilo", chybaText(e)); });
 })();

@@ -74,3 +74,13 @@ end $$;
 
 -- D) pečať na webe: neznáma adresa nič
 do $$ begin assert web_pecat('neexistuje-xyz') is null, 'pečať pre neznámy web'; end $$;
+
+-- 188: miesta z poľa „Kde pôsobí“ (súradnice z tabuľky lokality) a ich posielanie portálu
+update preverenia set oblast = 'Spišská Nová Ves,  Levoča a okres Poprad; Neexistujovce' where id = 9201;
+do $$ declare j jsonb; begin
+  assert (select jsonb_array_length(miesta) = 3 and miesta->0->>'n' = 'Spišská Nová Ves' and (miesta->1->>'lat')::numeric between 48 and 50 from preverenia where id = 9201), 'miesta z oblasti';
+  j := portal_preverenia()->'makleri'->'22222222-2222-2222-2222-222222222222';
+  assert jsonb_array_length(j->'miesta') = 3 and j->>'oblast' like 'Spišská Nová Ves, Levoča%', 'miesta na portáli: ' || coalesce(j::text, 'null');
+  update preverenia set oblast = null where id = 9201;
+  assert (select miesta = '[]'::jsonb from preverenia where id = 9201), 'miesta sa po zmazaní oblasti nevyprázdnili';
+end $$;

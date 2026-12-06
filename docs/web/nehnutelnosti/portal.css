@@ -1156,4 +1156,15 @@ body.v-overenie .tn-ov>.tn-overeni{background:var(--ink);color:var(--cream)}
 .makler .pv-miesto[data-pv-cast="hlavne"]:has(+ .pv-miesto .pv-roll.otv){display:none}
 .tn-ov.otv .tn-ov-p{opacity:1;visibility:visible;translate:-50% 0;transition:opacity .18s,translate .18s}
 .tn-ov.otv .tn-sip{transform:rotate(180deg)}
-
+/* overení podľa lokality a na mape */
+.ov-hladaj{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.ov-hladaj .mk-hladaj{flex:1 1 280px;max-width:460px}
+.ov-mapa-obal{position:relative;height:clamp(280px,42vh,420px);margin-top:16px;border-radius:26px;overflow:hidden;box-shadow:var(--tien);background:var(--cream2)}
+.ov-mapa-obal:has(#ov-mapa[hidden]){display:none}
+#ov-mapa{position:absolute;inset:0}
+.ov-pin{display:inline-flex;align-items:center;gap:4px;transform:translate(-50%,-50%);padding:4px 10px 4px 5px;border-radius:999px;background:var(--paper);border:2px solid var(--gold);color:var(--ink);font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(30,42,53,.3);cursor:pointer;transition:background .2s,color .2s,scale .2s}
+.ov-pin .pv-ik{width:22px;height:22px}
+.ov-pin:hover{scale:1.08}
+.ov-pin.akt{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+.ov-vysledok{margin:12px 0 0;font-weight:700;color:var(--ink);min-height:1.4em}
+.ov-pin i{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--gold);color:var(--ink);font-style:normal;font-size:11.5px}

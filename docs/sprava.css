@@ -305,4 +305,16 @@ a.sp-riadok.pv-pod:hover { background: var(--line) }
 .pv-foto-tl label.btn { cursor: pointer }
 .pv-foto.nahravam { opacity: .55; pointer-events: none }
 @media (max-width: 560px) { .pv-foto { align-items: flex-start } .pv-foto-nahlad { width: 72px; height: 72px } }
+/* prepínač svetlý / tmavý režim, karta Čaká na kontrolu, klikateľné dlaždice */
+.sp-tema { margin-left: auto; width: 38px; height: 38px; border-radius: 999px; border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 17px; line-height: 1; cursor: pointer }
+.sp-tema:hover { background: rgba(255,255,255,.2) }
+.sp-pocet { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 7px; padding: 0 6px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 12px; font-weight: 800; vertical-align: 1px }
+.sp-pocet[hidden] { display: none }
+.sp-dl-klik { display: grid; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; border-radius: 12px; transition: transform .15s }
+.sp-dl-klik:hover { transform: translateY(-2px) }
+.sp-dl-klik:focus-visible { outline: 3px solid var(--warn); outline-offset: 2px }
+.pv-caka { margin-top: 18px }
+.pv-caka h3 { margin: 0 }
+.pv-caka-n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--line); font-size: 12.5px; font-weight: 800; vertical-align: 2px }
+.pv-caka .sp-tab { margin-top: 8px }
 
