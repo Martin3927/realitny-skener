@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pa=prihlas(b, {"width":1300,"height":900}, "admin@test.sk")
     t=dokumenty(pa)
     check("admin vidí počet aj zámok", "1 dokument" in t.inner_text() and "Zamknuté pre maklérov" in t.inner_text())
-    t.locator(".dok-rub-otvor").click(); pa.wait_for_selector(".dok-rub-detail", timeout=8000)
+    t.locator(".dok-rub-otvor").click(); pa.wait_for_selector(".dok-rub-detail .dok-pol", timeout=8000)
     check("admin je v podrubrike a vidí lekciu", "Lekcia 1" in pa.inner_text(".dok-rub-detail"))
     check("pás Zamknuté pre maklérov", pa.locator(".dok-zamk-pas").count()==1)
     check("tlačidlo Odomknúť pre maklérov", "Odomknúť pre maklérov" in pa.inner_text('[data-dok="zamok"]'))
@@ -50,7 +50,7 @@ with sync_playwright() as p:
     pp=prihlas(b, {"width":1300,"height":900}, "peter@test.sk")
     t=dokumenty(pp)
     check("po odomknutí dlaždica bez zámku", "Zamknuté" not in t.inner_text() and "1 dokument" in t.inner_text())
-    t.locator(".dok-rub-otvor").click(); pp.wait_for_selector(".dok-rub-detail", timeout=8000)
+    t.locator(".dok-rub-otvor").click(); pp.wait_for_selector(".dok-rub-detail .dok-pol", timeout=8000)
     check("maklér vidí lekciu", "Lekcia 1" in pp.inner_text(".dok-rub-detail"))
     # ---------------------------------------------------------------- admin znova zamkne cez úpravu podrubriky
     pa.click('[data-dok="uprav-rub"]'); pa.wait_for_selector('.dok-form [name="zamknuta"]')
