@@ -11,6 +11,8 @@ sql("delete from aktivity")
 for dni in (400, 100, 40, 2):
     sql("insert into aktivity (inzerat_id, makler_id, typ, vysledok, kancelaria_id, vytvorene) values ('bazos:c1','22222222-2222-2222-2222-222222222222','hovor','Nedvíha',1, now() - interval '%d days')" % dni)
 zac=sql("select to_char((now() - interval '420 days') at time zone 'Europe/Bratislava', 'FMDD. FMMM. YYYY')")
+# prehliadač v CI beží v UTC – medzi 22. a 24. hodinou UTC môže byť dátum o deň iný ako v Bratislave
+zac_utc=sql("select to_char((now() - interval '420 days') at time zone 'UTC', 'FMDD. FMMM. YYYY')")
 od_v=sql("select to_char((now() - interval '120 days') at time zone 'Europe/Bratislava', 'YYYY-MM-DD')")
 do_v=sql("select to_char((now() - interval '60 days') at time zone 'Europe/Bratislava', 'YYYY-MM-DD')")
 def prihlas(b, mail, vp):
@@ -34,7 +36,7 @@ with sync_playwright() as p:
     obdobie(pg,"od_zaciatku")
     meta=pg.locator(".vykon > .meta").first.inner_text()
     check("od začiatku: 4 hovory, po mesiacoch (%s, %s)" % (hovory(pg), graf(pg)), hovory(pg)=="4" and graf(pg)=="Kontakty po mesiacoch")
-    check("od začiatku: od dátumu prvého účtu (%s)" % meta[:40], meta.startswith(zac))
+    check("od začiatku: od dátumu prvého účtu (%s)" % meta[:40], meta.startswith(zac) or meta.startswith(zac_utc))
     n=pg.locator(".gs-den").count()
     check("graf po mesiacoch má 14 – 15 stĺpcov (%d)" % n, 14<=n<=15)
     stlpce=pg.evaluate("Array.from(document.querySelectorAll('.gs-den')).filter(function(e){return e.querySelector('.gs-stack i')}).length")
