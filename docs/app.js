@@ -11760,6 +11760,12 @@
     return ((S.dok && S.dok.dokumenty) || []).filter(function (d) { return d.rubrika_id === r; }).sort(function (a, b) { return a.poradie - b.poradie || a.id - b.id; });
   }
   function dokRub(id) { return ((S.dok && S.dok.rubriky) || []).find(function (r) { return r.id === id; }) || null; }
+  // zamknutá podrubrika (migrácia 192): maklér vidí len dlaždicu so zámkom, administrátor všetko
+  function dokZamok() {
+    return '<svg class="dok-zamok-ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  }
+  function dokZamknuta(r) { return !!(r && r.zamknuta); }
+  function dokZamknutaToast(r) { toast("„" + ((r && r.nazov) || "Táto časť") + "“ je zatiaľ zamknutá – pripravujeme ju. Keď ju sprístupníme, nájdeš ju tu."); }
   function dokDok(id) { return ((S.dok && S.dok.dokumenty) || []).find(function (d) { return d.id === id; }) || null; }
   function dokPocet(n) { return pocetText(n, "dokument", "dokumenty", "dokumentov"); }
   function dokKluc() {
@@ -11804,7 +11810,7 @@
     if (S.dokCitam && !dokDok(S.dokCitam)) S.dokCitam = null;
     if (S.dokCitam) { vykresliCitacku(); return; }
     dokZavriPdf();
-    if (S.dokRub && !dokRub(S.dokRub)) S.dokRub = null;
+    if (S.dokRub && (!dokRub(S.dokRub) || (dokZamknuta(dokRub(S.dokRub)) && !admin()))) S.dokRub = null;
     if (S.dokRub) { vykresliRubriku(el); return; }
     var rub = dokRubriky(), ja = admin();
     var h = '<div class="box dok-box"><div class="vykon-hlava"><div class="mp-titul"><span class="mp-ik">' + ikona("dokumenty") + '</span><div><h3>Dokumenty</h3>' +
@@ -11816,11 +11822,14 @@
         (ja ? "Pridaj prvú podrubriku, napríklad manuál alebo podklady k telefonátom, a nahraj do nej PDF." : "Keď administrátor pridá manuál alebo podklady, nájdeš ich tu.") + "</span></div>";
     } else {
       h += '<div class="dok-rubriky">' + rub.map(function (r, i) {
-        var n = dokVRubrike(r.id).length;
-        return '<div class="dok-rub" data-id="' + r.id + '"><button type="button" class="dok-rub-otvor" data-dok-rub="' + r.id + '">' +
+        var n = dokVRubrike(r.id).length, zamk = dokZamknuta(r), stav;
+        if (zamk && !ja) stav = '<span class="dok-rub-n dok-rub-zamk-t">' + dokZamok() + "Zamknuté – pripravujeme</span>";
+        else stav = '<span class="dok-rub-n">' + (n ? dokPocet(n) : "Zatiaľ prázdne") + "</span>" + (zamk ? '<span class="dok-rub-n dok-rub-zamk-t">' + dokZamok() + "Zamknuté pre maklérov</span>" : "");
+        return '<div class="dok-rub' + (zamk ? " dok-rub-zamk" : "") + '" data-id="' + r.id + '"><button type="button" class="dok-rub-otvor" data-dok-rub="' + r.id + '"' +
+          (zamk && !ja ? ' aria-disabled="true" title="Zatiaľ zamknuté – pripravujeme"' : "") + ">" +
           '<span class="dok-rub-ik">' + dokIkona(r.ikona) + '</span><span class="dok-rub-t"><b>' + esc(r.nazov) + "</b>" +
-          (r.popis ? "<small>" + esc(r.popis) + "</small>" : "") + '<span class="dok-rub-n">' + (n ? dokPocet(n) : "Zatiaľ prázdne") + "</span></span>" +
-          '<span class="dok-sipka" aria-hidden="true">›</span></button>' +
+          (r.popis ? "<small>" + esc(r.popis) + "</small>" : "") + stav + "</span>" +
+          '<span class="dok-sipka" aria-hidden="true">' + (zamk && !ja ? dokZamok() : "›") + "</span></button>" +
           (ja && rub.length > 1 ? '<div class="dok-rub-adm"><button class="btn ghost dok-mini" type="button" data-dok-posun="-1" data-id="' + r.id + '" title="Posunúť dopredu" aria-label="Posunúť dopredu"' + (i ? "" : " disabled") + ">↑</button>" +
             '<button class="btn ghost dok-mini" type="button" data-dok-posun="1" data-id="' + r.id + '" title="Posunúť dozadu" aria-label="Posunúť dozadu"' + (i < rub.length - 1 ? "" : " disabled") + ">↓</button></div>" : "") + "</div>";
       }).join("") + "</div>";
@@ -11838,6 +11847,7 @@
       '<fieldset class="dok-ikony"><legend>Ikona</legend>' + Object.keys(DOK_IKONY).map(function (k) {
         return '<label title="' + esc(DOK_IKONY[k][1]) + '"><input type="radio" name="ikona" value="' + k + '"' + (k === ik ? " checked" : "") + ' aria-label="' + esc(DOK_IKONY[k][1]) + '">' + dokIkona(k) + "</label>";
       }).join("") + "</fieldset>" +
+      '<label class="toggle dok-zamk-volba"><input type="checkbox" name="zamknuta"' + (f.zamknuta ? " checked" : "") + '> <span><b>Zamknuté pre maklérov</b> – uvidia len dlaždicu so zámkom, dnu sa nedostanú. Hodí sa, kým obsah pripravuješ.</span></label>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Uložiť</button><button class="btn ghost" type="button" data-dok="zrus">Zrušiť</button></div></form>';
   }
 
@@ -11845,14 +11855,16 @@
     var r = dokRub(S.dokRub), ja = admin(), docs = dokVRubrike(r.id), vsetky = dokRubriky();
     var h = '<div class="box dok-box dok-rub-detail"><div class="pd-hlava"><button class="btn ghost" type="button" data-dok="spat">← Dokumenty</button>' +
       (ja && !S.dokRubForm ? '<div class="dok-adm"><label class="btn primary' + (S.dokNahrava ? " disabled" : "") + '">📎 Nahrať PDF<input type="file" accept="application/pdf,.pdf" multiple hidden data-dok-nahraj' + (S.dokNahrava ? " disabled" : "") + "></label>" +
+        '<button class="btn" type="button" data-dok="zamok" title="' + (dokZamknuta(r) ? "Sprístupniť podrubriku maklérom" : "Skryť obsah pred maklérmi – uvidia len dlaždicu so zámkom") + '">' + (dokZamknuta(r) ? "🔓 Odomknúť pre maklérov" : "🔒 Zamknúť") + "</button>" +
         '<button class="btn" type="button" data-dok="uprav-rub">✏️ Upraviť</button><button class="btn ghost danger" type="button" data-dok="zmaz-rub">Zmazať</button></div>' : "") + "</div>" +
       (ja && S.dokRubForm && S.dokRubForm.id === r.id ? dokRubFormHtml(S.dokRubForm) :
         '<div class="mp-titul"><span class="mp-ik">' + dokIkona(r.ikona) + '</span><div><h3>' + esc(r.nazov) + "</h3>" +
         '<span class="meta">' + (r.popis ? esc(r.popis) + " · " : "") + (docs.length ? dokPocet(docs.length) : "zatiaľ prázdne") + "</span></div></div>") +
+      (ja && dokZamknuta(r) ? '<div class="dok-zamk-pas" role="note">' + dokZamok() + "<span><b>Zamknuté pre maklérov.</b> Vidia len dlaždicu so zámkom, dokumenty v nej neotvoria. Nahraj sem obsah a keď bude hotový, daj 🔓 Odomknúť pre maklérov.</span></div>" : "") +
       (S.dokNahrava ? '<div class="dok-nahrava" role="status"><span class="dok-koliesko" aria-hidden="true"></span>' + esc(S.dokNahrava) + "</div>" : "");
     if (!docs.length) {
       h += '<div class="prazdne"><b>' + (ja ? "Nahraj sem prvé PDF" : "Dokumenty sem čoskoro pribudnú") + '</b><span class="meta">' +
-        (ja ? "Tlačidlom 📎 Nahrať PDF (aj viac naraz, do " + DOK_MAX_MB + " MB). Makléri ho uvidia hneď – len na čítanie." : "Administrátor ich sem nahrá. Budú sa dať len čítať.") + "</span></div>";
+        (ja ? "Tlačidlom 📎 Nahrať PDF (aj viac naraz, do " + DOK_MAX_MB + " MB). " + (dokZamknuta(r) ? "Makléri ho uvidia, až keď podrubriku odomkneš." : "Makléri ho uvidia hneď – len na čítanie.") : "Administrátor ich sem nahrá. Budú sa dať len čítať.") + "</span></div>";
     } else {
       h += '<div class="dok-zoznam">' + docs.map(function (d, i) {
         var info = [d.strany ? pocetText(d.strany, "strana", "strany", "strán") : "", "nahraté " + datum(d.nahrane)].filter(Boolean).join(" · ");
@@ -11935,7 +11947,11 @@
     if (!koren) return;
     koren.addEventListener("click", function (e) {
       var b;
-      if ((b = e.target.closest("[data-dok-rub]"))) { dokPrejdi(Number(b.dataset.dokRub)); return; }
+      if ((b = e.target.closest("[data-dok-rub]"))) {
+        var zr = dokRub(Number(b.dataset.dokRub));
+        if (dokZamknuta(zr) && !admin()) { dokZamknutaToast(zr); return; }
+        dokPrejdi(Number(b.dataset.dokRub)); return;
+      }
       if ((b = e.target.closest("[data-dok-citali]"))) {
         var cid = Number(b.dataset.dokCitali); S.dokCitali = S.dokCitali === cid ? null : cid;
         if (S.dokCitali && S.dokCit) S.dokCit.kedy = 0;   // pri rozbalení načítať čerstvé údaje
@@ -11949,7 +11965,8 @@
       var a = b.dataset.dok;
       if (a === "spat") { if (odistBezUlozenia()) dokPrejdi(null); }
       else if (a === "nova-rub") { S.dokRubForm = { ikona: "dokument" }; S.dokUprav = null; vykresliDokumenty(); var n = $('.dok-form [name="nazov"]'); if (n) n.focus(); }
-      else if (a === "uprav-rub" && r) { S.dokRubForm = { id: r.id, nazov: r.nazov, popis: r.popis, ikona: r.ikona }; S.dokUprav = null; vykresliDokumenty(); }
+      else if (a === "uprav-rub" && r) { S.dokRubForm = { id: r.id, nazov: r.nazov, popis: r.popis, ikona: r.ikona, zamknuta: dokZamknuta(r) }; S.dokUprav = null; vykresliDokumenty(); }
+      else if (a === "zamok" && r) dokPrepniZamok(r);
       else if (a === "zmaz-rub" && r) dokZmazRubriku(r);
       else if (a === "zrus") { S.dokRubForm = null; S.dokUprav = null; vykresliDokumenty(); }
     });
@@ -11958,7 +11975,7 @@
       e.preventDefault();
       var bt = fr.querySelector('[type="submit"]'); bt.disabled = true;
       try {
-        var id = await rpc("dokumenty_rubrika_ulozit", { p: { id: S.dokRubForm && S.dokRubForm.id, nazov: fr.nazov.value, popis: fr.popis.value, ikona: (fr.querySelector('[name="ikona"]:checked') || {}).value } });
+        var id = await rpc("dokumenty_rubrika_ulozit", { p: { id: S.dokRubForm && S.dokRubForm.id, nazov: fr.nazov.value, popis: fr.popis.value, ikona: (fr.querySelector('[name="ikona"]:checked') || {}).value, zamknuta: !!(fr.zamknuta && fr.zamknuta.checked) } });
         var nova = !(S.dokRubForm && S.dokRubForm.id);
         fr.removeAttribute("data-zmenene"); S.dokRubForm = null;
         await nacitajDokumenty();
@@ -12008,6 +12025,16 @@
       await nacitajDokumenty(); toast("Dokument zmazaný."); vykresliDokumenty();
     } catch (e) { toast(chybaText(e), true); }
   }
+  async function dokPrepniZamok(r) {
+    var zamknut = !dokZamknuta(r), n = dokVRubrike(r.id).length;
+    if (!zamknut && !window.confirm("Odomknúť „" + r.nazov + "“ pre maklérov?" + (n ? " Hneď uvidia " + dokPocet(n) + " a budú ich môcť čítať." : " Zatiaľ je prázdna – uvidia ju bez dokumentov."))) return;
+    try {
+      await rpc("dokumenty_rubrika_zamknut", { p_id: r.id, p_zamknut: zamknut });
+      await nacitajDokumenty();
+      toast(zamknut ? "Zamknuté – makléri vidia len dlaždicu so zámkom." : "Odomknuté – makléri ju už vidia.");
+      vykresliDokumenty();
+    } catch (e) { toast(chybaText(e), true); }
+  }
   async function dokZmazRubriku(r) {
     var n = dokVRubrike(r.id).length;
     if (!window.confirm("Zmazať podrubriku „" + r.nazov + "“" + (n ? " aj s " + dokPocet(n) + "?" : "?") + " Nedá sa to vrátiť.")) return;
@@ -12051,7 +12078,7 @@
     await nacitajDokumenty().catch(function () {});
     if (S.tab === "dokumenty") vykresliDokumenty();
     if (chyby.length) toast(chyby.slice(0, 2).join(" · ") + (chyby.length > 2 ? " a ďalšie" : ""), true);
-    else if (hotovo) toast(nahrad ? "Nová verzia PDF je nahratá." : (hotovo === 1 ? "PDF je nahraté" : hotovo + " PDF je nahratých") + " – makléri ho vidia hneď.");
+    else if (hotovo) toast(nahrad ? "Nová verzia PDF je nahratá." : (hotovo === 1 ? "PDF je nahraté" : hotovo + " PDF je nahratých") + (dokZamknuta(dokRub(r.id)) ? " – podrubrika je zamknutá, makléri ho zatiaľ nevidia." : " – makléri ho vidia hneď."));
   }
 
   // ---------- čítačka: strany PDF ako obrázky, vykresľujú sa len tie blízko obrazovky (šetrí pamäť v mobile)

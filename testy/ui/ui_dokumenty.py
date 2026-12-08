@@ -55,6 +55,8 @@ def prihlas(b, vp, email, mobil=False):
     pg.wait_for_selector("#obsah", timeout=20000); pg.wait_for_timeout(1500); return pg
 def nakreslene(pg): return pg.locator(".dok-strana.hotova canvas").count()
 
+# zamknutý Školiaci program (migrácia 192) skúša ui_dokumenty_zamknute.py – tu len základ z migrácie 173
+sql("delete from dokumenty_rubriky where kancelaria_id = 1 and nazov = 'Školiaci program'")
 with sync_playwright() as p:
     b=p.chromium.launch()
     # ---------------------------------------------------------------- administrátor

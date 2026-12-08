@@ -13,6 +13,9 @@ exception when others then
   return false;
 end $$;
 
+-- zamknutý Školiaci program (migrácia 192) má vlastný test – tu sa skúša len základ z migrácie 173
+delete from dokumenty_rubriky where kancelaria_id = 1 and nazov = 'Školiaci program';
+
 -- ---------------------------------------------------------------- Alpha má od začiatku dve podrubriky
 do $$ begin
   assert (select count(*) from dokumenty_rubriky where kancelaria_id = 1) = 2, 'dve podrubriky pre Alpha';
