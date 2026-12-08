@@ -14,7 +14,9 @@ sql("insert into obhliadky (nehnutelnost_id, makler_id, cas, klient_meno, klient
 def prihlas(b, vp, email):
     pg=b.new_context(viewport=vp).new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_selector("#l-email"); pg.fill("#l-email",email); pg.fill("#l-heslo","Test12345"); pg.click("#f-login button[type=submit]")
-    pg.wait_for_selector("#obsah", timeout=20000); pg.wait_for_timeout(1500); return pg
+    pg.wait_for_selector("#obsah", timeout=20000); pg.wait_for_timeout(1500)
+    if pg.locator("#prip-okno").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(300)   # upozornenie na hodnotenie vyskočí v okne
+    return pg
 with sync_playwright() as p:
     b=p.chromium.launch()
     pj=prihlas(b, {"width":1300,"height":900}, "jana@test.sk")

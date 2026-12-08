@@ -815,7 +815,7 @@
       var pr = JSON.stringify(S.me.pristup || null) + S.me.rola + JSON.stringify((S.lic || {}).sekcie || null);
       if (S.pristupPred !== pr || !$("#obsah")) { S.pristupPred = pr; vykresli(); }
       else { prekresliObsah(); ohlasSplatne(); if (S.zvonOpen && !S.pripForm) vykresliZvoncek(); }
-    } else vykresli();
+    } else { vykresli(); ohlasSplatne(); }
     setTimeout(ulozSnimku, 3000);
     document.addEventListener("visibilitychange", function () { if (document.hidden && Date.now() - snimkaCas > 20000) ulozSnimku(); });
     setInterval(obnov, 60000);
@@ -1916,12 +1916,113 @@
     return mojeAktivne().filter(function (p) { return new Date(p.cas).getTime() <= t; });
   }
   function ohlasSplatne() {
+    var doOkna = [], t = Date.now();
     splatne().forEach(function (p) {
+      // pripomienky, ktoré si maklér nastavil (zavolať, obhliadka, kontakt z webu…) vyskočia v okne – ak nie sú staršie ako 3 dni
+      if (pripDoOkna(p)) { S.ohlasene[p.id] = true; if (t - new Date(p.cas).getTime() < 3 * 864e5) doOkna.push(p); return; }
       if (S.ohlasene[p.id]) return;
       S.ohlasene[p.id] = true;
       toast((DRUH_IKONA[p.druh] || "🔔") + " " + (p.poznamka || "Pripomienka") + " (" + datum(p.cas, true) + ")");
     });
+    pripOknoUkaz(doOkna);
     popisZvoncek();
+  }
+  // ---------- vyskakovacie okno s pripomienkami (8. 12. 2026)
+  // Vyskočí, keď nastane čas pripomienky (kontroluje sa každých 20 s aj pri obnove). Každá pripomienka vyskočí v tomto
+  // zariadení raz; odložená vyskočí znova v novom čase. Automatické upozornenia (uvoľnenie, zlacnenie, návrat, zhoda)
+  // ostávajú len v zvončeku, úlohy od kolegov majú vlastný blok na Prehľade.
+  var PRIP_OKNO_DRUHY = ["pripomienka", "volat", "obhliadka", "udalost", "zmluva", "web", "zakaznik", "obchod"];
+  var PRIP_ODLOZ = [["15m", "o 15 min"], ["1h", "o hodinu"], ["zajtra", "zajtra 9:00"], ["3d", "o 3 dni"]];
+  var KLUC_PRIP_OKNO = "typek-prip-okno";
+  function pripDoOkna(p) { return PRIP_OKNO_DRUHY.indexOf(p.druh || "pripomienka") >= 0; }
+  function pripOdlozCas(kod) {
+    var d = new Date();
+    if (kod === "15m") return new Date(d.getTime() + 15 * 60000);
+    if (kod === "1h") return new Date(d.getTime() + 3600e3);
+    return rychlyCas(kod === "zajtra" ? "1d" : kod);
+  }
+  function pripOknoVidene() { try { return JSON.parse(localStorage.getItem(KLUC_PRIP_OKNO) || "{}") || {}; } catch (e) { return {}; } }
+  function pripOknoUkaz(kandidati) {
+    if (!S.me || !$("#obsah")) return;
+    var vid = pripOknoVidene(), uz = S.pripOkno || [];
+    var nove = kandidati.filter(function (p) { return vid[p.id] !== p.cas && uz.indexOf(p.id) < 0; });
+    if (!nove.length) return;
+    // iné okno (ranný prehľad, pochvala, sprievodca…) – vyskočí, keď ho maklér zavrie
+    if (Array.prototype.some.call(document.querySelectorAll('[aria-modal="true"]'), function (x) { return !x.closest("#prip-okno"); })) return;
+    var akt = {}; (S.prip || []).forEach(function (p) { if (!p.hotovo && !p.zrusena) akt[p.id] = 1; });
+    Object.keys(vid).forEach(function (k) { if (!akt[k]) delete vid[k]; });
+    nove.forEach(function (p) { vid[p.id] = p.cas; });
+    try { localStorage.setItem(KLUC_PRIP_OKNO, JSON.stringify(vid)); } catch (e) { /* bez úložiska vyskočí aj nabudúce */ }
+    S.pripOkno = uz.concat(nove.map(function (p) { return p.id; }));
+    pripOknoKresli(true);
+  }
+  function pripOknoKresli(prve) {
+    var t = Date.now();
+    var akt = (S.pripOkno || []).map(function (id) { return (S.prip || []).find(function (p) { return p.id === id; }); })
+      .filter(function (p) { return p && !p.hotovo && !p.zrusena && new Date(p.cas).getTime() <= t; });
+    S.pripOkno = akt.map(function (p) { return p.id; });
+    if (!akt.length) return zavriPripOkno();
+    var w = $("#prip-okno"), malFokus = !!(w && w.contains(document.activeElement));
+    if (!w) {
+      S.pripOknoFokus = document.activeElement;
+      w = document.createElement("div"); w.id = "prip-okno"; w.className = "pochvala-var prip-var";
+      w.addEventListener("click", pripOknoKlik);
+      document.body.appendChild(w); document.addEventListener("keydown", pripOknoEsc);
+    }
+    var n = akt.length;
+    w.innerHTML = '<div class="pochvala-karta prip-karta" role="alertdialog" aria-modal="true" aria-labelledby="prip-okno-n">' +
+      '<button type="button" class="nov-x" data-pripo="x" aria-label="Zavrieť">×</button>' +
+      '<span class="prip-okno-zvon" aria-hidden="true">🔔</span><h3 id="prip-okno-n">' + (n === 1 ? "Pripomienka" : "Pripomienky (" + n + ")") + "</h3>" +
+      '<div class="prip-okno-zoz">' + akt.slice(0, 5).map(function (p) { return pripRiadokHtml(p, false); }).join("") + "</div>" +
+      (n > 5 ? '<p class="meta">…a ďalšie ' + (n - 5) + " vo Všetkých pripomienkach</p>" : "") +
+      '<div class="prip-okno-pata"><button type="button" class="btn ghost" data-pripo="vsetky">Všetky pripomienky</button>' +
+      '<button type="button" class="btn primary" data-pripo="x">Zavrieť</button></div>' +
+      '<p class="meta prip-okno-tip">Pripomienky nájdeš aj na Prehľade a pod zvončekom 🔔.</p></div>';
+    if (prve || malFokus) { var f = w.querySelector('.prip-okno-pata [data-pripo="x"]'); if (f) f.focus({ preventScroll: true }); }
+  }
+  function zavriPripOkno() {
+    S.pripOkno = [];
+    var w = $("#prip-okno"); if (!w) return;
+    w.remove(); document.removeEventListener("keydown", pripOknoEsc);
+    var f = S.pripOknoFokus; S.pripOknoFokus = null;
+    if (f && f.focus && document.body.contains(f)) f.focus({ preventScroll: true });
+  }
+  function pripOknoEsc(e) { if (e.key === "Escape") zavriPripOkno(); }
+  function pripOknoKlik(e) {
+    if (e.target === e.currentTarget || e.target.closest('[data-pripo="x"]')) return zavriPripOkno();
+    if (e.target.closest('[data-pripo="vsetky"]')) {
+      zavriPripOkno(); S.zvonOpen = true; S.pripForm = null; vykresliZvoncek(); window.scrollTo({ top: 0, behavior: "smooth" }); return;
+    }
+    // odkaz na inzerát, ponuku, odhad, udalosť… – otvorí sa (spoločný klik nižšie) a okno sa zavrie; Zavolať a Odpovedať okno nechajú
+    var odkaz = e.target.closest("a[data-prip-inz], a[data-prip-nehn], a[data-prip-udalost], a[data-prip-sch], a[data-prip-web], a[data-prip-zak], a[data-prip-odhad], a[data-prip-obchod], a[data-prip-todo]");
+    var text = !odkaz && !e.target.closest("a, button, input, select, textarea, .prip-odp") && e.target.closest(".prip-text");
+    if (odkaz || (text && text.querySelector("a[data-prip-inz], a[data-prip-nehn], a[data-prip-udalost], a[data-prip-sch], a[data-prip-web], a[data-prip-zak], a[data-prip-odhad]"))) setTimeout(zavriPripOkno, 0);
+  }
+  // po Hotovo, Odložiť, Zrušiť alebo načítaní údajov – zvonček, okno a blok na Prehľade
+  function pripPrekresli() {
+    vykresliZvoncek();
+    if ($("#prip-okno")) pripOknoKresli(false);
+    var bl = $(".prip-domov");
+    if (S.tab === "domov" && bl) { var h = pripDomovHtml(); if (h) bl.outerHTML = h; else bl.remove(); }
+  }
+  setInterval(function () { if (S.me && !document.hidden) ohlasSplatne(); }, 20000);
+  // ---------- pripomienky na Prehľade: po termíne a dnešné (ak nie sú, najbližšie)
+  function pripDomovHtml() {
+    var t = Date.now(), koniec = new Date(); koniec.setHours(23, 59, 59, 999);
+    var L = mojeAktivne().filter(function (p) { return pripDoOkna(p) && !p.zrusena; });
+    if (!L.length) return "";
+    var po = L.filter(function (p) { return new Date(p.cas).getTime() <= t; }).sort(function (a, b) { return String(b.cas).localeCompare(String(a.cas)); });
+    var dnes = L.filter(function (p) { var c = new Date(p.cas).getTime(); return c > t && c <= koniec.getTime(); });
+    var R = po.concat(dnes), info = [];
+    if (po.length) info.push(po.length + " po termíne");
+    if (dnes.length) info.push(dnes.length + " ešte dnes");
+    if (!R.length) { R = L.filter(function (p) { return new Date(p.cas).getTime() > koniec.getTime(); }).slice(0, 3); info.push("na dnes nič – najbližšie"); }
+    return '<section class="prip-domov' + (po.length ? " ma-po" : "") + '" role="region" aria-label="Pripomienky"><div class="prip-domov-hl"><b>🔔 Pripomienky</b>' +
+      (info.length ? '<span class="meta">' + esc(info.join(" · ")) + "</span>" : "") +
+      '<span class="prip-domov-tl"><button type="button" class="btn ghost" data-act="prip-nova-plocha">+ Nová</button>' +
+      '<button type="button" class="btn" data-act="prip-vsetky">Všetky (' + mojeAktivne().length + ")</button></span></div>" +
+      R.slice(0, 5).map(function (p) { return pripRiadokHtml(p, false); }).join("") +
+      (R.length > 5 ? '<p class="meta">…a ďalšie ' + (R.length - 5) + " vo Všetkých pripomienkach</p>" : "") + "</section>";
   }
   async function nacitajVsetko(dotazMaklerov) {
     await nacitajMaklerov(dotazMaklerov);
@@ -4685,7 +4786,7 @@
       }).join("") + "</div>" : "") +
       (odkaz ? '<div class="odkaz-vsetci"><span class="odkaz-ikona" aria-hidden="true">📣</span><div class="odkaz-telo"><b>' + esc(odkaz.text) + "</b>" +
         (odkaz.autor && S.mById[odkaz.autor] ? "<small>" + esc(S.mById[odkaz.autor].meno) + "</small>" : "") + reakcieBar("odkaz:" + hashTextu(odkaz.text)) + "</div></div>" : "") +
-      ranoKartaHtml() + todoDomovHtml() + obchodyDomovHtml() + kalendarDomovHtml() + mojDen +
+      ranoKartaHtml() + pripDomovHtml() + todoDomovHtml() + obchodyDomovHtml() + kalendarDomovHtml() + mojDen +
       '<div class="dlazdice">' + dlazdice.map(function (d) {
         var upozorni = (d[0] === "chat" && neprec) || (d[0] === "zvon" && pripNove) || (d[0] === "odhady" && odhadyNove) || (d[0] === "poznamky" && pozPo);
         return '<button type="button" class="dlazdica' + (upozorni ? " upozorni" : "") + '" data-domov="' + d[0] + '">' +
@@ -15109,60 +15210,8 @@
     var dnes = moje.filter(function (p) { var c = new Date(p.cas).getTime(); return c > t && c <= dnesKoniec.getTime(); });
     var neskor = moje.filter(function (p) { return new Date(p.cas).getTime() > dnesKoniec.getTime(); });
     var ostatni = admin() ? S.prip.filter(function (p) { return p.makler_id !== S.me.id && !p.hotovo && p.druh !== "todo"; }) : [];
-    function riadok(p, cudzia) {
-      var ciel = "";
-      if (p.inzerat_id) { var z = S.inz.find(function (x) { return x.id === p.inzerat_id; }); ciel = '<a href="#" data-prip-inz="' + esc(p.inzerat_id) + '">' + esc(z ? z.nazov : "inzerát") + "</a>"; }
-      if (p.nehnutelnost_id) { var pn = (S.ponuky || []).find(function (x) { return x.id === p.nehnutelnost_id; }); ciel = '<a href="#" data-prip-nehn="' + p.nehnutelnost_id + '">🏠 ' + esc(pn ? nazovPonuky(pn) : "ponuka") + "</a>"; }
-      if (p.udalost_id) { var ud = (S.udalosti || []).find(function (x) { return x.id === p.udalost_id; }); if (ud) ciel = '<a href="#" data-prip-udalost="' + esc(denKluc(ud.zaciatok)) + '">📅 Otvoriť v kalendári</a>'; }
-      if (p.schrankovanie_id) { var r = S.sch.find(function (x) { return x.id === p.schrankovanie_id; }); ciel = '<a href="#" data-prip-sch="' + p.schrankovanie_id + '">Schránkovanie: ' + esc(r ? r.lokalita : "záznam") + "</a>"; }
-      // kontakt z webu: odpoveď jedným klikom (zavolať, SMS, WhatsApp, e-mail s pripraveným textom)
-      var odp = "";
-      if (p.druh === "web" && p.web_kontakt_id && !cudzia) {
-        var wk = (S.webKontakty || {})[p.web_kontakt_id];
-        if (wk === undefined) nacitajWebKontakty();
-        else if (wk && window.TYPEK_ODPOVED) {
-          var wpn = wk.nehnutelnost_id && (S.ponuky || []).find(function (x) { return x.id === wk.nehnutelnost_id; });
-          var odkazy = TYPEK_ODPOVED.html(wk, { meno: S.me.meno, telefon: S.me.telefon, pohlavie: rodMaklera(S.me) }, wpn ? nazovPonuky(wpn) : "", "btn ghost");
-          if (odkazy) odp = '<div class="prip-odp"><span class="meta">Odpovedať:</span>' + odkazy + "</div>";
-          if (wk.termin) ciel = '<a href="#" data-prip-udalost="' + esc(denKluc(wk.termin)) + '">📅 Návrh obhliadky v kalendári</a>';
-          if (wk.zdroj === "odhad" && wk.portal && maSekciu("odhady")) {
-            var wo = odhadPodlaKontaktu(wk.id);
-            if (wo) ciel = '<a href="#odhady" data-prip-odhad="' + wo.id + '">📈 Otvoriť žiadosť o odhad</a>';
-            else if (!S.odhadyNacitavam && !(S.odhZvon = S.odhZvon || {})[wk.id]) { S.odhZvon[wk.id] = 1; nacitajOdhadyHodnoty(true).then(vykresliZvoncek); }
-          }
-        }
-      }
-      // „Znova zavolať“ klientovi z odhadu (migrácia 124): odkaz na žiadosť a tlačidlo Zavolať
-      var odhTel = "";
-      if (p.odhad_id && maSekciu("odhady")) {
-        ciel = '<a href="#odhady" data-prip-odhad="' + p.odhad_id + '">📈 Otvoriť žiadosť o odhad</a>';
-        var po2 = (S.odhady || []).find(function (x) { return x.id === p.odhad_id; });
-        if (po2) odhTel = po2.telefon || "";
-        else if (!S.odhadyNacitavam && !(S.odhZvon = S.odhZvon || {})["o" + p.odhad_id]) { S.odhZvon["o" + p.odhad_id] = 1; nacitajOdhadyHodnoty(true).then(vykresliZvoncek); }
-      }
-      if (p.druh === "web" && !p.web_kontakt_id && /^(Žiadosť o adresu|Pripojiť doménu)/.test(p.poznamka || "")) ciel = '<a href="#" data-prip-web>🌐 Otvoriť Osobný web</a>';
-      // nová objednávka z predajného webu → zákazník v Správe zákazníkov
-      if (p.zakaznik_id) ciel = '<a href="sprava.html#z/' + encodeURIComponent(p.zakaznik_id) + '" data-prip-zak>👥 Otvoriť v Správe zákazníkov</a>';
-      // zdieľaná úloha z ToDo Listu (migrácia 150)
-      var todo = p.druh === "todo";
-      if (todo && p.poznamka_id) ciel = '<a href="#poznamky" data-prip-todo="' + p.poznamka_id + '">✅ Otvoriť v ToDo Liste</a>';
-      if (p.obchod_id) ciel = '<a href="#obchody" data-prip-obchod="' + p.obchod_id + '">🤝 Otvoriť obchod</a>';
-      var splatna = new Date(p.cas).getTime() <= t;
-      return '<div class="prip' + (splatna ? " due" : "") + (ciel ? " ma-ciel" : "") + '" data-prip="' + p.id + '">' +
-        '<div class="prip-cas">' + datum(p.cas, true) + "</div>" +
-        '<div class="prip-text">' + (cudzia ? avatar(p.makler_id, 20) + " <b>" + esc(meno(p.makler_id)) + "</b> · " : "") + (p.druh && p.druh !== "pripomienka" ? DRUH_IKONA[p.druh] + " " : "") + esc(p.poznamka || "Pripomienka") +
-        (ciel ? '<div class="meta">' + ciel + "</div>" : "") + odp +
-        (p.vytvoril && p.vytvoril !== p.makler_id ? '<div class="meta">Nastavil: ' + esc(meno(p.vytvoril)) + "</div>" : "") +
-        (p.email_chyba ? '<div class="error">Email sa nepodarilo odoslať: ' + esc(p.email_chyba) + "</div>" : p.email_odoslany && p.druh !== "volat" && !p.zakaznik_id && !todo ? '<div class="meta">✓ Email odoslaný</div>' : "") + "</div>" +
-        '<div class="prip-akcie">' + (p.druh === "volat" && !cudzia && S.tel[p.inzerat_id] ? '<a class="btn primary" href="tel:' + esc(String(S.tel[p.inzerat_id].telefon).replace(/[^\d+]/g, "")) + '">📞 Zavolať</a>' : "") +
-        (p.druh === "volat" && !cudzia && odhTel ? '<a class="btn primary" href="tel:' + esc(telCislo(odhTel)) + '">📞 Zavolať</a>' : "") +
-        (todo ? '<button class="btn" type="button" data-prip-act="hotovo" title="Upozornenie zmizne, úloha ostane v ToDo Liste">OK</button></div></div>' :
-        '<button class="btn" type="button" data-prip-act="hotovo">✓ Hotovo</button>' +
-        (!p.druh || p.druh === "pripomienka" ? '<button class="btn ghost" type="button" data-prip-act="upravit">Upraviť</button>' : "") +
-        '<button class="btn ghost danger" type="button" data-prip-act="zrusit">Zrušiť</button></div></div>');
-    }
     function sekcia(nadpis, zoznam, cudzia) {
-      return zoznam.length ? "<h4>" + nadpis + " (" + zoznam.length + ")</h4>" + zoznam.map(function (p) { return riadok(p, cudzia); }).join("") : "";
+      return zoznam.length ? "<h4>" + nadpis + " (" + zoznam.length + ")</h4>" + zoznam.map(function (p) { return pripRiadokHtml(p, cudzia); }).join("") : "";
     }
     var spr = zvonSpravyHtml() + zvonInzeratyHtml();
     var h = '<div class="box zvon-box">' + zvonVymazHtml(po.concat(todoL), dnes.length + neskor.length) + spr +
@@ -15177,9 +15226,65 @@
       h += '<button type="button" class="zvon-roleta" data-zvon-ostatni aria-expanded="' + otv + '" aria-controls="zvon-ostatni">' +
         "<span><b>Pripomienky ostatných maklérov (" + ostatni.length + ")</b>" + (poT ? ' <span class="meta">· ' + poT + " po termíne</span>" : "") + "</span>" +
         '<span class="zvon-roleta-t">' + (otv ? "Skryť" : "Zobraziť") + ' <i aria-hidden="true">▾</i></span></button>';
-      if (otv) h += '<div class="zvon-ostatni" id="zvon-ostatni">' + ostatni.map(function (p) { return riadok(p, true); }).join("") + "</div>";
+      if (otv) h += '<div class="zvon-ostatni" id="zvon-ostatni">' + ostatni.map(function (p) { return pripRiadokHtml(p, true); }).join("") + "</div>";
     }
     el.innerHTML = h + "</div>";
+  }
+  // jeden riadok pripomienky – v zvončeku, vo vyskakovacom okne aj na Prehľade (rovnaké odkazy a tlačidlá)
+  function pripRiadokHtml(p, cudzia) {
+    var t = Date.now(), ciel = "";
+    if (p.inzerat_id) { var z = S.inz.find(function (x) { return x.id === p.inzerat_id; }); ciel = '<a href="#" data-prip-inz="' + esc(p.inzerat_id) + '">' + esc(z ? z.nazov : "inzerát") + "</a>"; }
+    if (p.nehnutelnost_id) { var pn = (S.ponuky || []).find(function (x) { return x.id === p.nehnutelnost_id; }); ciel = '<a href="#" data-prip-nehn="' + p.nehnutelnost_id + '">🏠 ' + esc(pn ? nazovPonuky(pn) : "ponuka") + "</a>"; }
+    if (p.udalost_id) { var ud = (S.udalosti || []).find(function (x) { return x.id === p.udalost_id; }); if (ud) ciel = '<a href="#" data-prip-udalost="' + esc(denKluc(ud.zaciatok)) + '">📅 Otvoriť v kalendári</a>'; }
+    if (p.schrankovanie_id) { var r = S.sch.find(function (x) { return x.id === p.schrankovanie_id; }); ciel = '<a href="#" data-prip-sch="' + p.schrankovanie_id + '">Schránkovanie: ' + esc(r ? r.lokalita : "záznam") + "</a>"; }
+    // kontakt z webu: odpoveď jedným klikom (zavolať, SMS, WhatsApp, e-mail s pripraveným textom)
+    var odp = "";
+    if (p.druh === "web" && p.web_kontakt_id && !cudzia) {
+      var wk = (S.webKontakty || {})[p.web_kontakt_id];
+      if (wk === undefined) nacitajWebKontakty();
+      else if (wk && window.TYPEK_ODPOVED) {
+        var wpn = wk.nehnutelnost_id && (S.ponuky || []).find(function (x) { return x.id === wk.nehnutelnost_id; });
+        var odkazy = TYPEK_ODPOVED.html(wk, { meno: S.me.meno, telefon: S.me.telefon, pohlavie: rodMaklera(S.me) }, wpn ? nazovPonuky(wpn) : "", "btn ghost");
+        if (odkazy) odp = '<div class="prip-odp"><span class="meta">Odpovedať:</span>' + odkazy + "</div>";
+        if (wk.termin) ciel = '<a href="#" data-prip-udalost="' + esc(denKluc(wk.termin)) + '">📅 Návrh obhliadky v kalendári</a>';
+        if (wk.zdroj === "odhad" && wk.portal && maSekciu("odhady")) {
+          var wo = odhadPodlaKontaktu(wk.id);
+          if (wo) ciel = '<a href="#odhady" data-prip-odhad="' + wo.id + '">📈 Otvoriť žiadosť o odhad</a>';
+          else if (!S.odhadyNacitavam && !(S.odhZvon = S.odhZvon || {})[wk.id]) { S.odhZvon[wk.id] = 1; nacitajOdhadyHodnoty(true).then(pripPrekresli); }
+        }
+      }
+    }
+    // „Znova zavolať“ klientovi z odhadu (migrácia 124): odkaz na žiadosť a tlačidlo Zavolať
+    var odhTel = "";
+    if (p.odhad_id && maSekciu("odhady")) {
+      ciel = '<a href="#odhady" data-prip-odhad="' + p.odhad_id + '">📈 Otvoriť žiadosť o odhad</a>';
+      var po2 = (S.odhady || []).find(function (x) { return x.id === p.odhad_id; });
+      if (po2) odhTel = po2.telefon || "";
+      else if (!S.odhadyNacitavam && !(S.odhZvon = S.odhZvon || {})["o" + p.odhad_id]) { S.odhZvon["o" + p.odhad_id] = 1; nacitajOdhadyHodnoty(true).then(pripPrekresli); }
+    }
+    if (p.druh === "web" && !p.web_kontakt_id && /^(Žiadosť o adresu|Pripojiť doménu)/.test(p.poznamka || "")) ciel = '<a href="#" data-prip-web>🌐 Otvoriť Osobný web</a>';
+    // nová objednávka z predajného webu → zákazník v Správe zákazníkov
+    if (p.zakaznik_id) ciel = '<a href="sprava.html#z/' + encodeURIComponent(p.zakaznik_id) + '" data-prip-zak>👥 Otvoriť v Správe zákazníkov</a>';
+    // zdieľaná úloha z ToDo Listu (migrácia 150)
+    var todo = p.druh === "todo";
+    if (todo && p.poznamka_id) ciel = '<a href="#poznamky" data-prip-todo="' + p.poznamka_id + '">✅ Otvoriť v ToDo Liste</a>';
+    if (p.obchod_id) ciel = '<a href="#obchody" data-prip-obchod="' + p.obchod_id + '">🤝 Otvoriť obchod</a>';
+    var splatna = new Date(p.cas).getTime() <= t;
+    return '<div class="prip' + (splatna ? " due" : "") + (ciel ? " ma-ciel" : "") + '" data-prip="' + p.id + '">' +
+      '<div class="prip-cas">' + datum(p.cas, true) + "</div>" +
+      '<div class="prip-text">' + (cudzia ? avatar(p.makler_id, 20) + " <b>" + esc(meno(p.makler_id)) + "</b> · " : "") + (p.druh && p.druh !== "pripomienka" ? DRUH_IKONA[p.druh] + " " : "") + esc(p.poznamka || "Pripomienka") +
+      (ciel ? '<div class="meta">' + ciel + "</div>" : "") + odp +
+      (p.vytvoril && p.vytvoril !== p.makler_id ? '<div class="meta">Nastavil: ' + esc(meno(p.vytvoril)) + "</div>" : "") +
+      (p.email_chyba ? '<div class="error">Email sa nepodarilo odoslať: ' + esc(p.email_chyba) + "</div>" : p.email_odoslany && p.druh !== "volat" && !p.zakaznik_id && !todo ? '<div class="meta">✓ Email odoslaný</div>' : "") + "</div>" +
+      '<div class="prip-akcie">' + (p.druh === "volat" && !cudzia && S.tel[p.inzerat_id] ? '<a class="btn primary" href="tel:' + esc(String(S.tel[p.inzerat_id].telefon).replace(/[^\d+]/g, "")) + '">📞 Zavolať</a>' : "") +
+      (p.druh === "volat" && !cudzia && odhTel ? '<a class="btn primary" href="tel:' + esc(telCislo(odhTel)) + '">📞 Zavolať</a>' : "") +
+      (todo ? '<button class="btn" type="button" data-prip-act="hotovo" title="Upozornenie zmizne, úloha ostane v ToDo Liste">OK</button></div></div>' :
+      '<button class="btn" type="button" data-prip-act="hotovo">✓ Hotovo</button>' +
+      (!p.druh || p.druh === "pripomienka" ? '<button class="btn ghost" type="button" data-prip-act="upravit">Upraviť</button>' : "") +
+      '<button class="btn ghost" type="button" data-prip-act="odlozit" aria-expanded="false">⏰ Odložiť</button>' +
+      '<button class="btn ghost danger" type="button" data-prip-act="zrusit">Zrušiť</button></div>' +
+      '<div class="prip-odloz" role="group" aria-label="Odložiť pripomienku"><span class="meta">Odložiť:</span>' +
+      PRIP_ODLOZ.map(function (o) { return '<button class="btn ghost" type="button" data-prip-odloz="' + o[0] + '">' + o[1] + "</button>"; }).join("") + "</div></div>");
   }
   function zvonOstatniOtvorene() { try { return localStorage.getItem("typek-zvon-ostatni") === "1"; } catch (e) { return false; } }
   document.addEventListener("click", function (e) {
@@ -15201,7 +15306,7 @@
     sb.from("web_kontakty").select("id, zdroj, meno, kontakt, co, nehnutelnost_id, termin, portal").in("id", ids.slice(0, 200)).then(function (r) {
       ids.forEach(function (id) { S.webKontakty[id] = false; });
       (r.data || []).forEach(function (k) { S.webKontakty[k.id] = k; });
-    }, function () { ids.forEach(function (id) { S.webKontakty[id] = false; }); }).then(function () { webKontaktyNacitavam = false; vykresliZvoncek(); });
+    }, function () { ids.forEach(function (id) { S.webKontakty[id] = false; }); }).then(function () { webKontaktyNacitavam = false; pripPrekresli(); });
   }
 
   async function ulozPripomienku(f) {
@@ -15244,8 +15349,10 @@
       return;
     }
     if (e.target.closest('[data-act="prip-nova"]')) { S.pripForm = {}; vykresliZvoncek(); return; }
+    var pl = e.target.closest('[data-act="prip-nova-plocha"], [data-act="prip-vsetky"]');
+    if (pl) { S.zvonOpen = true; S.pripForm = pl.dataset.act === "prip-nova-plocha" ? {} : null; vykresliZvoncek(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     // ťuknutie na text pripomienky otvorí to, čoho sa týka (inzerát, ponuku, udalosť, schránkovanie)
-    var pt = e.target.closest("#zvon .prip-text");
+    var pt = e.target.closest("#zvon .prip-text, #prip-okno .prip-text, .prip-domov .prip-text");
     if (pt && !e.target.closest("a, button, input, select, textarea, .prip-odp")) {
       var cl = pt.querySelector("[data-prip-inz], [data-prip-nehn], [data-prip-udalost], [data-prip-sch], [data-prip-web], [data-prip-zak], [data-prip-odhad]");
       if (cl) { e.preventDefault(); cl.click(); return; }
@@ -15299,16 +15406,38 @@
       prejdi("schrankovanie");
       return;
     }
+    var oz = e.target.closest("[data-prip-odloz]");
+    if (oz) {
+      var oid = Number(oz.closest("[data-prip]").dataset.prip), kedy = pripOdlozCas(oz.dataset.pripOdloz);
+      oz.disabled = true;
+      try {
+        await rpc("odlozit_pripomienku", { p_id: oid, p_cas: kedy.toISOString() });
+        toast("⏰ Odložené na " + datum(kedy.toISOString(), true) + ".");
+        await nacitajPripomienky();
+      } catch (err) { toast(chybaText(err), true); oz.disabled = false; }
+      pripPrekresli(); popisZvoncek();
+      if (S.tab === "inzeraty") vykresliZoznam();
+      return;
+    }
     var b = e.target.closest("[data-prip-act]");
     if (!b) return;
-    var id = Number(b.closest("[data-prip]").dataset.prip), p = S.prip.find(function (x) { return x.id === id; });
+    var riadokP = b.closest("[data-prip]"), id = Number(riadokP.dataset.prip), p = S.prip.find(function (x) { return x.id === id; });
+    if (b.dataset.pripAct === "odlozit") {
+      var otv = riadokP.classList.toggle("odkladam"); b.setAttribute("aria-expanded", otv ? "true" : "false");
+      if (otv) { var prva = riadokP.querySelector("[data-prip-odloz]"); if (prva) prva.focus({ preventScroll: true }); }
+      return;
+    }
     try {
       if (b.dataset.pripAct === "hotovo") { await rpc("pripomienka_hotovo", { p_id: id, p_hotovo: true }); toast("Hotovo."); }
       if (b.dataset.pripAct === "zrusit") { await rpc("zrusit_pripomienku", { p_id: id }); toast("Pripomienka je zrušená."); }
-      if (b.dataset.pripAct === "upravit") { S.pripForm = Object.assign({}, p); vykresliZvoncek(); return; }
+      if (b.dataset.pripAct === "upravit") {
+        S.pripForm = Object.assign({}, p);
+        if (!b.closest("#zvon")) { zavriPripOkno(); S.zvonOpen = true; window.scrollTo({ top: 0, behavior: "smooth" }); }
+        vykresliZvoncek(); return;
+      }
       await nacitajPripomienky();
     } catch (err) { toast(chybaText(err), true); }
-    vykresliZvoncek(); popisZvoncek();
+    pripPrekresli(); popisZvoncek();
     if (S.tab === "inzeraty") vykresliZoznam();
   });
 

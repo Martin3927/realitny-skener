@@ -14,7 +14,9 @@ def prihlas(b, mail, vp):
     pg=b.new_page(viewport=vp); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept("Moje domy"))
     pg.goto(URL); pg.wait_for_selector("#l-email"); pg.fill("#l-email",mail); pg.fill("#l-heslo","Test12345"); pg.click("#f-login button[type=submit]")
     pg.wait_for_selector("#obsah", timeout=20000); pg.wait_for_timeout(800)
-    pg.goto(URL+"#inzeraty"); pg.wait_for_selector(".card", timeout=20000); pg.wait_for_timeout(700); return pg
+    pg.goto(URL+"#inzeraty"); pg.wait_for_selector(".card", timeout=20000); pg.wait_for_timeout(700)
+    if pg.locator("#prip-okno").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(300)   # splatná pripomienka vyskočí v okne
+    return pg
 with sync_playwright() as p:
     b=p.chromium.launch()
     for vp,m in (({"width":1300,"height":900},"desk"),({"width":390,"height":844},"mobil")):
