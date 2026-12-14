@@ -3837,3 +3837,48 @@ input[type="checkbox"]:focus, input[type="radio"]:focus, input[type="range"]:foc
   body.dok-citam::before { content: "Dokumenty z Realitného týpka sa nedajú tlačiť."; display: block; padding: 40px; font: 16px sans-serif }
 }
 @media (prefers-reduced-motion: reduce) { .dok-koliesko { animation-duration: 2s } }
+
+/* ---- povinné školenie (migrácia 195): okno, ktoré nepustí ďalej, a lišta v čítačke */
+.povinne-clona { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 18px; overflow-y: auto; background: rgba(20, 27, 34, .74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px) }
+.povinne-okno { width: min(560px, 100%); display: grid; gap: 14px; padding: 24px 24px 16px; border-radius: 22px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); animation: povinneIn .28s cubic-bezier(.2, .8, .2, 1) }
+@keyframes povinneIn { from { opacity: 0; transform: translateY(14px) scale(.98) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .povinne-okno { animation: none } }
+.povinne-okno p { margin: 0; line-height: 1.5 }
+.povinne-hlava { display: flex; align-items: center; gap: 14px }
+.povinne-ik { flex: 0 0 auto; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--gold-soft); color: var(--gold) }
+.povinne-ik svg { width: 28px; height: 28px }
+.povinne-stitok { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--bad-soft); color: var(--bad); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase }
+.povinne-okno h2 { margin: 4px 0 0; font-family: var(--display); font-size: 22px; line-height: 1.2 }
+.povinne-kroky { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.povinne-krok { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2) }
+.povinne-krok > span:last-child { display: grid; gap: 2px }
+.povinne-krok small { color: var(--muted); font-size: 13px }
+.povinne-krok-zn { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center }
+.povinne-krok-zn svg { width: 14px; height: 14px }
+.povinne-krok.akt { border-color: var(--gold-strong); background: var(--gold-soft) }
+.povinne-krok.akt .povinne-krok-zn { border-color: var(--gold-strong) }
+.povinne-krok.hotovo .povinne-krok-zn { border-color: var(--good); background: var(--good); color: #fff }
+.povinne-pozn { padding: 9px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: 14px }
+.povinne-akcie { display: flex; flex-wrap: wrap; gap: 8px }
+.povinne-akcie .btn.primary { flex: 1 1 200px; min-height: 46px; font-size: 16px }
+.povinne-pata { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; padding-top: 8px; border-top: 1px solid var(--line) }
+.povinne-link { background: none; border: 0; padding: 4px 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer }
+body.povinne-rezim #toast { z-index: 1200 }
+/* počas školenia bez menu a odkazov preč – len manuál alebo test */
+body.povinne-rezim .bocne, body.povinne-rezim .bocne-clona, body.povinne-rezim .spodna, body.povinne-rezim .menu-btn, body.povinne-rezim .bocne-ukaz,
+body.povinne-rezim header.top .brand, body.povinne-rezim .hladaj-btn, body.povinne-rezim #zvon-btn, body.povinne-rezim .sz-prepni,
+body.povinne-rezim .heslo-btn, body.povinne-rezim .me-btn, body.povinne-rezim #zvon, body.povinne-rezim #pwd, body.povinne-rezim .menu-sheet { display: none !important }
+body.ma-bocne.povinne-rezim { padding-left: 0; padding-bottom: 0 }
+.povinne-lista { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--gold-strong); background: var(--gold-soft); box-shadow: 0 10px 30px rgba(0, 0, 0, .18) }
+.povinne-lista-t { flex: 1 1 220px; font-size: 14px; font-weight: 600 }
+.povinne-lista .btn { min-height: 44px }
+.povinne-lista-ok { border-color: var(--good); background: var(--good-soft) }
+.dok-test-blok { display: grid; gap: 8px; justify-items: start; padding: 18px; border-radius: 14px; background: var(--warn-soft) }
+/* administrátor: komu je test povinný */
+.skol-pov { display: grid; gap: 6px; padding: 10px 14px 14px; border-top: 1px dashed var(--line) }
+.skol-pov > .meta { margin: 0 0 4px }
+.skol-pov-r { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; border-radius: 10px; background: var(--surface) }
+.skol-pov-r .toggle { font-size: 14px }
+.skol-pov-stav { color: var(--muted); font-size: 13px }
+.skol-pov-ok .skol-pov-stav { color: var(--good); font-weight: 600 }
+.skol-pov-caka .skol-pov-stav { color: var(--warn); font-weight: 600 }

@@ -816,6 +816,8 @@
       if (S.pristupPred !== pr || !$("#obsah")) { S.pristupPred = pr; vykresli(); }
       else { prekresliObsah(); ohlasSplatne(); if (S.zvonOpen && !S.pripForm) vykresliZvoncek(); }
     } else { vykresli(); ohlasSplatne(); }
+    povinneNacitaj();
+    if (!S.povinneT) S.povinneT = setInterval(povinneKontrola, 1500);   // poistka, keby niečo prekreslilo stránku mimo kontroly
     setTimeout(ulozSnimku, 3000);
     document.addEventListener("visibilitychange", function () { if (document.hidden && Date.now() - snimkaCas > 20000) ulozSnimku(); });
     setInterval(obnov, 60000);
@@ -1394,7 +1396,7 @@
   function tabPovoleny(t) {
     if (TABY.indexOf(t) < 0) return false;
     if (t === "domov") return true;
-    if (t === "dokumenty") return smieDokumenty();
+    if (t === "dokumenty") return smieDokumenty() || povinneAktivne();
     if (t === "poznamky") return smieTodo();
     if (t === "obchody") return smieObchody();
     if (t === "makleri") return admin() && !samostatny();   // samostatný maklér nemá tím
@@ -2056,6 +2058,7 @@
       if (Date.now() - S.lastInzLoad > (S.zmenyOd ? 60 : 10) * 60000) uloha.push(nacitajInzeraty(), nacitajOdhady());
       else if (S.zmenyOd) uloha.push(nacitajZmeny().catch(function () {}));
       uloha.push(nacitajNastavenia().catch(function () {}), nacitajPrihlasenia(), nacitajOsobne(), nacitajOslavy(), nacitajStrazcu(), nacitajHistoriuPrevzati().catch(function () {}));
+      uloha.push(povinneNacitaj());
       if (S.ponuky && !S.ponukaEdit) uloha.push(nacitajPonuky().catch(function () {}));
       else if (S.dopyty && !S.dopytEdit) uloha.push(nacitajDopyty().catch(function () {}));
       if ((S.tab === "inzeraty" || S.tab === "klienti") && t - (S.predNacitane || 0) > 5 * 60000) uloha.push(nacitajPredajcov().catch(function () {}));
@@ -2089,7 +2092,7 @@
     var tabs = SEKCIE.filter(function (x) { return maSekciu(x[0]); }).map(function (x) { return x[0] === "provizie" && !admin() ? ["provizie", "Moje provízie", "euro"] : x; });
     if (smieObchody()) tabs.push(["obchody", "Prebiehajúce obchody", "obchod"]);
     if (smieTodo()) tabs.push(["poznamky", "ToDo List", "poznamky"]);
-    if (smieDokumenty()) tabs.push(["dokumenty", "Dokumenty", "dokumenty"]);
+    if (smieDokumenty() || povinneAktivne()) tabs.push(["dokumenty", "Dokumenty", "dokumenty"]);
     if (admin()) tabs.push(["vykon", "Výkon", "vykon"]);
     if (admin() && !samostatny()) tabs.push(["makleri", "Makléri", "makleri"]);
     if (admin()) tabs.push(["vzhlad", "Vzhľad", "farby"], ["historia", "História zmien", "historia"]);
@@ -2174,6 +2177,7 @@
     else if (S.tab === "schrankovanie") vykresliFiltreSch();
     else $("#filters").innerHTML = "";
     prekresliObsah();
+    povinneKontrola();
   }
 
   // Bočný panel na počítači sa dá jedným klikom skryť (viac miesta pre zoznamy, mapu, kalendár) a vrátiť.
@@ -11879,8 +11883,9 @@
   }
   async function nacitajDokumenty() {
     var v = await Promise.all([vsetkyRiadky("dokumenty_rubriky", "*", "poradie"), vsetkyRiadky("dokumenty", "*", "poradie")]);
-    var zmena = !S.dok || JSON.stringify(v) !== JSON.stringify([S.dok.rubriky, S.dok.dokumenty]);
-    S.dok = { rubriky: v[0], dokumenty: v[1], kedy: Date.now() };
+    var raw = JSON.stringify(v), zmena = !S.dok || S.dok.raw !== raw;
+    S.dok = { rubriky: v[0], dokumenty: v[1], kedy: Date.now(), raw: raw };
+    povinneVlozDok();   // povinná lekcia aj zo zamknutej podrubriky (migrácia 195)
     return zmena;
   }
   // tichá obnova zoznamu (pri minútovej obnove), keď sa práve nič nepíše ani nenahráva
@@ -11902,6 +11907,7 @@
   function vykresliDokumenty() {
     var el = $("#obsah"); if (!el) return;
     dokTelo();
+    setTimeout(povinneKontrola, 0);
     if (!S.dok) {
       el.innerHTML = '<div class="box kostra"><div class="meta">Načítavam dokumenty…</div></div>';
       nacitajDokumenty().then(function () { if (S.tab === "dokumenty") vykresliDokumenty(); }, function (e) {
@@ -12116,7 +12122,9 @@
       '<span class="skol-test-ik">' + (st === "ok" ? SKOL_OK : st === "zamk" ? dokZamok() : SKOL_IK) + "</span>" +
       '<span class="skol-test-t"><b>' + esc(t.nazov) + "</b>" + (t.popis ? "<small>" + esc(t.popis) + "</small>" : "") +
       '<span class="skol-test-info">' + esc(info) + '</span><span class="skol-test-stav">' + esc(vys) + "</span></span>" + bt + "</div>" +
-      (ja ? '<div class="skol-test-adm">' + skolZaradSelect(t, docs) + '<button class="btn ghost dok-mini" type="button" data-skol-kluc="' + t.id + '">🔑 Kľúč a výsledky</button></div>' : "") + "</div>";
+      (ja ? '<div class="skol-test-adm">' + skolZaradSelect(t, docs) + '<button class="btn ghost dok-mini" type="button" data-skol-kluc="' + t.id + '">🔑 Kľúč a výsledky</button>' +
+        (t.dokument_id ? '<button class="btn ghost dok-mini" type="button" data-skol-pov="' + t.id + '" aria-expanded="' + (S.skolPovOtv === t.id) + '">👥 Povinné pre…</button>' : "") + "</div>" +
+        (S.skolPovOtv === t.id && t.dokument_id ? skolPovHtml(t, docs) : "") : "") + "</div>";
   }
   function skolZoznamHtml(r, docs, polozka) {
     var s = skolStav(r, docs), ja = admin();
@@ -12156,6 +12164,7 @@
     if (t && !t.rozpracovany && !window.confirm("Spustiť „" + t.nazov + "“? Má " + pocetText(t.otazok, "otázku", "otázky", "otázok") + " a " + t.minuty + " minút – čas začne bežať hneď. Na úspech treba aspoň " + t.min_body + " z " + t.max_body + " bodov.")) return;
     try {
       var d = await rpc("skolenie_test_zacat", { p_test: id, p_mobil: vMobile() });
+      skolTestZacal();
       S.skolTest = { data: d, odp: skolNacitajOdp(d), rub: r.id, test: id, posun: Date.now() - Date.parse(d.teraz) };
       if (t) t.rozpracovany = d.pokus;   // v zozname hneď „Pokračovať v teste“
       if (S.skol) S.skol.kedy = 0;
@@ -12198,6 +12207,19 @@
   }
   function skolVysledokHtml(T) {
     var v = T.vysledok, d = T.data, r = dokRub(T.rub), dalsia = null;
+    if (T.povinne) {
+      var ch = v.chybne || [];
+      return '<div class="box dok-box skol-vysledok ' + (v.uspech ? "skol-vys-ok" : "skol-vys-zle") + '">' +
+        '<div class="skol-skore"><b>' + v.body + "</b><span>z " + v.max_body + " bodov</span></div>" +
+        "<h3>" + (v.uspech ? "Školenie je hotové" : v.po_case ? "Vypršal čas" : "Tentoraz to nevyšlo") + "</h3>" +
+        "<p>" + (v.uspech ? "Výborne – test máš zložený. Týpek je znova odomknutý." :
+          (v.po_case ? "Test bol odovzdaný po čase, preto sa počíta ako nezložený. " : "Na úspech treba aspoň " + v.min_body + " z " + v.max_body + " bodov (" + Math.round(v.min_body / v.max_body * 100) + " %). ") +
+          (ch.length ? "Chyby máš " + (ch.length === 1 ? "v otázke " : "v otázkach ") + ch.join(", ") + ". " : "") +
+          "Prejdi si manuál ešte raz až po poslednú stranu – potom môžeš test zopakovať.") + "</p>" +
+        '<p class="meta">' + esc(d.nazov) + " · trvalo " + dokTrvanie(v.sekundy) + " · výsledok je zaznamenaný</p>" +
+        '<div class="form-actions">' + (v.uspech ? '<button class="btn primary" type="button" data-skol="povinne-hotovo">Pokračovať do Týpka</button>' :
+          '<button class="btn primary" type="button" data-skol="povinne-manual">Späť na manuál</button>') + "</div></div>";
+    }
     if (v.uspech && S.skol && S.skol.s) {
       var t = (S.skol.s.testy || []).find(function (x) { return x.id === T.test; }), docs = dokVRubrike(T.rub);
       var i = t && t.dokument_id ? docs.findIndex(function (x) { return x.id === t.dokument_id; }) : -1;
@@ -12228,6 +12250,8 @@
       var b = e.target.closest && e.target.closest("[data-skol],[data-skol-znova]"), T = S.skolTest; if (!b || !T) return;
       if (b.dataset.skolZnova) { var r = dokRub(T.rub), id = Number(b.dataset.skolZnova); skolZavri(); if (r) skolZacni(id, r); return; }
       if (b.dataset.skol === "odovzdat") { skolOdovzdaj(false); return; }
+      if (b.dataset.skol === "povinne-hotovo") { skolZavri(); S.dokCitam = null; S.dokRub = null; povinneKontrola(); prejdi("domov"); return; }
+      if (b.dataset.skol === "povinne-manual") { skolZavri(); var pp = povinnePrve(); if (pp) povinneCitaj(pp); else dokPrejdi(null); return; }
       if (b.dataset.skol === "spat") {
         if (!T.vysledok && !window.confirm("Odísť z testu? Čas beží ďalej. Vrátiť sa môžeš cez „Pokračovať v teste“, kým neuplynie – odpovede ti ostanú.")) return;
         dokPrejdi(T.rub, T.vysledok && T.dalsia || null);
@@ -12252,6 +12276,7 @@
     }
     skolUlozOdp(T, true);
     if (auto) toast("Čas vypršal – test sa odovzdal sám.");
+    if (T.povinne || T.vysledok.povinny) { T.povinne = true; await povinneNacitaj(); }
     var r = dokRub(T.rub); if (r) await skolNacitaj(r, true);
     if (S.skolTest === T && S.tab === "dokumenty") { vykresliDokumenty(); window.scrollTo(0, 0); }
   }
@@ -12324,8 +12349,10 @@
   function skolNapoj(koren, r) {
     if (!koren) return;
     koren.addEventListener("click", function (e) {
-      var b = e.target.closest && e.target.closest("[data-skol-zacni],[data-skol],[data-skol-kluc],[data-skol-bunka],[data-skol-pokus]"); if (!b) return;
+      var b = e.target.closest && e.target.closest("[data-skol-zacni],[data-skol],[data-skol-kluc],[data-skol-bunka],[data-skol-pokus],[data-skol-pov],[data-skol-pov-znova]"); if (!b) return;
       if (b.dataset.skolZacni) { skolZacni(Number(b.dataset.skolZacni), r); return; }
+      if (b.dataset.skolPov) { var pt = Number(b.dataset.skolPov); S.skolPovOtv = S.skolPovOtv === pt ? null : pt; if (S.skolPovOtv) S.skolPov = null; vykresliRubriku($("#obsah")); return; }
+      if (b.dataset.skolPovZnova) { skolPovZmen(Number(b.dataset.t), b.dataset.skolPovZnova, true, r, b); return; }
       if (b.dataset.skolKluc) {
         var kid = Number(b.dataset.skolKluc);
         S.skolVysOtv = true; S.skolDet = S.skolDet && !S.skolDet.m && S.skolDet.t === kid ? null : { t: kid };
@@ -12344,6 +12371,8 @@
       else if (a === "det-zavri") { S.skolDet = null; vykresliRubriku($("#obsah")); }
     });
     koren.addEventListener("change", async function (e) {
+      var pm = e.target.closest && e.target.closest("[data-skol-pov-m]");
+      if (pm) { skolPovZmen(Number(pm.dataset.t), pm.dataset.skolPovM, pm.checked, r, pm); return; }
       var sel = e.target.closest && e.target.closest("[data-skol-zarad]"); if (!sel) return;
       var v = sel.value; sel.disabled = true;
       try {
@@ -12353,6 +12382,179 @@
         await skolNacitaj(r, true); vykresliRubriku($("#obsah"));
       } catch (x) { sel.disabled = false; toast(chybaText(x), true); }
     });
+  }
+
+  // ---- povinné školenie (migrácia 195): administrátor určí test ako povinný pre vybraných maklérov.
+  // Kým ho maklér nespraví, Týpek ho nepustí ďalej: prečíta lekciu až po poslednú stranu → „Prečítal som si“ → test.
+  // Po neúspechu späť k lekcii. Databáza stráži poradie (prečítanie po poslednú stranu, test až potom, počas testu žiadne PDF).
+  function povinneAktivne() { return !!(S.me && S.povinne && S.povinne.length); }
+  function povinnePrve() { return povinneAktivne() ? S.povinne[0] : null; }
+  function povinnaLekcia(id) { var p = povinnePrve(); return !!(p && p.dokument && p.dokument.id === id && !p.rozpracovany); }
+  function povinneVlozDok() {
+    if (!S.dok) return;
+    (S.povinne || []).forEach(function (p) {
+      var d = p.dokument; if (d && !dokDok(d.id)) S.dok.dokumenty.push(Object.assign({}, d, { povinny: true }));
+    });
+  }
+  function povinneNacitaj() {
+    if (!S.me) return Promise.resolve();
+    return rpc("skolenie_povinne_moje").then(function (x) {
+      S.povinne = Array.isArray(x) ? x : [];
+      povinneVlozDok();
+      povinneKontrola();
+    }, function () { /* bez odpovede ostáva posledný známy stav */ });
+  }
+  // kde smie byť maklér s nesplneným školením: v čítačke povinnej lekcie alebo v jej teste (aj vo výsledku)
+  function povinneDovolene() {
+    var p = povinnePrve(); if (!p) return true;
+    if (S.tab !== "dokumenty") return false;
+    if (S.skolTest) return S.skolTest.test === p.test_id;
+    return !p.rozpracovany && S.dokCitam === p.dokument.id;
+  }
+  function povinneKontrola() {
+    var zap = povinneAktivne(), app = document.getElementById("app");
+    document.body.classList.toggle("povinne-rezim", zap);
+    var el = document.getElementById("povinne");
+    if (!zap || povinneDovolene()) {
+      if (el) el.remove();
+      if (app) app.inert = false;
+      return;
+    }
+    if (S.dokV && !povinnaLekcia(S.dokV.id)) dokZavriPdf();
+    if (!el) {
+      el = document.createElement("div"); el.id = "povinne"; el.className = "povinne-clona";
+      el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "povinne-h");
+      el.addEventListener("click", povinneKlik);
+      document.body.appendChild(el);
+    }
+    if (app) app.inert = true;
+    var h = povinneHtml(povinnePrve());
+    if (el.dataset.h !== h) {
+      el.innerHTML = h; el.dataset.h = h;
+      var b = el.querySelector(".btn.primary"); if (b) b.focus({ preventScroll: true });
+    }
+  }
+  function povinneHtml(p) {
+    var d = p.dokument, n = Number(d.strany) || 0, po = Math.min(Number(p.precitane_po) || 0, n || 1e9), test = !!(p.precital || p.rozpracovany);
+    var pct = p.max_body ? Math.round(p.min_body / p.max_body * 100) : 0;
+    var krok = function (stav, nadpis, text) {
+      return '<li class="povinne-krok ' + stav + '"><span class="povinne-krok-zn" aria-hidden="true">' + (stav === "hotovo" ? SKOL_OK : "") + "</span><span><b>" + nadpis + "</b><small>" + text + "</small></span></li>";
+    };
+    return '<div class="povinne-okno"><div class="povinne-hlava"><span class="povinne-ik">' + SKOL_IK + '</span><div><span class="povinne-stitok">Povinné školenie</span>' +
+      '<h2 id="povinne-h">' + esc(d.nazov) + "</h2></div></div>" +
+      "<p>Kým školenie nedokončíš, Týpek sa nedá používať. Prečítaj si manuál až po poslednú stranu, potvrď <b>Prečítal som si</b> a sprav test.</p>" +
+      '<ol class="povinne-kroky">' +
+        krok(p.precital ? "hotovo" : "akt", "Prečítaj manuál", p.precital ? "Hotovo" : (n ? (po ? "Si na " + po + ". strane z " + n : pocetText(n, "strana", "strany", "strán")) : "") + " · tlačidlo Prečítal som si sa zapne na poslednej strane") +
+        krok(test ? "akt" : "", "Sprav test", pocetText(p.otazok, "otázka", "otázky", "otázok") + " · " + p.minuty + " minút · na úspech aspoň " + p.min_body + " z " + p.max_body + " bodov (" + pct + " %)") +
+      "</ol>" +
+      (p.rozpracovany ? '<p class="povinne-pozn">Test už beží – čas plynie. Počas testu sa manuál ani iné dokumenty neotvoria, ani v inom okne.</p>'
+        : test ? '<p class="povinne-pozn">Počas testu sa manuál ani iné dokumenty neotvoria, ani v inom okne. Ak test nezložíš, vrátiš sa k manuálu.</p>' : "") +
+      '<div class="povinne-akcie">' + (test
+        ? '<button class="btn primary" type="button" data-pov="test">' + (p.rozpracovany ? "Pokračovať v teste" : "Spustiť test") + "</button>" + (p.rozpracovany ? "" : '<button class="btn ghost" type="button" data-pov="citaj">Ešte raz manuál</button>')
+        : '<button class="btn primary" type="button" data-pov="citaj">' + (po ? "Pokračovať v čítaní" : "Čítať manuál") + "</button>") + "</div>" +
+      '<div class="povinne-pata"><button type="button" class="povinne-link" data-pov="odhlasit">Odhlásiť sa</button>' +
+      (admin() ? '<button type="button" class="povinne-link" data-pov="zrusit">Zrušiť povinné školenie pre mňa (admin)</button>' : "") + "</div></div>";
+  }
+  async function povinneKlik(e) {
+    var b = e.target.closest && e.target.closest("[data-pov]"), p = povinnePrve(); if (!b || !p) return;
+    var a = b.dataset.pov;
+    if (a === "odhlasit") { odhlasit(); return; }
+    if (a === "citaj") { povinneCitaj(p); return; }
+    if (a === "test") { povinneTest(p, b); return; }
+    if (a === "zrusit") {
+      if (!window.confirm("Zrušiť povinné školenie „" + p.nazov + "“ pre seba? Kedykoľvek si ho môžeš znova zapnúť v Dokumentoch pri teste (👥 Povinné pre…).")) return;
+      b.disabled = true;
+      try {
+        await rpc("skolenie_povinne_zrusit", { p_test: p.test_id, p_makler: S.me.id });
+        S.skolPov = null; await povinneNacitaj(); toast("Povinné školenie pre teba je zrušené.");
+        if (S.tab === "dokumenty") vykresliDokumenty();
+      } catch (x) { b.disabled = false; toast(chybaText(x), true); }
+    }
+  }
+  function povinneDoDokumentov(st) {
+    S.zvonOpen = false; S.pwdOpen = false; S.dokRubForm = null; S.dokUprav = null;
+    if (S.tab !== "dokumenty") { S.tab = "dokumenty"; history.pushState(st, "", "#dokumenty"); vykresli(); }
+    else { history.pushState(st, "", "#dokumenty"); vykresliDokumenty(); }
+    window.scrollTo(0, 0); povinneKontrola();
+  }
+  function povinneCitaj(p) {
+    if (S.skolTest) skolZavri();
+    S.dokRub = null; S.dokCitam = p.dokument.id;
+    povinneDoDokumentov({ tab: "dokumenty", dok: p.dokument.id });
+  }
+  async function povinneTest(p, b) {
+    if (b) b.disabled = true;
+    try {
+      var d = await rpc("skolenie_test_zacat", { p_test: p.test_id, p_mobil: vMobile() });
+      skolTestZacal(); dokZavriPdf();
+      S.skolTest = { data: d, odp: skolNacitajOdp(d), rub: p.dokument.rubrika_id, test: p.test_id, posun: Date.now() - Date.parse(d.teraz), povinne: true };
+      p.rozpracovany = d.pokus;
+      S.dokCitam = null; S.dokRub = null;
+      povinneDoDokumentov({ tab: "dokumenty", test: p.test_id });
+    } catch (x) { if (b) b.disabled = false; toast(chybaText(x), true); povinneNacitaj(); }
+  }
+  // lišta v čítačke povinnej lekcie: tlačidlo sa zapne, keď maklér dôjde po poslednú stranu
+  function povinneLista(V) {
+    var l = V && V.el && V.el.querySelector(".povinne-lista"); if (!l) return;
+    var b = l.querySelector("button"), t = l.querySelector(".povinne-lista-t"), max = V.cit ? V.cit.max : 0, koniec = !!(V.n && max >= V.n);
+    if (b.textContent === "Prečítal som si") b.disabled = !koniec;
+    var txt = koniec ? "Si na konci manuálu – môžeš potvrdiť, že si ho prečítal." : "Povinné školenie – prečítaj manuál až po poslednú stranu" + (V.n ? " (najďalej si na " + max + ". z " + V.n + ")" : "") + ", potom potvrď.";
+    if (t.textContent !== txt) t.textContent = txt;
+    l.classList.toggle("povinne-lista-ok", koniec);
+  }
+  async function povinnePrecital(V, b) {
+    var p = povinnePrve(); if (!p || !V) return;
+    b.disabled = true; b.textContent = "Ukladám…";
+    try {
+      await dokCitanieZapis(V);
+      await rpc("skolenie_povinne_precital", { p_test: p.test_id });
+      dokZavriPdf(); S.dokCitam = null;
+      await povinneNacitaj();
+      history.replaceState({ tab: "dokumenty" }, "", "#dokumenty");
+      vykresliDokumenty(); povinneKontrola();
+    } catch (x) { b.textContent = "Prečítal som si"; povinneLista(V); toast(chybaText(x), true); }
+  }
+
+  // ---- administrátor: komu je test povinný a ako mu to ide
+  function skolPovNacitaj(tid) {
+    if (S.skolPovNac) return;
+    S.skolPovNac = true;
+    rpc("skolenie_povinne_prehlad", { p_test: tid }).then(function (r) { S.skolPov = { t: tid, r: r || [], kedy: Date.now() }; }, function (e) { S.skolPov = { t: tid, r: [], chyba: chybaText(e), kedy: Date.now() }; })
+      .then(function () { S.skolPovNac = false; if (S.tab === "dokumenty" && S.dokRub && !S.dokCitam && !S.skolTest && S.skolPovOtv === tid) vykresliRubriku($("#obsah")); });
+  }
+  function skolPovHtml(t, docs) {
+    var P = S.skolPov && S.skolPov.t === t.id ? S.skolPov : null;
+    if (!P) { skolPovNacitaj(t.id); return '<div class="skol-pov"><span class="meta">Načítavam, komu je test povinný…</span></div>'; }
+    if (P.chyba) return '<div class="skol-pov"><span class="meta">Nepodarilo sa načítať: ' + esc(P.chyba) + "</span></div>";
+    var lek = (docs || []).find(function (d) { return d.id === t.dokument_id; }), poM = {};
+    P.r.forEach(function (x) { poM[x.makler_id] = x; });
+    var mak = (S.makleri || []).filter(function (m) { return m.aktivny; }).sort(function (a, b) { return (a.meno || a.email || "").localeCompare(b.meno || b.email || "", "sk"); });
+    return '<div class="skol-pov"><p class="meta">Komu zaškrtneš, tomu pri otvorení Týpka vyskočí povinné školenie: prečíta „' + esc(lek ? lek.nazov : "lekciu") +
+      "“ až po poslednú stranu, potvrdí Prečítal som si a zloží tento test. Dovtedy ho Týpek nepustí ďalej. Po neúspechu sa vráti k manuálu.</p>" +
+      mak.map(function (m) {
+        var x = poM[m.id], stav = !x ? "" : x.splnene ? "✓ Splnené " + datum(x.splnene, true) + (x.najlepsie != null ? " · " + x.najlepsie + " z " + t.max_body + " bodov" : "")
+          : x.precital ? "Prečítané – čaká na test" + (x.pokusov ? " · neúspešné pokusy: " + x.pokusov : "")
+          : (x.precitane_po ? "Číta – najďalej " + x.precitane_po + ". strana" : "Ešte nezačal") + (x.pokusov ? " · neúspešné pokusy: " + x.pokusov : "");
+        return '<div class="skol-pov-r' + (x && x.splnene ? " skol-pov-ok" : x ? " skol-pov-caka" : "") + '"><label class="toggle"><input type="checkbox" data-skol-pov-m="' + m.id + '" data-t="' + t.id + '"' + (x ? " checked" : "") + "> <b>" +
+          esc(m.meno || m.email) + (m.id === S.me.id ? " (ty)" : "") + "</b></label>" + (stav ? '<span class="skol-pov-stav">' + esc(stav) + "</span>" : "") +
+          (x && x.splnene ? '<button class="btn ghost dok-mini" type="button" data-skol-pov-znova="' + m.id + '" data-t="' + t.id + '" title="Školenie bude znova povinné">↻ Zopakovať</button>' : "") + "</div>";
+      }).join("") + "</div>";
+  }
+  async function skolPovZmen(tid, mid, zapnut, r, el) {
+    var m = S.mById[mid], kto = m ? (m.meno || m.email) : "makléra", ja = mid === S.me.id;
+    var otazka = zapnut ? (el.dataset.skolPovZnova ? "Poslať " + kto + " na školenie znova? Pri najbližšom otvorení Týpka ho musí prejsť odznova." :
+        (ja ? "Zapnúť povinné školenie sebe? Hneď vyskočí a Týpek ťa nepustí ďalej, kým ho nespravíš (ako admin si ho môžeš v okne zrušiť)." :
+          "Zapnúť povinné školenie pre " + kto + "? Pri najbližšom otvorení Týpka ho nepustí ďalej, kým manuál neprečíta a test nezloží."))
+      : "Zrušiť povinné školenie pre " + kto + "? Doterajšie pokusy ostanú zaznamenané.";
+    if (!window.confirm(otazka)) { if (el.type === "checkbox") el.checked = !zapnut; return; }
+    el.disabled = true;
+    try {
+      await rpc(zapnut ? "skolenie_povinne_priradit" : "skolenie_povinne_zrusit", { p_test: tid, p_makler: mid });
+      toast(zapnut ? "Povinné školenie je zapnuté pre " + kto + "." : "Povinné školenie pre " + kto + " je zrušené.");
+      S.skolPov = null;
+      if (ja) await povinneNacitaj();
+      if (S.tab === "dokumenty" && S.dokRub === r.id) vykresliRubriku($("#obsah"));
+    } catch (x) { el.disabled = false; if (el.type === "checkbox") el.checked = !zapnut; toast(chybaText(x), true); }
   }
 
   function dokFormHtml(d, rubriky) {
@@ -12595,17 +12797,22 @@
       var dno = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8;
       V.cit.max = Math.max(V.cit.max, dno && V.n ? V.n : s);
     }
+    povinneLista(V);
   }
   // ---- záznam čítania (migrácia 176): kto, kedy, ako dlho a po ktorú stranu
   // čas beží len pri dokumente na obrazovke a pri aktivite (posúvanie, ťuknutie, myš, kláves) – po 2 min bez nej stojí
   var DOK_NECINNOST = window.TYPEK_DOK_NECINNOST || 120000, DOK_PING = window.TYPEK_DOK_PING || 15;   // testy si ich skrátia
-  function dokCitanieStart(V) {
+  // id = záznam otvorenia, ktorý čítačka začala ešte pred stiahnutím (null = bez záznamu – čítať sa dá ďalej)
+  function dokCitanieStart(V, id) {
     if (V.cit) return;
-    var C = V.cit = { id: null, s: 0, poslane: -1, poslMax: 0, max: 1, akt: Date.now() };
-    rpc("dokument_citanie_start", { p_dokument: V.id, p_mobil: vMobile() }).then(function (id) { C.id = id; dokCitaniePosli(V); }, function () { /* bez záznamu – čítať sa dá ďalej */ });
+    var C = V.cit = { id: id || null, s: 0, poslane: -1, poslMax: 0, max: 1, akt: Date.now(), kontrola: 0 };
+    if (C.id) dokCitaniePosli(V);
     C.t = setInterval(function () {
       if (S.dokV !== V || !V.el || !V.el.isConnected) { dokCitanieKoniec(V); return; }
-      if (document.visibilityState !== "visible" || Date.now() - C.akt >= DOK_NECINNOST) return;
+      if (document.visibilityState !== "visible") return;
+      // počas testu (aj začatého v inom okne či zariadení) sa čítačka zavrie – kontrola aj bez aktivity
+      if (++C.kontrola % DOK_PING === 0) dokKontrolaTestu(V);
+      if (Date.now() - C.akt >= DOK_NECINNOST) return;
       C.s++;
       if (C.s % DOK_PING === 0) dokCitaniePosli(V);
     }, 1000);
@@ -12615,6 +12822,39 @@
     C.poslane = C.s; C.poslMax = C.max;
     rpc("dokument_citanie_ping", { p_id: C.id, p_sekundy: C.s, p_strana: C.max }).catch(function () { C.poslane = -1; });
   }
+  // zápis hneď a s čakaním (pred „Prečítal som si“ – databáza overí, že maklér došiel po poslednú stranu)
+  function dokCitanieZapis(V) {
+    var C = V && V.cit; if (!C || !C.id) return Promise.resolve();
+    C.poslane = C.s; C.poslMax = C.max;
+    return rpc("dokument_citanie_ping", { p_id: C.id, p_sekundy: C.s, p_strana: C.max });
+  }
+  function dokKontrolaTestu(V) {
+    rpc("dokumenty_test_bezi").then(function (n) { if (n && S.dokV === V) dokBlokujTest(V, "Práve máš rozpracovaný test „" + n + "“. Keď ho odovzdáš, dokument si môžeš znova otvoriť."); }, function () {});
+  }
+  // čítačka počas testu: strany preč, pamäť s PDF preč, len správa
+  function dokZahodPdf() { if (S.dokPdf) { try { S.dokPdf.doc.destroy(); } catch (e) { /* nič */ } S.dokPdf = null; } }
+  function dokBlokujTest(V, text) {
+    dokZahodPdf();
+    if (!V || !V.el) return;
+    var el = V.el;
+    if (S.dokV === V) dokZavriPdf();
+    var box = el.querySelector(".dok-strany"), sn = el.querySelector(".dok-strana-n"), pl = el.querySelector(".povinne-lista");
+    if (sn) sn.textContent = "Zatvorené počas testu";
+    if (pl) pl.remove();
+    if (box) box.innerHTML = '<div class="empty dok-test-blok"><b>Počas testu sa dokumenty nedajú čítať.</b><p class="meta">' + esc(text || "Keď test odovzdáš, dokument si môžeš znova otvoriť.") + "</p>" +
+      '<button class="btn" type="button" data-dok="znova">Skúsiť znova</button></div>';
+  }
+  // test sa začal: v tomto okne zahodí uložené PDF, ostatným oknám Týpka v tomto zariadení dá vedieť (zavrú čítačku)
+  function skolTestZacal() {
+    dokZahodPdf();
+    try { localStorage.setItem("typek-test-zacaty", String(Date.now())); } catch (e) { /* bez úložiska */ }
+  }
+  window.addEventListener("storage", function (e) {
+    if (e.key !== "typek-test-zacaty" || !e.newValue || !S.me) return;
+    dokZahodPdf();
+    if (S.dokV) dokBlokujTest(S.dokV, "V inom okne si začal test. Keď ho odovzdáš, dokument si môžeš znova otvoriť.");
+    if (povinneAktivne()) povinneNacitaj();
+  });
   function dokCitanieKoniec(V) {
     var C = V && V.cit; if (!C || C.koniec) return;
     C.koniec = true; clearInterval(C.t); dokCitaniePosli(V);
@@ -12624,7 +12864,7 @@
   });
   document.addEventListener("visibilitychange", function () {
     var V = S.dokV; if (!V || !V.cit) return;
-    if (document.visibilityState === "hidden") dokCitaniePosli(V); else V.cit.akt = Date.now();
+    if (document.visibilityState === "hidden") dokCitaniePosli(V); else { V.cit.akt = Date.now(); dokKontrolaTestu(V); }
   });
 
   function vykresliCitacku() {
@@ -12640,7 +12880,9 @@
       '<div class="dok-zoom" role="group" aria-label="Veľkosť strán"><button class="btn ghost" type="button" data-dok-zoom="-" aria-label="Zmenšiť">−</button>' +
       '<button class="btn ghost" type="button" data-dok-zoom="0" title="Na šírku obrazovky">100 %</button><button class="btn ghost" type="button" data-dok-zoom="+" aria-label="Zväčšiť">+</button></div></div>' +
       '<div class="dok-strany"><div class="box kostra"><div class="meta">Otváram dokument…</div></div></div>' +
-      '<p class="meta dok-pata">🔒 Len na čítanie – dokument sa nedá stiahnuť ani vytlačiť. Strany sú označené tvojím menom a administrátor vidí, kedy a ako dlho si dokument čítal.</p></div>';
+      '<p class="meta dok-pata">🔒 Len na čítanie – dokument sa nedá stiahnuť ani vytlačiť. Strany sú označené tvojím menom a administrátor vidí, kedy a ako dlho si dokument čítal.</p>' +
+      (povinnaLekcia(d.id) ? '<div class="povinne-lista" role="region" aria-label="Povinné školenie"><span class="povinne-lista-t">Povinné školenie – prečítaj manuál až po poslednú stranu, potom potvrď.</span>' +
+        '<button class="btn primary" type="button" data-dok="precital" disabled>Prečítal som si</button></div>' : "") + "</div>";
     V.el = el.firstElementChild;
     dokTelo();
     // čítať áno, ukladať nie: bez kontextového menu (Uložiť obrázok ako…), ťahania a označovania
@@ -12650,6 +12892,7 @@
       var b = e.target.closest("[data-dok], [data-dok-zoom]"); if (!b) return;
       if (b.dataset.dok === "spat-rub") { dokPrejdi(d.rubrika_id); return; }
       if (b.dataset.dok === "znova") { if (S.dokPdf && S.dokPdf.cesta === d.cesta) S.dokPdf = null; S.dokV = null; vykresliCitacku(); return; }
+      if (b.dataset.dok === "precital") { povinnePrecital(V, b); return; }
       if (!V.doc) return;
       var z = b.dataset.dokZoom, pred = V.z;
       V.z = z === "+" ? Math.min(DOK_ZOOM.length - 1, V.z + 1) : z === "-" ? Math.max(0, V.z - 1) : DOK_ZOOM.indexOf(1);
@@ -12664,6 +12907,14 @@
     dokNastavZoom(V);
     (async function () {
       try {
+        // najprv zápis otvorenia – počas testu ho databáza odmietne (a PDF nevydá), vtedy sa dokument neotvorí ani z pamäte
+        var cid = null;
+        try { cid = await rpc("dokument_citanie_start", { p_dokument: d.id, p_mobil: vMobile() }); }
+        catch (e) {
+          if (e && e.code === "TYTST") { if (V.el && V.el.isConnected) dokBlokujTest(V, chybaText(e)); return; }
+          /* bez záznamu – čítať sa dá ďalej */
+        }
+        if (S.dokV !== V) return;
         var doc = S.dokPdf && S.dokPdf.cesta === d.cesta ? S.dokPdf.doc : null;
         if (!doc) {
           var st = await sb.storage.from("dokumenty").download(d.cesta);
@@ -12680,7 +12931,7 @@
         var pomer = v1.width + " / " + v1.height, h = "";
         for (var i = 1; i <= V.n; i++) h += '<div class="dok-strana" data-s="' + i + '" style="aspect-ratio:' + pomer + '" role="img" aria-label="Strana ' + i + " z " + V.n + '"><span class="dok-strana-c">' + i + "</span></div>";
         V.el.querySelector(".dok-strany").innerHTML = h;
-        dokCitanieStart(V);
+        dokCitanieStart(V, cid);
         dokNastavZoom(V); dokUkazStranu(V);
         V.io = new IntersectionObserver(function (zaznamy) {
           zaznamy.forEach(function (z) {
@@ -12908,7 +13159,7 @@
   }
   function spustiSprievodcu() { zavriMenu(); S.spr = { i: 0, k: krokySprievodcu() }; kresliSprievodcu(); }
   function zacniSprievodcuAkTreba() {
-    if (!S.me || S.me.sprievodca_videny || S.spr) return;
+    if (!S.me || S.me.sprievodca_videny || S.spr || povinneAktivne()) return;
     if (document.querySelector(".pochvala-var")) return setTimeout(zacniSprievodcuAkTreba, 2000);
     spustiSprievodcu();
   }
@@ -12960,7 +13211,7 @@
     document.querySelectorAll("[data-novinky-n]").forEach(function (b) { b.hidden = !n; b.textContent = n || ""; });
   }
   function zacniNovinkyAkTreba() {
-    if (!S.me || S.spr || !S.me.sprievodca_videny || $("#novinky-okno") || !novinkyPreMakl()) return;
+    if (!S.me || S.spr || !S.me.sprievodca_videny || $("#novinky-okno") || !novinkyPreMakl() || povinneAktivne()) return;
     if (document.querySelector(".pochvala-var")) return setTimeout(zacniNovinkyAkTreba, 2500);
     var nove = noveNovinky();
     if (nove.length) ukazNovinky(nove, true);
