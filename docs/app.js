@@ -12036,7 +12036,7 @@
       (S.dokCit.chyba ? "Kto si ho pozrel – nepodarilo sa načítať" : mak.length ? "Pozreli " + videli.length + " z " + mak.length + (videli.length ? " · spolu " + dokTrvanie(spolu) : "") : "Kto si ho pozrel") +
       '<span aria-hidden="true">' + (otv ? " ▴" : " ▾") + "</span></button>";
     if (otv) {
-      var zoz = riadky.slice().sort(function (a, b) { return new Date(b.posledne) - new Date(a.posledne); });
+      var zoz = riadky.slice().sort(function (a, b) { return poradieId(a.makler_id, b.makler_id); });
       h += '<div class="dok-cit-zoz">' + (zoz.length ? '<div class="dok-cit-r dok-cit-hl" aria-hidden="true"><span>Kto</span><span>Čítal spolu</span><span>Došiel</span><span>Otvoril</span></div>' + zoz.map(function (x) {
         var m = S.mById[x.makler_id];
         return '<div class="dok-cit-r"><b>' + esc(meno(x.makler_id)) + (m && m.rola === "admin" ? ' <small class="meta">admin</small>' : "") + "</b>" +
@@ -12301,7 +12301,7 @@
       return pa - pb || a.id - b.id;
     });
     var ids = {}; dokCitMakleri().forEach(function (m) { ids[m.id] = 1; }); V.v.pokusy.forEach(function (p) { ids[p.makler_id] = 1; });
-    var mak = Object.keys(ids).sort(function (a, b) { return meno(a).localeCompare(meno(b), "sk"); });
+    var mak = Object.keys(ids).sort(poradieId);   // poradie maklérov z Makléri (migrácia 163)
     if (!testy.length) return '<div class="skol-vys"><span class="meta">V tejto podrubrike zatiaľ nie sú žiadne testy.</span></div>';
     var h = '<div class="skol-vys"><div class="skol-vys-tab"><table><thead><tr><th>Maklér</th>' + testy.map(function (t) {
       return '<th><button type="button" class="skol-vys-th" data-skol-kluc="' + t.id + '" title="Kľúč správnych odpovedí">' + esc(t.nazov) + "</button></th>";
@@ -12577,7 +12577,7 @@
     if (P.chyba) return '<div class="skol-pov"><span class="meta">Nepodarilo sa načítať: ' + esc(P.chyba) + "</span></div>";
     var lek = (docs || []).find(function (d) { return d.id === t.dokument_id; }), poM = {};
     P.r.forEach(function (x) { poM[x.makler_id] = x; });
-    var mak = (S.makleri || []).filter(function (m) { return m.aktivny; }).sort(function (a, b) { return (a.meno || a.email || "").localeCompare(b.meno || b.email || "", "sk"); });
+    var mak = (S.makleri || []).filter(function (m) { return m.aktivny; }).sort(poradieM);
     return '<div class="skol-pov"><p class="meta">Komu zaškrtneš, tomu pri otvorení Týpka vyskočí povinné školenie: prečíta „' + esc(lek ? lek.nazov : "lekciu") +
       "“ až po poslednú stranu, potvrdí Prečítal som si a zloží tento test. Dovtedy ho Týpek nepustí ďalej. Po neúspechu sa vráti k manuálu.</p>" +
       mak.map(function (m) {

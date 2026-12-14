@@ -114,7 +114,8 @@ with sync_playwright() as p:
     check("v databáze je splnené", sql("select splnene is not null from skolenie_povinne where makler_id = '%s'" % JANA)=="t")
     ctx.close()
 
-    # administrátor: prehľad a zapnutie povinného školenia
+    # administrátor: prehľad a zapnutie povinného školenia; makléri v poradí z Makléri (Peter, admin, Jana)
+    sql("update makleri set poradie = case id when '%s' then 1 when '%s' then 2 when '%s' then 3 end" % (PETER, ADMIN, JANA))
     ctx=b.new_context(viewport={"width":1280,"height":900})
     pa=prihlas(ctx, "admin@test.sk")
     pa.goto(URL+"#dokumenty"); pa.wait_for_selector(".dok-rubriky", timeout=15000)
@@ -123,6 +124,8 @@ with sync_playwright() as p:
     pa.click('[data-skol-pov="%s"]' % TEST); pa.wait_for_selector(".skol-pov-r", timeout=10000)
     t=pa.inner_text(".skol-pov")
     check("admin vidí, že Jana školenie splnila", "Jana Nováková" in t and "Splnené" in t and "6 z 6 bodov" in t)
+    mena=[x.split("(")[0].strip() for x in pa.locator(".skol-pov-r b").all_inner_texts()]
+    check("povinné pre: makléri v nastavenom poradí", mena[:3]==["Peter Kováč","Martin Testovací","Jana Nováková"])
     pa.locator('.skol-pov input[data-skol-pov-m="%s"]' % PETER).check(); pa.wait_for_timeout(1500)
     check("admin zapol školenie Petrovi", sql("select count(*) from skolenie_povinne where makler_id = '%s' and splnene is null" % PETER)=="1" and "Ešte nezačal" in pa.inner_text(".skol-pov"))
     pa.screenshot(path=SH+"povinne_admin.png")
