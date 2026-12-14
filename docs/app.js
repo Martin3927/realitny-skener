@@ -4400,6 +4400,7 @@
             (m.sprievodca_videny ? '<button class="btn primary" type="button" data-m-act="sprievodca">Zapnúť prehliadku znova</button>' : '<span class="chip">✓ Zapnutá</span>') + "</div>" +
           '<div class="mk-spr mk-nov" data-nestrazit><img src="typek-hlava.png" alt="" width="40" height="40"><div><b>✨ Okno s novinkami</b><small class="meta" id="mk-nov-' + m.id + '">' + textNovinkyMaklera(m) + "</small></div>" +
             '<label class="toggle"><input type="checkbox" data-nov-makl' + (chceUpoz("novinky", m) ? " checked" : "") + "> Zapnuté</label></div>" +
+          '<div class="mk-spr mk-pov" data-nestrazit data-mk-pov="' + m.id + '">' + mkPovHtml(m) + "</div>" +
           '<div class="mk-osobne"><label class="field"><span>Oslovenie na hlavnej obrazovke</span><input type="text" data-f="oslovenie" maxlength="40" value="' + esc(m.oslovenie || "") + '" placeholder="' + esc(String(m.meno || "").trim().split(/\s+/)[0] || "napr. Tina") + '"></label>' +
           '<label class="field"><span>Motivačné vety – každá na nový riadok, najviac 5 (každý deň sa ukáže iná)</span><textarea data-f="motivacia" rows="3" placeholder="napr. Každé „nie“ ťa posúva bližšie k „áno“.">' +
           esc(((S.osobne || {})[m.id] || {}).motivacia || "") + "</textarea>" + reakcieNaVety(m.id) + "</label></div>" +
@@ -4468,6 +4469,7 @@
         b.disabled = false;
       };
     });
+    el.querySelectorAll("[data-mk-pov]").forEach(function (box) { box.onchange = mkPovZmen; box.onclick = mkPovKlik; });
     el.querySelectorAll("[data-nov-makl]").forEach(function (ch) {
       ch.onchange = async function () {
         var id = ch.closest("[data-m]").dataset.m, zap = ch.checked;
@@ -12515,6 +12517,53 @@
     } catch (x) { b.textContent = "Prečítal som si"; povinneLista(V); toast(chybaText(x), true); }
   }
 
+  // ---- povinné školenie pri maklérovi (migrácia 196): to isté ako v Dokumentoch pri teste (👥 Povinné pre…), len po maklérovi
+  function mkPovNacitaj(mid) {
+    if (S.mkPovNac === mid) return;
+    S.mkPovNac = mid;
+    rpc("skolenie_povinne_makler", { p_makler: mid }).then(function (r) { S.mkPov = { m: mid, r: r || [] }; }, function (e) { S.mkPov = { m: mid, r: [], chyba: chybaText(e) }; })
+      .then(function () {
+        S.mkPovNac = null;
+        var box = document.querySelector('#obsah [data-mk-pov="' + mid + '"]'), m = S.mById[mid];
+        if (box && m) box.innerHTML = mkPovHtml(m);
+      });
+  }
+  function mkPovHtml(m) {
+    var P = S.mkPov && S.mkPov.m === m.id ? S.mkPov : null, z = rodMaklera(m) === "zena";
+    var hl = '<img src="typek-hlava.png" alt="" width="40" height="40"><div><b>🎓 Povinné školenie</b><small class="meta">Keď ho zapneš, pri otvorení Týpka ' + (z ? "jej" : "mu") +
+      " vyskočí okno a nepustí " + (z ? "ju" : "ho") + " ďalej, kým manuál neprečíta po poslednú stranu, nepotvrdí Prečítal som si a nezloží test. Ukladá sa hneď.</small></div>";
+    if (!P) { mkPovNacitaj(m.id); return hl + '<span class="meta">Načítavam…</span>'; }
+    if (P.chyba) return hl + '<span class="meta">Nepodarilo sa načítať: ' + esc(P.chyba) + "</span>";
+    if (!P.r.length) return hl + '<span class="meta">Zatiaľ nie je žiadny test zaradený za lekciou (Dokumenty → podrubrika „Postupne ako školenie“).</span>';
+    return hl + '<div class="mk-pov-zoz">' + P.r.map(function (t) {
+      var stav = !t.priradene ? "" : t.splnene ? "✓ Splnené " + datum(t.splnene, true) + (t.najlepsie != null ? " · " + t.najlepsie + " z " + t.max_body + " bodov" : "")
+        : t.precital ? "Prečítané – čaká na test" + (t.pokusov ? " · neúspešné pokusy: " + t.pokusov : "")
+        : (t.precitane_po ? "Číta – najďalej " + t.precitane_po + ". strana" : "Ešte nezačal" + (z ? "a" : "")) + (t.pokusov ? " · neúspešné pokusy: " + t.pokusov : "");
+      return '<div class="skol-pov-r' + (t.splnene ? " skol-pov-ok" : t.priradene ? " skol-pov-caka" : "") + '"><label class="toggle"><input type="checkbox" data-mk-pov-t="' + t.test_id + '"' + (t.priradene ? " checked" : "") + "> <b>" +
+        esc(t.nazov) + '</b> <small class="meta">' + esc(t.lekcia) + " · " + esc(t.rubrika) + "</small></label>" + (stav ? '<span class="skol-pov-stav">' + esc(stav) + "</span>" : "") +
+        (t.splnene ? '<button class="btn ghost dok-mini" type="button" data-mk-pov-znova="' + t.test_id + '" title="Školenie bude znova povinné">↻ Zopakovať</button>' : "") + "</div>";
+    }).join("") + "</div>";
+  }
+  async function mkPovUloz(el, tid, zapnut, znova) {
+    var box = el.closest("[data-mk-pov]"), mid = box.dataset.mkPov, m = S.mById[mid], kto = m ? (m.meno || m.email) : "makléra", ja = mid === S.me.id;
+    var t = (S.mkPov && S.mkPov.r || []).find(function (x) { return x.test_id === tid; }), nazov = t ? "„" + t.nazov + "“" : "školenie";
+    var otazka = !zapnut ? "Zrušiť povinné školenie " + nazov + " pre " + kto + "? Doterajšie pokusy ostanú zaznamenané."
+      : znova ? "Poslať " + kto + " na školenie " + nazov + " znova? Pri najbližšom otvorení Týpka ho musí prejsť odznova."
+      : ja ? "Zapnúť povinné školenie " + nazov + " sebe? Hneď vyskočí a Týpek ťa nepustí ďalej, kým ho nespravíš (ako admin si ho môžeš v okne zrušiť)."
+      : "Zapnúť povinné školenie " + nazov + " pre " + kto + "? Pri najbližšom otvorení Týpka ho nepustí ďalej, kým manuál neprečíta a test nezloží.";
+    if (!window.confirm(otazka)) { if (el.type === "checkbox") el.checked = !zapnut; return; }
+    el.disabled = true;
+    try {
+      await rpc(zapnut ? "skolenie_povinne_priradit" : "skolenie_povinne_zrusit", { p_test: tid, p_makler: mid });
+      toast(zapnut ? "Povinné školenie je zapnuté pre " + kto + "." : "Povinné školenie pre " + kto + " je zrušené.");
+      S.mkPov = null; S.skolPov = null;
+      if (ja) await povinneNacitaj();
+      mkPovNacitaj(mid);
+    } catch (x) { el.disabled = false; if (el.type === "checkbox") el.checked = !zapnut; toast(chybaText(x), true); }
+  }
+  function mkPovZmen(e) { var ch = e.target.closest && e.target.closest("[data-mk-pov-t]"); if (ch) mkPovUloz(ch, Number(ch.dataset.mkPovT), ch.checked, false); }
+  function mkPovKlik(e) { var b = e.target.closest && e.target.closest("[data-mk-pov-znova]"); if (b) mkPovUloz(b, Number(b.dataset.mkPovZnova), true, true); }
+
   // ---- administrátor: komu je test povinný a ako mu to ide
   function skolPovNacitaj(tid) {
     if (S.skolPovNac) return;
@@ -12551,7 +12600,7 @@
     try {
       await rpc(zapnut ? "skolenie_povinne_priradit" : "skolenie_povinne_zrusit", { p_test: tid, p_makler: mid });
       toast(zapnut ? "Povinné školenie je zapnuté pre " + kto + "." : "Povinné školenie pre " + kto + " je zrušené.");
-      S.skolPov = null;
+      S.skolPov = null; S.mkPov = null;
       if (ja) await povinneNacitaj();
       if (S.tab === "dokumenty" && S.dokRub === r.id) vykresliRubriku($("#obsah"));
     } catch (x) { el.disabled = false; if (el.type === "checkbox") el.checked = !zapnut; toast(chybaText(x), true); }

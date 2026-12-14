@@ -3882,3 +3882,6 @@ body.ma-bocne.povinne-rezim { padding-left: 0; padding-bottom: 0 }
 .skol-pov-stav { color: var(--muted); font-size: 13px }
 .skol-pov-ok .skol-pov-stav { color: var(--good); font-weight: 600 }
 .skol-pov-caka .skol-pov-stav { color: var(--warn); font-weight: 600 }
+.mk-pov { background: var(--surface-2); align-items: flex-start }
+.mk-pov-zoz { flex: 1 1 100%; display: grid; gap: 6px }
+.mk-pov .skol-pov-r .toggle small { font-weight: 400 }

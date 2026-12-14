@@ -21,6 +21,8 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   begin perform skolenie_povinne_priradit(9811, '22222222-2222-2222-2222-222222222222'); assert false, 'maklér si priradil školenie';
   exception when others then null; end;
+  begin perform skolenie_povinne_makler('22222222-2222-2222-2222-222222222222'); assert false, 'maklér vidí prehľad pri maklérovi';
+  exception when others then null; end;
   assert skolenie_povinne_moje() = '[]'::jsonb, 'bez priradenia je niečo povinné';
   assert not _dokument_subor('1/pov-test-0001.pdf', false), 'zamknutý manuál sa otvorí bez priradenia';
   assert _dokument_subor('1/pov-test-0002.pdf', false), 'obyčajný dokument sa neotvorí';
@@ -116,8 +118,13 @@ begin
   perform skolenie_povinne_priradit(9811, '22222222-2222-2222-2222-222222222222');   -- znova
   select x into j from jsonb_array_elements(skolenie_povinne_prehlad(9811)) x where x->>'makler_id' = '22222222-2222-2222-2222-222222222222';
   assert j->>'splnene' is null and j->>'precital' is null and (j->>'pokusov')::int = 0, 'zopakovanie: ' || j::text;
+  -- prehľad pri maklérovi (migrácia 196): len testy zaradené za lekciou, Peter priradený a nezačal
+  j := skolenie_povinne_makler('33333333-3333-3333-3333-333333333333');
+  assert jsonb_array_length(j) = 1 and (j->0->>'test_id')::int = 9811 and j->0->>'priradene' is not null and j->0->>'splnene' is null, 'pri Petrovi: ' || j::text;
+  assert j::text not like '%"ok"%', 'prehľad pri maklérovi prezradil kľúč';
   perform skolenie_povinne_zrusit(9811, '33333333-3333-3333-3333-333333333333');
   assert jsonb_array_length(skolenie_povinne_prehlad(9811)) = 1, 'zrušenie';
+  assert skolenie_povinne_makler('33333333-3333-3333-3333-333333333333')->0->>'priradene' is null, 'po zrušení pri Petrovi stále priradené';
   -- admin bez priradenia test začne (podrubrika zamknutá, admin smie); počas neho nečíta, zapisovať smie
   z := skolenie_test_zacat(9811, false);
   assert not _dokument_subor('1/pov-test-0002.pdf', false), 'admin číta počas testu';
