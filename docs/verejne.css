@@ -442,3 +442,19 @@ body:has(.v-plista.on) .v-zaujem { scroll-margin-top: 76px }
 @media print { .v-box.v-zaujem { display: none } }
 .v-len-editor { display: grid; gap: 4px; border-style: dashed; background: transparent; box-shadow: none !important; color: var(--muted); font-size: 14px }
 .v-len-editor b { color: var(--ink); font-size: 15px }
+
+/* ---- kontakt a formulár v hlavnom stĺpci: rovnaká šírka ako ostatné časti (15. 12. 2026) ---- */
+.v-main .v-mk, .v-main .v-zaujem { max-width: none }
+.v-mk-akcie { display: grid; gap: 10px; margin: 16px 20px 0 }
+.v-mk-akcie .v-mk-tel, .v-mk-akcie .v-mk-dl { margin: 0 }
+.v-dvojica { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 22px; align-items: stretch }
+.v-dvojica.obratene { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) }
+.v-dvojica > .v-mk { display: flex; flex-direction: column }
+.v-dvojica > .v-mk .v-mk-pata { margin-top: auto }
+.v-dvojica > .v-mk .v-mk-akcie { margin-bottom: 16px }
+@media (min-width: 861px) {
+  /* kontakt sám cez celú šírku: telefón a dlaždice vedľa seba */
+  .v-main > .v-mk .v-mk-akcie { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch }
+  .v-main > .v-mk .v-mk-dl a { align-content: center }
+}
+@media (max-width: 860px) { .v-dvojica, .v-dvojica.obratene { grid-template-columns: minmax(0, 1fr) } }

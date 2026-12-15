@@ -10,7 +10,7 @@
 <meta property="og:title" content="Nehnuteľnosť v ponuke · Alpha Reality">
 <meta property="og:image" content="https://app.realitnytypek.sk/logo.png">
 <link rel="stylesheet" href="pisma/pisma.css?v=20261105">
-<link rel="stylesheet" href="verejne.css?v=202612151600">
+<link rel="stylesheet" href="verejne.css?v=202612151615">
 <link rel="stylesheet" href="media.css?v=202611051800">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 </head>
@@ -415,8 +415,8 @@
     return '<div class="v-box v-mk"><div class="v-mk-pas"><span>' + (m.pohlavie === "zena" ? "Vaša maklérka" : "Váš maklér") + '</span><span data-kanc="nazov">' + esc(T.kanc().nazov) + "</span></div>" +
       '<div class="v-mk-hl">' + T.avatar(m, 84) + '<div><b><a href="makler.html?id=' + esc(m.id || "") + '">' + esc(m.meno_cele || m.meno || T.kanc().nazov) + "</a></b>" +
       '<div class="v-hodn" id="mk-hodn"></div></div></div>' +
-      (tel ? '<a class="v-mk-tel" href="tel:' + esc(tel) + '"><i>' + svg(IKONY.tel, 22) + "</i><span><small>Zavolajte mi</small><b>" + esc(m.telefon) + "</b></span></a>" : "") +
-      (dlazdice ? '<div class="v-mk-dl">' + dlazdice + "</div>" : "") +
+      '<div class="v-mk-akcie">' + (tel ? '<a class="v-mk-tel" href="tel:' + esc(tel) + '"><i>' + svg(IKONY.tel, 22) + "</i><span><small>Zavolajte mi</small><b>" + esc(m.telefon) + "</b></span></a>" : "") +
+      (dlazdice ? '<div class="v-mk-dl">' + dlazdice + "</div>" : "") + "</div>" +
       '<div class="v-mk-pata">' +
         (KARTA.moznosti.zdielat ? '<button type="button" data-zdielat>' + svg(IKONY.zdiel, 16) + 'Zdieľať</button><a href="letak.html?id=' + P.id + '" target="_blank" rel="noopener">' + svg(IKONY.tlac, 16) + "Leták</a>" : "") +
         (P.cislo ? '<span class="v-cislo">Ponuka č. <b>' + esc(P.cislo) + "</b></span>" : "") + "</div></div>";
@@ -592,7 +592,14 @@
     var d = document.querySelector('meta[name="description"]'); if (d) d.content = (P.intro || T.nazov(P) + " – " + T.cena(P)).slice(0, 160);
     triedy(); titulka();
     var hl = [], bk = [];
-    KARTA.bloky.forEach(function (b) { if (!b.zap) return; var h = blok(b.id); if (h) (b.stlpec === "bok" ? bk : hl).push(h); });
+    var hlId = [];
+    KARTA.bloky.forEach(function (b) { if (!b.zap) return; var h = blok(b.id); if (!h) return; if (b.stlpec === "bok") bk.push(h); else { hl.push(h); hlId.push(b.id); } });
+    // kontakt a formulár hneď po sebe v hlavnom stĺpci idú vedľa seba, aby mali spolu rovnakú šírku ako ostatné časti
+    for (var i = 0; i < hlId.length - 1; i++) {
+      if ((hlId[i] === "makler" && hlId[i + 1] === "zaujem") || (hlId[i] === "zaujem" && hlId[i + 1] === "makler")) {
+        hl.splice(i, 2, '<div class="v-dvojica' + (hlId[i] === "zaujem" ? " obratene" : "") + '">' + hl[i] + hl[i + 1] + "</div>"); break;
+      }
+    }
     document.getElementById("obsah").innerHTML = stav + '<div class="v-grid' + (bk.length ? "" : " bez-boku") + '"><div class="v-main">' + hl.join("") + "</div>" +
       (bk.length ? '<aside class="v-side">' + bk.join("") + "</aside>" : "") + "</div>" +
       '<section class="v-dalsie-sek" id="dalsie" hidden></section>' + lista();
