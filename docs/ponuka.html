@@ -25,7 +25,7 @@
 <footer class="v-wrap v-pata">© <span data-kanc="firma">Alpha Reality s.r.o.</span><span data-kanc-cast="region"> · <span data-kanc="region">Spišská Nová Ves a Levoča</span></span><span data-kanc-cast="web"> · <a href="https://www.alphareality.sk/" data-kanc-web data-kanc-web-text>www.alphareality.sk</a></span><span hidden data-kanc="nazov">Alpha Reality</span><span data-cookies hidden> · <a href="#">Nastavenie cookies</a></span></footer>
 <script src="config.js?v=202610182100"></script>
 <script src="supabase.min.js"></script>
-<script src="verejne.js?v=202612151510"></script>
+<script src="verejne.js?v=202612151620"></script>
 <script src="media.js?v=202611051800"></script>
 <script>
 (function () {
@@ -336,10 +336,10 @@
     return '<span class="v-energ e-' + kod.charAt(0) + (kod === "A0" ? "0" : "") + '">' + esc(kod) + "</span>" + (zvysok ? " " + esc(zvysok) : "");
   }
   function hypoteka() {
-    // kalkulačka má zmysel len pri aktívnej ponuke na predaj so zverejnenou cenou; v editore povieme adminovi, prečo ju nevidí
-    var preco = P.transakcia === "prenajom" ? "ponuka je na prenájom" : podobna() ? (P.stav === "predane" ? "ponuka je predaná" : "ponuka je rezervovaná")
+    // kalkulačka je pri aktívnej aj rezervovanej ponuke na predaj so zverejnenou cenou (pri predanej nie); v editore povieme adminovi, prečo ju nevidí
+    var preco = P.transakcia === "prenajom" ? "ponuka je na prenájom" : P.stav === "predane" ? "ponuka je predaná"
       : !P.cena || P.zobrazit_cenu === false ? "ponuka nemá zverejnenú cenu" : P.typ_ceny && ["za nehnuteľnosť", "dohodou"].indexOf(P.typ_ceny) < 0 ? "cena je uvedená „" + P.typ_ceny + "“, nie za celú nehnuteľnosť" : "";
-    if (preco) return V_EDITORE ? '<div class="v-box v-len-editor"><b>Hypotekárna kalkulačka je zapnutá</b><span>Pri tejto ponuke sa neukáže, lebo ' + esc(preco) + ". Klient ju uvidí pri aktívnych ponukách na predaj s cenou. Túto poznámku vidíš len ty v editore.</span></div>" : "";
+    if (preco) return V_EDITORE ? '<div class="v-box v-len-editor"><b>Hypotekárna kalkulačka je zapnutá</b><span>Pri tejto ponuke sa neukáže, lebo ' + esc(preco) + ". Klient ju uvidí pri aktívnych a rezervovaných ponukách na predaj s cenou. Túto poznámku vidíš len ty v editore.</span></div>" : "";
     function sl(k, nazov, min, max, krok, hod) {
       return '<label><span>' + nazov + ' <b data-hy-o="' + k + '"></b></span><input type="range" data-hy="' + k + '" min="' + min + '" max="' + max + '" step="' + krok + '" value="' + hod + '"></label>';
     }
