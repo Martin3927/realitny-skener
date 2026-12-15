@@ -69,6 +69,20 @@ with sync_playwright() as p:
     check("mobil: stránka sa neposúva do strany", mo.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     check("obmedzený pohyb: bez animácií, obsah viditeľný", mo.evaluate("!/an-/.test(document.body.className) && document.querySelectorAll('.rv').length === 0"))
     mo.screenshot(path=SH+"karta_vzhlad_mobil.png")
+    # nový kontakt a formulár
+    check("kontakt: pás, dlaždice a päta", kl.evaluate("!!document.querySelector('.v-mk .v-mk-pas') && document.querySelectorAll('.v-mk-dl a').length >= 1 && !!document.querySelector('.v-mk-pata [data-zdielat]')"))
+    check("formulár: tri voľby s ikonami, pole kontaktu a tlačidlo", kl.evaluate("document.querySelectorAll('#zaujem .v-volby button svg').length === 3 && !!document.querySelector('#zaujem [name=kontakt]') && /Chcem obhliadku/.test(document.querySelector('#zaujem button[type=submit]').textContent)"))
+    kl.click('#zaujem [data-zdroj="callback"]'); kl.wait_for_timeout(300)
+    check("prepnutie na Zavolajte mi", kl.evaluate("document.querySelector('#zaujem [name=kontakt]').type === 'tel' && /Zavolajte mi/.test(document.querySelector('#zaujem button[type=submit]').textContent)"))
+    kl.click('#zaujem button[type=submit]'); kl.wait_for_timeout(400)
+    check("bez telefónu formulár upozorní", kl.evaluate("/telefónne číslo/.test((document.querySelector('#zaujem .v-chyba') || {}).textContent || '')"))
+    # kalkulačka pri rezervovanej ponuke: klient nič, admin v editore poznámku
+    check("aktívna ponuka má kalkulačku", kl.evaluate("!!document.getElementById('hy-h')"))
+    sql("update nehnutelnosti set stav = 'rezervovane' where id = %d" % pid)
+    kl.reload(); kl.wait_for_selector(".v-grid", timeout=15000); kl.wait_for_timeout(800)
+    check("rezervovaná: klient kalkulačku ani poznámku nevidí", kl.evaluate("!document.getElementById('hy-h') && !document.querySelector('.v-len-editor')"))
+    pg.reload(); pg.wait_for_selector("#vzhlad .kp-styl", timeout=20000); pg.select_option("#ponuka", str(pid)); pg.wait_for_timeout(1500)
+    check("rezervovaná: admin v editore vidí, prečo kalkulačka chýba", pg.frames[1].evaluate("/rezervovaná/.test((document.querySelector('.v-len-editor') || {}).textContent || '')"))
     # späť na Jednoduchú: stránka ako doteraz
     pg.click('[data-styl="jednoducha"]'); pg.wait_for_timeout(600)
     check("Jednoduchá: bez titulky a tried, názov späť v karte", F("document.getElementById('titulka').hidden && document.body.className.trim() === '' && document.querySelectorAll('.v-main h1.v-nazov').length === 1 && !!document.querySelector('.v-nahlady')"))
