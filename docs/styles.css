@@ -177,6 +177,8 @@ main .wrap { padding-block: 14px 60px }
 .marks .ok { color: var(--good); font-weight: 600 }
 .actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap }
 .note { flex-basis: 100%; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px }
+.hl-oznam { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px }
+.hl-oznam.warn { border-color: var(--bad); background: var(--bad-soft) }
 .note small { color: var(--muted) }
 .panel { border-top: 1px solid var(--line); padding: 12px; display: grid; gap: 10px; background: var(--surface) }
 .panel h4 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
