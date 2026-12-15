@@ -177,8 +177,14 @@ main .wrap { padding-block: 14px 60px }
 .marks .ok { color: var(--good); font-weight: 600 }
 .actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap }
 .note { flex-basis: 100%; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px }
-.hl-oznam { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px }
+.hl-oznam { display: block; margin-bottom: 10px; line-height: 1.5 }
+.hl-oznam .btn { margin: 4px 0 0 8px; vertical-align: middle }
 .hl-oznam.warn { border-color: var(--bad); background: var(--bad-soft) }
+.hl-oznam .tocit { display: inline-block; vertical-align: -2px; margin-right: 8px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--gold-strong); animation: hlTocit .8s linear infinite }
+@keyframes hlTocit { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .hl-oznam .tocit { animation: none } }
+/* podobný inzerát podľa textu z odkazu – dôvod zhody nad kartou */
+.zhoda-riadok { margin: 12px 0 -6px; padding: 6px 12px; border-radius: 10px 10px 0 0; background: var(--gold-soft); border: 1px solid var(--gold-strong); border-bottom: 0; font-size: 13px }
 .note small { color: var(--muted) }
 .panel { border-top: 1px solid var(--line); padding: 12px; display: grid; gap: 10px; background: var(--surface) }
 .panel h4 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }

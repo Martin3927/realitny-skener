@@ -1562,7 +1562,7 @@
     if (!q) return null;
     var odkaz = /^(https?:\/\/|www\.)|\.(sk|cz|com|eu)\//i.test(q) && !/\s/.test(q);
     if (!odkaz && !/^[1-9]\d{6,}$/.test(q)) return null;
-    return { url: odkaz ? normUrl(q) : "", cisla: q.match(/\d{6,}/g) || [] };
+    return { url: odkaz ? normUrl(q) : "", povodny: odkaz ? q : "", cisla: q.match(/\d{6,}/g) || [] };
   }
   function normUrl(u) { return String(u || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[?#].*$/, "").replace(/\/+$/, ""); }
   function sediOdkaz(z, o) {
@@ -2896,10 +2896,19 @@
     var f = S.f;
     if (S.jedenId || !norm(f.q || "").trim()) return "";
     if (r.odkaz) {
-      if (r.out.length) return '<div class="note hl-oznam">🔗 Hľadám podľa odkazu – inzerát ukazujem bez ohľadu na filtre' +
+      if (r.out.length && !r.podobne) return '<div class="note hl-oznam">🔗 Hľadám podľa odkazu – inzerát ukazujem bez ohľadu na filtre' +
         (r.out.some(function (z) { return !z.aktivny; }) ? " (aj keď už z portálu zmizol)" : "") + ".</div>";
-      return '<div class="note hl-oznam warn">🔗 Inzerát s týmto odkazom v skeneri nie je. Skener sleduje len inzeráty ' + esc(textOkresov()) +
-        " (byty, domy, pozemky…) a nové pozná do 10 minút po zverejnení. Ak je inzerát z vašich okresov a starší, napíšte mi ho.</div>";
+      var sleduje = " Skener sleduje inzeráty " + esc(textOkresov()) + " (byty, domy, pozemky…) a nové pozná do 10 minút po zverejnení.";
+      if (!r.odkaz.url) return '<div class="note hl-oznam warn">🔗 Inzerát s týmto číslom v skeneri nie je.' + sleduje + "</div>";
+      var ot = (S.odkText || {})[r.odkaz.url];
+      if (!ot) { precitajOdkaz(r.odkaz.url, r.odkaz.povodny); ot = S.odkText[r.odkaz.url]; }
+      if (ot.nacitavam) return '<div class="note hl-oznam"><span class="tocit" aria-hidden="true"></span>🔗 Inzerát s týmto odkazom v skeneri nie je – čítam jeho text a hľadám v skeneri podobné…</div>';
+      if (ot.chyba) return '<div class="note hl-oznam warn">🔗 Inzerát s týmto odkazom v skeneri nie je a jeho stránku sa nepodarilo prečítať (' + esc(ot.chyba) + ")." + sleduje + "</div>";
+      var d = ot.data, o = [d.titul ? "„" + esc(d.titul) + "“" : "", d.cena ? eur(d.cena) : "", d.plocha ? plochaPresne(d.plocha) + " m²" : ""].filter(Boolean).join(" · ");
+      var tel = (d.telefony || []).length ? ' Telefón v inzeráte: <b>' + d.telefony.map(function (t) { return '<a href="tel:' + esc(t) + '">' + esc(String(t).replace(/^(\d{4})(\d{3})(\d{3})$/, "$1 $2 $3")) + "</a>"; }).join(", ") + "</b>." : "";
+      if (!r.out.length) return '<div class="note hl-oznam warn">🔗 Tento inzerát (' + o + ") v skeneri nie je a nič podobné sa v ňom nenašlo." + tel + sleduje + "</div>";
+      return '<div class="note hl-oznam">🧩 Tento inzerát (' + o + ") v skeneri nie je. Podľa jeho textu, ceny a plochy sa mu najviac podobajú tieto – " +
+        "môže ísť o ten istý byt na inom portáli, od realitky alebo od toho istého predajcu." + tel + "</div>";
     }
     var q = norm(f.q).trim(), qd = /\d/.test(q) ? telCifry(q) : "";
     var vsetky = S.inz.filter(function (z) { return sediHladanie(z, q, qd); });
@@ -2908,6 +2917,72 @@
     return '<div class="note hl-oznam">🔎 Hľadaniu zodpovedá ešte ' + nf.format(skryte) + (skryte === 1 ? " inzerát, ktorý skrývajú" : skryte < 5 ? " inzeráty, ktoré skrývajú" : " inzerátov, ktoré skrývajú") +
       " ďalšie filtre (napr. Voľné, Súkromní, Nové, typ, obec alebo zmiznuté z portálu). " +
       '<button type="button" class="btn primary" data-hladaj-vsade>Hľadať vo všetkých</button></div>';
+  }
+  // ---------- hľadanie podľa textu z odkazu (15. 12. 2026): keď vložený odkaz v skeneri nie je, funkcia precitaj-odkaz
+  // stiahne jeho stránku (názov, popis, cena, plocha, telefón) a tu sa porovná so všetkými inzerátmi v skeneri.
+  async function precitajOdkaz(url, povodny) {   // url = kľúč (bez https, malými), povodny = presne ako ho maklér vložil
+    var T = S.odkText || (S.odkText = {});
+    if (T[url]) return;
+    T[url] = { nacitavam: true };
+    try {
+      var ses = (await sb.auth.getSession()).data.session;
+      var r = await fetch(CFG.supabaseUrl + "/functions/v1/precitaj-odkaz?forceFunctionRegion=eu-central-1", { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: "Bearer " + (ses ? ses.access_token : "") },
+        body: JSON.stringify({ url: povodny || url }) });
+      var d = {}; try { d = await r.json(); } catch (e) { /* nič */ }
+      T[url] = d && d.ok ? { data: d } : { chyba: (d && d.chyba) || "portál neodpovedal" };
+    } catch (e) { T[url] = { chyba: "bez spojenia" }; }
+    if (S.tab === "inzeraty" && S.f && odkazHladania(S.f.q) && odkazHladania(S.f.q).url === url) vykresliZoznam();
+  }
+  var SLOVA_BEZ_VAHY = {};
+  ("predam predaj predaji predame ponukam ponuka ponuke ponuky ponukame kupim kupa byt bytu byty bytom bytov dom domu domy domov rodinny " +
+   "pozemok pozemku izbovy izbove izbova izbovom izb izba izby nehnutelnost nehnutelnosti realitna realitnej kancelaria kancelarie " +
+   "ktory ktora ktore ktorom alebo pre pri nad pod bez ako tak aj ale tiez velmi vsetko celkovo moznost mozne cena ceny eur euro " +
+   "kontakt volajte volat info informacie telefon tel mob email web stranka bazos sk www http https html php inzerat inzeraty detail " +
+   "mesto mesta obec obce okres okresu kraj lokalita lokalite ulica ulici ulice cislo stav rok roku novy nova nove nove stary stara " +
+   "pekny pekna pekne vyborny vyborna vyborne dobry dobra dobre plocha ploche uzitkova celkova vymera vymere metrov stvorcovych zmluva").split(" ")
+    .forEach(function (w) { SLOVA_BEZ_VAHY[w] = 1; });
+  function slovaOdk(t) {
+    var o = {};
+    norm(t).split(/[^a-z0-9]+/).forEach(function (w) { if (w.length >= 3 && !SLOVA_BEZ_VAHY[w] && !/^\d+$/.test(w)) o[w] = 1; });
+    return o;
+  }
+  function podobneOdkazu(ot) {
+    var n = S.inz.length;
+    if (ot.vysl && ot.n === n) return ot.vysl;
+    var d = ot.data, A = slovaOdk([d.titul, d.popis].join(" ")), aK = Object.keys(A), df = {};
+    var B = S.inz.map(function (z) { var w = slovaOdk(z._t || textHladania(z)); for (var k in w) df[k] = (df[k] || 0) + 1; return w; });
+    function idf(w) { return Math.log((n + 1) / ((df[w] || 0) + 1)); }
+    var sumA = aK.reduce(function (s, w) { return s + idf(w); }, 0), textStr = norm([d.titul, d.popis, d.text].join(" "));
+    var tel = (d.telefony || []).map(function (t) { return String(t).replace(/\D/g, ""); });
+    var vysl = [];
+    S.inz.forEach(function (z, i) {
+      var w = B[i], spol = [], sc = 0, sumB = 0, dov = [], bonus = 0;
+      for (var k in w) { var v = idf(k); sumB += v; if (A[k]) { sc += v; spol.push(k); } }
+      var textSim = spol.length >= 3 && sumA && sumB ? sc / Math.min(sumA, sumB) : 0;
+      var tz = S.tel[z.id] && telCifry(S.tel[z.id].telefon);
+      if (tel.length && tz && tel.some(function (t) { return tz.indexOf(t) >= 0; })) { bonus += 1; dov.push("📞 rovnaký telefón"); }
+      if (d.cena && z.cena) { var dc = Math.abs(d.cena - z.cena) / Math.max(d.cena, z.cena); if (dc <= 0.005) { bonus += 0.3; dov.push("rovnaká cena"); } else if (dc <= 0.05) { bonus += 0.1; dov.push("podobná cena"); } }
+      if (d.plocha && z.plocha) { var pz = Number(z.plocha), dp = Math.abs(d.plocha - pz); if (dp <= 0.6) { bonus += 0.3; dov.push("rovnaká plocha " + plochaPresne(pz) + " m²"); } else if (dp / Math.max(d.plocha, pz) <= 0.04) { bonus += 0.1; dov.push("podobná plocha"); } }
+      if (d.izby && z.izby) { if (d.izby === z.izby) bonus += 0.05; else bonus -= 0.3; }
+      if (z.obec && textStr.indexOf(norm(z.obec)) >= 0) bonus += 0.05;
+      var skore = 0.8 * Math.min(textSim, 1) + bonus;
+      var rovnake = dov.indexOf("rovnaká cena") >= 0 && dov.some(function (x) { return x.indexOf("rovnaká plocha") === 0; });
+      if (skore < 0.45 || !(spol.length >= 3 || bonus >= 1 || rovnake)) return;
+      if (textSim >= 0.2) dov.push("podobný text " + Math.round(Math.min(textSim, 1) * 100) + " %");
+      spol.sort(function (a, b) { return idf(b) - idf(a); });
+      vysl.push({ z: z, skore: skore, dovody: dov, slova: spol.slice(0, 4) });
+    });
+    vysl.sort(function (a, b) { return b.skore - a.skore || (b.z.aktivny ? 1 : 0) - (a.z.aktivny ? 1 : 0); });
+    ot.vysl = vysl.slice(0, 12); ot.n = n;
+    return ot.vysl;
+  }
+  function plochaPresne(v) { return Number(v).toLocaleString("sk-SK", { maximumFractionDigits: 2 }); }
+  function zhodaHtml(x) {
+    if (!x) return "";
+    var pct = Math.min(99, Math.round(Math.min(x.skore, 1.2) / 1.2 * 100));
+    return '<div class="zhoda-riadok"><b>🧩 Zhoda ' + pct + " %</b>" + (x.dovody.length ? " · " + esc(x.dovody.join(" · ")) : "") +
+      (x.slova.length ? ' <span class="meta">· spoločné: ' + esc(x.slova.join(", ")) + "</span>" : "") + (x.z.aktivny ? "" : ' <span class="chip chip-off">zmizol z portálu</span>') + "</div>";
   }
   function hladajVsade() {
     clearTimeout(S.qT); zrusJeden();
@@ -3070,7 +3145,12 @@
     var odk = odkazHladania(f.q);
     if (odk) {
       var podlaOdkazu = S.inz.filter(function (z) { return sediOdkaz(z, odk); });
-      if (podlaOdkazu.length || odk.url) return { out: podlaOdkazu, pocty: pocty, odkaz: odk };
+      if (podlaOdkazu.length) return { out: podlaOdkazu, pocty: pocty, odkaz: odk };
+      if (odk.url) {
+        var ot = (S.odkText || {})[odk.url];
+        if (ot && ot.data) { var pod = podobneOdkazu(ot); return { out: pod.map(function (x) { return x.z; }), pocty: pocty, odkaz: odk, podobne: pod }; }
+        return { out: [], pocty: pocty, odkaz: odk };
+      }
     }
     function pridaj(k) { pocty[k] = (pocty[k] || 0) + 1; }
     var out = zaklad.filter(function (z) {
@@ -3203,7 +3283,8 @@
       hladanieOznamHtml(r);
     h += '<div class="bar"><span>' + nf.format(out.length) + (out.length === 1 ? " inzerát" : out.length > 1 && out.length < 5 ? " inzeráty" : " inzerátov") + "</span>" +
       (S.canUnder ? "<span>Porovnanie: cena/m² oproti mediánu podobných aktuálnych ponúk</span>" : "") + "</div>";
-    h += out.length ? '<div class="list" id="list">' + out.slice(0, S.shown).map(karta).join("") + "</div>" :
+    var zhody = {}; (r.podobne || []).forEach(function (x) { zhody[x.z.id] = x; });
+    h += out.length ? '<div class="list" id="list">' + out.slice(0, S.shown).map(function (z) { return (r.podobne ? zhodaHtml(zhody[z.id]) : "") + karta(z); }).join("") + "</div>" :
       '<div class="empty">' + (S.f.praca === "historia" && !Object.keys((S.histPrev || {})[S.f.kto || S.me.id] || {}).length ?
         "V histórii zatiaľ nič nie je – ukážu sa tu inzeráty, ktoré si prevzal za posledných 6 mesiacov, aj tie, ktoré sa ti uvoľnili." : r.odkaz ? "Podľa tohto odkazu sa nič nenašlo." : "Nič nezodpovedá filtrom.") + (pocetFiltrov() ? ' <button type="button" class="btn primary" data-vymaz-filter>✕ Vymazať filter</button>' : "") + "</div>";
     if (out.length > S.shown) h += '<button class="btn more" type="button" id="more">Zobraziť ďalšie (zostáva ' + nf.format(out.length - S.shown) + ")</button>";
